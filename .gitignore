@@ -1,0 +1,11 @@
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+artifacts/
+publish/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
