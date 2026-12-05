@@ -24,6 +24,8 @@ jobs:
         run: dotnet restore src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj
       - name: Build
         run: dotnet build src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --no-restore
+      - name: Run parser and Swift generator smoke tests
+        run: dotnet run --project src/SwiftUIPreviewStudio.SmokeTests/SwiftUIPreviewStudio.SmokeTests.csproj --configuration Release
       - name: Publish self-contained Windows x64 executable
         run: dotnet publish src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/publish
       - name: Upload EXE artifact
