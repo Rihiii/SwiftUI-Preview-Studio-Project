@@ -24,7 +24,7 @@ internal static class SwiftCodeGenerator
                     AppendNode(lines, child, indent + 1);
                     string title = Escape(child.TabTitle.Length == 0 ? "タブ" : child.TabTitle);
                     string icon = Escape(child.IconName.Length == 0 ? "circle" : child.IconName);
-                    lines.Add(new string(' ', (indent + 1) * 4) + $".tabItem { Label(\"{title}\", systemImage: \"{icon}\") }");
+                    lines.Add(new string(' ', (indent + 1) * 4) + $".tabItem {{ Label(\"{title}\", systemImage: \"{icon}\") }}");
                 }
                 lines.Add(pad + "}");
                 break;
