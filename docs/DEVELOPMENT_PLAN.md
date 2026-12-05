@@ -3,17 +3,32 @@
 ## Product boundaries
 - Native Windows desktop application using C# and WPF.
 - The preview engine interprets a documented SwiftUI-inspired subset. It does not execute arbitrary Swift code and is not Apple's SwiftUI runtime.
-- The ZIP exporter creates a reproducible XcodeGen project for GitHub Actions.
+- The ZIP exporter creates an XcodeGen project and a macOS GitHub Actions workflow.
 - Local IPA generation and Apple signing are out of scope.
 
+## Current implementation status
+
+| Area | Status | Notes |
+|---|---|---|
+| WPF editor and phone frame | Implemented | Editor, toolbar, status bar, preview frame |
+| Lexer | Implemented | Identifiers, strings, numbers, symbols, line/block comments |
+| Parser / UiNode | Basic implementation | TabView, VStack, HStack, Text, Button, Spacer, tabItem/Label |
+| WPF preview renderer | Basic implementation | StackPanel-based approximation, not a full 390 × 844 point layout engine |
+| Tab interaction | Implemented | Clicking generated tab buttons switches visible tab |
+| Button interaction | Implemented | Preview button click updates status |
+| ZIP exporter | Implemented | Swift source, app entry point, XcodeGen spec, README, macOS workflow |
+| Windows EXE CI | Verified | Build, self-contained publish and artifact upload succeeded |
+| Windows GUI runtime test | Not yet verified | Requires running the EXE on Windows and interacting with it |
+| Generated iOS build | Not yet verified | The embedded macOS workflow must be run against an exported ZIP repository |
+| Apple signing | Not implemented | Generated IPA is unsigned and is not normally installable |
+
 ## Architecture
-1. Editor: editable UTF-8 Swift source.
-2. Lexer: tokenizes identifiers, strings, braces, parentheses, commas and modifiers.
-3. Parser: creates a typed UI node tree and recoverable diagnostics.
-4. Layout: calculates rectangles against a 390 x 844 point logical canvas.
-5. Renderer: draws the supported node tree using WPF primitives.
-6. Hit testing: maps pointer positions to tab and button actions.
-7. Exporter: writes Swift sources, project.yml, README and macOS workflow into a ZIP.
+1. Editor: WPF text editor for the supported SwiftUI-inspired syntax.
+2. Lexer: tokenizes identifiers, strings, braces, parentheses, commas, modifiers and comments.
+3. Parser: creates a typed UiNode tree.
+4. Renderer: maps the supported node tree to WPF controls.
+5. Interaction: tab and button events are wired to the preview controls.
+6. Exporter: generates ContentView.swift, app entry point, project.yml, README and a macOS workflow inside a ZIP.
 
 ## MVP grammar
 - TabView { ... }
@@ -23,14 +38,17 @@
 - Spacer()
 - .tabItem { Label("...", systemImage: "...") }
 
-## Quality gates
-- Empty input and malformed braces must not crash the app.
-- Parser diagnostics identify line and column where possible.
-- Layout remains bounded by the phone content rectangle.
-- Tab and button hit targets match rendered bounds.
-- ZIP entries use UTF-8 and contain the complete expected project tree.
-- GitHub Actions validates and builds the Windows application.
-- macOS workflow builds the generated iOS project; IPA signing remains optional and secret-driven.
+Modifiers outside this subset may be ignored or rejected. This is a constrained preview language, not a Swift compiler.
+
+## Verification gates
+- [x] Windows restore and compile through GitHub Actions.
+- [x] Self-contained Windows x64 publish.
+- [x] Windows artifact upload.
+- [ ] Launch the EXE on Windows and manually test editor, preview, tab switching and button click.
+- [ ] Test empty input, missing braces, nested stacks, escaped strings and multiple tabs.
+- [ ] Inspect ZIP contents and verify generated Swift source.
+- [ ] Run the generated macOS workflow and confirm the unsigned IPA artifact.
+- [ ] Verify signing separately with valid Apple credentials before describing any IPA as installable.
 
 ## AI review protocol
 Gemini, Grok and ChatGPT can independently review the same design and test cases. Record each review in docs/ai-reviews/ with model/date, exact prompt, findings, reproduced tests, and accepted/rejected decisions with rationale.
