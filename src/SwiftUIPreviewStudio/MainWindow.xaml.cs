@@ -82,8 +82,17 @@ TabView {
 
     private void ExportButton_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show("ZIP出力は次の実装段階です。現在はコード解析とプレビュー描画に対応しています。",
-            "SwiftUI Preview Studio", MessageBoxButton.OK, MessageBoxImage.Information);
+        try
+        {
+            var root = _currentRoot ?? new SwiftParser(CodeEditor.Text).Parse();
+            var path = ProjectZipExporter.Export(root);
+            if (path is not null)
+                StatusText.Text = $"ZIPを書き出しました: {path}";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "ZIP出力エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void RenderNode(UiNode root)
