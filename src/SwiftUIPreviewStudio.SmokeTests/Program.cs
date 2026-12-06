@@ -58,4 +58,39 @@ try { _ = new SwiftParser(string.Empty).Parse(); }
 catch (FormatException) { emptyRejected = true; }
 Check(emptyRejected, "empty source rejected safely");
 
+
+var glassSample = """
+ZStack {
+    VStack {
+        Image(systemName: "sparkles")
+        Text("Liquid Glass")
+    }
+    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+}
+""";
+var glassRoot = new SwiftParser(glassSample).Parse();
+var glassStack = glassRoot.Children[0].Children[0];
+Check(glassStack.Type == "VStack", "ZStack and VStack parsed");
+Check(glassStack.IsGlass, "ultraThinMaterial modifier detected");
+Check(glassStack.Children[0].Type == "Image", "SF Symbols Image parsed");
+Check(glassStack.Children[0].SystemImage == "sparkles", "Image systemName parsed");
+
+var controlsSample = """
+NavigationStack {
+    List {
+        Section {
+            Toggle("通知", isOn: .constant(true))
+            TextField("名前", text: .constant(""))
+            Slider(value: .constant(0.5))
+            ProgressView()
+        }
+    }
+}
+""";
+var controlsRoot = new SwiftParser(controlsSample).Parse();
+var navigation = controlsRoot.Children[0];
+Check(navigation.Type == "NavigationStack", "NavigationStack parsed");
+Check(navigation.Children[0].Type == "List", "List parsed");
+Check(navigation.Children[0].Children[0].Children.Count == 4, "common form controls parsed");
+
 Console.WriteLine("All parser/generator smoke tests passed.");
