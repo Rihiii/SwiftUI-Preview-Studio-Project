@@ -122,7 +122,6 @@ struct ContentView: View {
             Tag = dialog.FolderName
         };
         ProjectTree.Items.Add(root);
-        AttachFileContextMenu(root);
         AddDirectory(root, dialog.FolderName, 0);
         StatusText.Text = "Project opened: " + dialog.FolderName;
     }
@@ -314,7 +313,6 @@ struct ContentView: View {
         if (string.IsNullOrWhiteSpace(_projectRoot) || !Directory.Exists(_projectRoot)) return;
         ProjectTree.Items.Clear();
         var root = new TreeViewItem { Header = "▾  " + Path.GetFileName(_projectRoot), IsExpanded = true, Tag = _projectRoot };
-        AttachFileContextMenu(root);
         ProjectTree.Items.Add(root);
         AddDirectory(root, _projectRoot, 0);
     }
@@ -385,6 +383,8 @@ struct ContentView: View {
         try
         {
             File.WriteAllText(_currentFile, CodeEditor.Text);
+            if (!string.IsNullOrWhiteSpace(_projectRoot) && _currentFile.StartsWith(_projectRoot, StringComparison.OrdinalIgnoreCase))
+                ReloadProjectTree();
             StatusText.Text = "Saved: " + _currentFile;
         }
         catch (Exception ex) { StatusText.Text = "Save failed: " + ex.Message; }
