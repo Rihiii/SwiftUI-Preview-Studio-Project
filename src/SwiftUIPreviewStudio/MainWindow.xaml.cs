@@ -13,7 +13,7 @@ public partial class MainWindow : Window
     private UiNode? _currentRoot;
     private string? _projectRoot;
     private string? _currentFile;
-    private int _selectedTab;
+    private int _selectedTab;\n    private int _glassDepth;
     private const string SampleCode = """
 import SwiftUI
 
@@ -317,7 +317,7 @@ struct ContentView: View {
     {
         (parent ?? PreviewContent).Children.Add(new TextBlock
         {
-            Text = value, FontSize = size, FontWeight = weight, Foreground = Brush(color),
+            Text = value, FontSize = size, FontWeight = weight, Foreground = _glassDepth > 0 ? new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(255, 255, 255, 255), 0), new(Color.FromArgb(255, 100, 119, 151), 0.48), new(Color.FromArgb(255, 255, 255, 255), 0.72), new(Color.FromArgb(255, 45, 55, 72), 1) }, 90) : Brush(color),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 9),
             Effect = new DropShadowEffect { Color = Color.FromArgb(45, 255, 255, 255), BlurRadius = 1, ShadowDepth = 0, Opacity = 0.7 }
         });
@@ -329,6 +329,6 @@ struct ContentView: View {
         "house" or "house.fill" => "⌂", "gear" or "gearshape" => "⚙", "sparkles" => "✦",
         "heart" or "heart.fill" => "♥", "person" or "person.fill" => "●", "star" or "star.fill" => "★",
         "waveform" => "≋", "bell" => "♢", "magnifyingglass" => "⌕", "chevron.right" => "›",
-        "calendar" => "▦", "chart.bar" => "▥", "book" => "▤", _ => "✧"
+        "calendar" => "▦", "chart.bar" => "▥", "book" => "▤", "bolt" => "ϟ", "cloud" => "☁", _ => "✧"
     };
 }
