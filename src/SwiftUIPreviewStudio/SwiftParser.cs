@@ -143,7 +143,7 @@ internal sealed class SwiftParser
                     if (value == "ultraThinMaterial" || value == "thinMaterial" ||
                         value == "regularMaterial" || value == "thickMaterial" || value == "ultraThickMaterial")
                         node.IsGlass = true;
-                    if (modifier == "system" && value == "size" && PeekToken(1).Value == "(" &&
+                    if (value == "size" && PeekToken(1).Value == ":" &&
                         double.TryParse(PeekToken(2).Value, System.Globalization.NumberStyles.Any,
                             System.Globalization.CultureInfo.InvariantCulture, out var size))
                         node.FontSize = size;
