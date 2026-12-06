@@ -2,9 +2,12 @@ name: Windows Build
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - feature/xcode-layout-ios-material
   pull_request:
-    branches: [ main ]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -16,22 +19,34 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
       - name: Restore
         run: dotnet restore src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj
+
       - name: Build
         run: dotnet build src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --no-restore
+
       - name: Run parser and Swift generator smoke tests
         run: dotnet run --project src/SwiftUIPreviewStudio.SmokeTests/SwiftUIPreviewStudio.SmokeTests.csproj --configuration Release
+
       - name: Publish self-contained Windows x64 executable
         run: dotnet publish src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/publish
-      - name: Upload EXE artifact
+
+      - name: Create ZIP package
+        shell: pwsh
+        run: Compress-Archive -Path artifacts/publish/* -DestinationPath artifacts/SwiftUI-Preview-Studio-Windows-x64.zip -Force
+
+      - name: Upload Windows EXE and ZIP artifacts
         uses: actions/upload-artifact@v4
         with:
           name: SwiftUI-Preview-Studio-Windows-x64
-          path: artifacts/publish/
+          path: |
+            artifacts/publish/
+            artifacts/SwiftUI-Preview-Studio-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
