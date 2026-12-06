@@ -6,8 +6,11 @@ Windows 10/11向けのSwiftUI風コードエディター、擬似iPhoneプレビ
 
 ## 現在実装済み
 - Xcode風の3ペインUI（Project Navigator / Swift Editor / Canvas）
-- 実フォルダーを開いてSwiftファイルを選択・編集・保存
-- iPhone 17 Pro（402 × 874 pt）比率の端末フレーム、Dynamic Island、ステータス領域、タブバー、ホームインジケーター
+- 実フォルダーを開いてファイルツリーを表示
+- Swiftファイルの新規作成・選択・編集・保存・名前変更・削除
+- プロジェクト内フォルダーの新規作成・名前変更・削除（右クリックメニュー）
+- iPhone 17 Pro相当の大型プレビューキャンバス、Dynamic Island、ステータス領域、タブバー、ホームインジケーター
+- ウィンドウの利用可能領域に合わせた端末プレビューの自動拡大縮小
 - WPFコードエディターと擬似iPhoneフレーム
 - Lexer / Parser / UiNodeによる基本構文解析
 - TabViewのタブ名・SF Symbols名の読み取りとタブ切り替え
@@ -64,7 +67,7 @@ dotnet run --project src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj
 
 ## 未完了・次の開発段階
 - 実機Windows上での起動・操作テスト
-- iPhone 17 Proの実寸に基づく座標レイアウト計算、余白・配置modifier
+- iPhone 17 Proの実寸に基づく座標レイアウト計算、余白・配置modifier（継続改善）
 - WPFのBackdrop Blur相当を含む、より忠実な背景サンプリング・屈折表現
 - Swift構文の拡張（ForEach、状態管理、Binding、条件分岐、カスタムView）
 - パーサーの自動テストと行・列付き診断
