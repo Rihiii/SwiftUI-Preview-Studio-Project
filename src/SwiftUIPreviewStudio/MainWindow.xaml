@@ -101,7 +101,8 @@
            <Canvas x:Name="PreviewOverlay" IsHitTestVisible="False"/>
           </Grid>
          </ScrollViewer>
-         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4E6EB" BorderThickness="0,1,0,0"><UniformGrid x:Name="PreviewTabBar" Rows="1"/></Border>\n         <Border Grid.Row="3" Background="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" Width="108" Height="4" CornerRadius="3" Margin="0,0,0,5"/>
+         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4E6EB" BorderThickness="0,1,0,0"><UniformGrid x:Name="PreviewTabBar" Rows="1"/></Border>
+         <Border Grid.Row="3" Background="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" Width="108" Height="4" CornerRadius="3" Margin="0,0,0,5"/>
         </Grid>
        </Border>
       </Border>
