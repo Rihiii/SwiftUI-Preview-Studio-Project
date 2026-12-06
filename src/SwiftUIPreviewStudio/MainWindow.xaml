@@ -87,7 +87,7 @@
      <Viewbox Stretch="Uniform" StretchDirection="Both" Margin="12">
       <Border Width="430" Height="902" CornerRadius="58" Background="#08090B" BorderBrush="#69717D" BorderThickness="2" Padding="8">
        <Border CornerRadius="50" Background="#F5F5F7" ClipToBounds="True">
-        <Grid>
+        <Grid x:Name="PhoneScreenClip" SizeChanged="PhoneScreenClip_SizeChanged" ClipToBounds="True">
          <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="*"/><RowDefinition Height="58"/><RowDefinition Height="24"/></Grid.RowDefinitions>
          <Grid Grid.Row="0" Panel.ZIndex="5">
           <Border Background="#F5F5F7"/>
