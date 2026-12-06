@@ -1,0 +1,49 @@
+version: 1.0.{build}
+image: Visual Studio 2022
+
+environment:
+  DOTNET_ROOT: C:\Program Files\dotnet
+
+install:
+  - ps: |
+      $ErrorActionPreference = 'Stop'
+      $installer = Join-Path $env:TEMP 'dotnet-install.ps1'
+      Invoke-WebRequest 'https://dot.net/v1/dotnet-install.ps1' -OutFile $installer
+      & $installer -Channel 10.0 -InstallDir $env:DOTNET_ROOT
+      if ($LASTEXITCODE -ne 0) { throw 'Installing .NET 10 SDK failed.' }
+      $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+      dotnet --info
+
+build_script:
+  - ps: |
+      $ErrorActionPreference = 'Stop'
+      $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+
+      dotnet restore src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj
+      if ($LASTEXITCODE -ne 0) { throw 'Restore failed.' }
+
+      dotnet build src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --no-restore
+      if ($LASTEXITCODE -ne 0) { throw 'Application build failed.' }
+
+      dotnet run --project src/SwiftUIPreviewStudio.SmokeTests/SwiftUIPreviewStudio.SmokeTests.csproj --configuration Release
+      if ($LASTEXITCODE -ne 0) { throw 'Smoke tests failed.' }
+
+      dotnet publish src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/publish
+      if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+
+      if (!(Test-Path 'artifacts/publish/SwiftUI Preview Studio.exe')) {
+        Get-ChildItem 'artifacts/publish' -Recurse | Format-Table FullName,Length
+        throw 'Expected executable was not produced.'
+      }
+
+      New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+      7z a artifacts/SwiftUI-Preview-Studio-Windows-x64.zip ./artifacts/publish/*
+      if ($LASTEXITCODE -ne 0) { throw 'ZIP packaging failed.' }
+
+artifacts:
+  - path: artifacts/SwiftUI-Preview-Studio-Windows-x64.zip
+    name: SwiftUI-Preview-Studio-Windows-x64
+  - path: artifacts/publish/SwiftUI Preview Studio.exe
+    name: SwiftUI-Preview-Studio-EXE
+
+test: off
