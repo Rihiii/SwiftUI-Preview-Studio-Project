@@ -64,6 +64,23 @@ struct ContentView: View {
 
     private void RefreshButton_Click(object sender, RoutedEventArgs e) => RefreshPreview();
 
+    private void PhoneScreenClip_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not FrameworkElement screen) return;
+
+        // Clip the complete simulated iPhone screen to its rounded display glass.
+        // ClipToBounds alone only clips to a rectangle in WPF.
+        var width = screen.ActualWidth;
+        var height = screen.ActualHeight;
+        if (width <= 0 || height <= 0) return;
+
+        var radius = Math.Min(50, Math.Min(width, height) / 2);
+        screen.Clip = new RectangleGeometry(
+            new Rect(0, 0, width, height),
+            radius,
+            radius);
+    }
+
     private void RefreshPreview()
     {
         try
