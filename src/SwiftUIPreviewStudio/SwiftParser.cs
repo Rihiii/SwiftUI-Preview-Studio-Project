@@ -8,7 +8,7 @@ internal sealed class SwiftParser
         "ScrollView", "List", "Form", "Section", "Group", "LazyVStack", "LazyHStack",
         "Text", "Button", "Label", "Image", "Spacer", "Divider", "RoundedRectangle",
         "Rectangle", "Circle", "Capsule", "Toggle", "TextField", "SecureField",
-        "Slider", "ProgressView", "Picker", "Color"
+        "Slider", "ProgressView", "Picker", "Color", "LinearGradient", "RadialGradient", "AngularGradient", "AsyncImage", "DatePicker", "Stepper", "TextEditor", "NavigationLink", "Menu"
     };
 
     private static readonly HashSet<string> Containers = new(StringComparer.Ordinal)
