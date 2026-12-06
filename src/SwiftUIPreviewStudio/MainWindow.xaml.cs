@@ -1,6 +1,9 @@
+using Microsoft.Win32;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 
 namespace SwiftUIPreviewStudio;
 
@@ -8,28 +11,40 @@ public partial class MainWindow : Window
 {
     private bool _isUpdating;
     private UiNode? _currentRoot;
+    private string? _currentFile;
+    private string? _projectRoot;
     private int _selectedTab;
+    private int _glassDepth;
 
     private const string SampleCode = """
-TabView {
-    VStack {
-        Text("ようこそ")
-        Text("SwiftUI Preview Studio")
-        Button("タップしてください") {
-            // Preview action
-        }
-        Spacer()
-    }
-    .tabItem {
-        Label("ホーム", systemImage: "house")
-    }
+import SwiftUI
 
-    VStack {
-        Text("設定")
-        Text("ここに設定項目が表示されます")
-    }
-    .tabItem {
-        Label("設定", systemImage: "gear")
+struct ContentView: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+
+            VStack(spacing: 18) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 42))
+                Text("Hello, iPhone 17 Pro")
+                    .font(.title.bold())
+                Text("SwiftUI Preview Studio")
+                    .foregroundStyle(.secondary)
+
+                HStack {
+                    Image(systemName: "waveform")
+                    Text("Liquid Glass")
+                }
+                .padding()
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+
+                Button("Get Started") { }
+                    .buttonStyle(.borderedProminent)
+            }
+            .padding()
+        }
     }
 }
 """;
@@ -44,10 +59,27 @@ TabView {
     private void CodeEditor_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (!_isUpdating && IsLoaded)
-            StatusText.Text = "コードが変更されました — プレビュー更新を押してください";
+            StatusText.Text = "変更あり — Previewで再描画できます";
     }
 
     private void RefreshButton_Click(object sender, RoutedEventArgs e) => RefreshPreview();
+
+    private void PhoneScreenClip_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not FrameworkElement screen) return;
+
+        // Clip the complete simulated iPhone screen to its rounded display glass.
+        // ClipToBounds alone only clips to a rectangle in WPF.
+        var width = screen.ActualWidth;
+        var height = screen.ActualHeight;
+        if (width <= 0 || height <= 0) return;
+
+        var radius = Math.Min(50, Math.Min(width, height) / 2);
+        screen.Clip = new RectangleGeometry(
+            new Rect(0, 0, width, height),
+            radius,
+            radius);
+    }
 
     private void RefreshPreview()
     {
@@ -55,20 +87,17 @@ TabView {
         {
             _currentRoot = new SwiftParser(CodeEditor.Text).Parse();
             _selectedTab = 0;
+            PreviewContent.Children.Clear();
             RenderNode(_currentRoot);
-            StatusText.Text = "プレビューを更新しました — 対応構文を解析して描画しています";
+            StatusText.Text = "Preview updated · 独自SwiftUI構文エンジンで描画";
         }
-        catch (FormatException ex)
+        catch (Exception ex) when (ex is FormatException or InvalidOperationException)
         {
-            StatusText.Text = "構文エラー: " + ex.Message;
             PreviewContent.Children.Clear();
             PreviewTabBar.Children.Clear();
-            AddPreviewText("プレビューを生成できません", 16, FontWeights.Bold, "#B42318");
-            AddPreviewText(ex.Message, 11, FontWeights.Normal, "#626873");
-        }
-        catch (Exception ex)
-        {
-            StatusText.Text = "描画エラー: " + ex.Message;
+            AddText("プレビューを生成できません", 17, FontWeights.Bold, "#B42318");
+            AddText(ex.Message, 11, FontWeights.Normal, "#626873");
+            StatusText.Text = "Parser: " + ex.Message;
         }
     }
 
@@ -77,6 +106,8 @@ TabView {
         _isUpdating = true;
         CodeEditor.Text = SampleCode;
         _isUpdating = false;
+        _currentFile = null;
+        EditorFileName.Text = "ContentView.swift";
         RefreshPreview();
     }
 
@@ -86,126 +117,623 @@ TabView {
         {
             var root = _currentRoot ?? new SwiftParser(CodeEditor.Text).Parse();
             var path = ProjectZipExporter.Export(root);
-            if (path is not null)
-                StatusText.Text = $"ZIPを書き出しました: {path}";
+            if (path is not null) StatusText.Text = $"ZIP exported: {path}";
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "ZIP出力エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, "ZIP export error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private void OpenProject_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Xcodeプロジェクトのフォルダーを選択" };
+        if (dialog.ShowDialog() != true) return;
+
+        _projectRoot = dialog.FolderName;
+        ProjectTree.Items.Clear();
+        var root = new TreeViewItem
+        {
+            Header = "▾  " + Path.GetFileName(dialog.FolderName),
+            IsExpanded = true,
+            Tag = dialog.FolderName
+        };
+        ProjectTree.Items.Add(root);
+        AddDirectory(root, dialog.FolderName, 0);
+        StatusText.Text = "Project opened: " + dialog.FolderName;
+    }
+
+    private void AddDirectory(TreeViewItem parent, string path, int depth)
+    {
+        if (depth > 5) return;
+        try
+        {
+            foreach (var dir in Directory.EnumerateDirectories(path).OrderBy(x => x))
+            {
+                var item = new TreeViewItem { Header = "▸  " + Path.GetFileName(dir), Tag = dir };
+                AttachFileContextMenu(item);
+                parent.Items.Add(item);
+                item.Items.Add("Loading");
+                item.Expanded += (_, _) =>
+                {
+                    if (item.Items.Count == 1 && item.Items[0] is string)
+                    {
+                        item.Items.Clear();
+                        AddDirectory(item, dir, depth + 1);
+                    }
+                };
+            }
+
+            foreach (var file in Directory.EnumerateFiles(path)
+                         .Where(x => Path.GetExtension(x).Equals(".swift", StringComparison.OrdinalIgnoreCase))
+                         .OrderBy(x => x))
+            {
+                var fileItem = new TreeViewItem
+                {
+                    Header = "swift  " + Path.GetFileName(file),
+                    Tag = file
+                };
+                AttachFileContextMenu(fileItem);
+                parent.Items.Add(fileItem);
+            }
+        }
+        catch (UnauthorizedAccessException) { }
+        catch (IOException) { }
+    }
+
+    private void ProjectTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (ProjectTree.SelectedItem is not TreeViewItem item || item.Tag is not string path) return;
+
+        if (path == "sample")
+        {
+            CodeEditor.Text = SampleCode;
+            _currentFile = null;
+            EditorFileName.Text = item.Header?.ToString() ?? "ContentView.swift";
+            RefreshPreview();
+            return;
+        }
+
+        if (!File.Exists(path) || !Path.GetExtension(path).Equals(".swift", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            CodeEditor.Text = File.ReadAllText(path);
+            _currentFile = path;
+            EditorFileName.Text = Path.GetFileName(path);
+            RefreshPreview();
+        }
+        catch (Exception ex) { StatusText.Text = "ファイルを開けません: " + ex.Message; }
+    }
+
+    private void CreateFile_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = GetSelectedFolder();
+        if (folder is null)
+        {
+            MessageBox.Show("先にプロジェクトを開いてください。", "ファイル作成");
+            return;
+        }
+        var dialog = new SaveFileDialog
+        {
+            InitialDirectory = folder,
+            Filter = "Swift files (*.swift)|*.swift",
+            FileName = "NewView.swift",
+            Title = "新しいSwiftファイルを作成"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            if (File.Exists(dialog.FileName))
+            {
+                MessageBox.Show("同じ名前のファイルが既に存在します。");
+                return;
+            }
+            File.WriteAllText(dialog.FileName, "import SwiftUI\n\nstruct NewView: View {\n    var body: some View {\n        VStack {\n            Text(\"Hello, SwiftUI!\")\n        }\n    }\n}\n");
+            ReloadProjectTree();
+            OpenCreatedFile(dialog.FileName);
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "ファイル作成エラー"); }
+    }
+
+    private void CreateFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = GetSelectedFolder();
+        if (folder is null)
+        {
+            MessageBox.Show("先にプロジェクトを開いてください。", "フォルダー作成");
+            return;
+        }
+        var name = PromptForText("新しいフォルダー名を入力してください", "NewFolder");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            MessageBox.Show("フォルダー名に使用できない文字が含まれています。");
+            return;
+        }
+        try
+        {
+            var target = Path.Combine(folder, name);
+            if (Directory.Exists(target) || File.Exists(target))
+            {
+                MessageBox.Show("同じ名前が既に存在します。");
+                return;
+            }
+            Directory.CreateDirectory(target);
+            ReloadProjectTree();
+            StatusText.Text = "フォルダーを作成しました: " + target;
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "フォルダー作成エラー"); }
+    }
+
+    private void AttachFileContextMenu(TreeViewItem item)
+    {
+        var menu = new ContextMenu();
+        var rename = new MenuItem { Header = "名前を変更" };
+        rename.Click += (_, _) => RenameSelectedItem(item);
+        var delete = new MenuItem { Header = "削除" };
+        delete.Click += (_, _) => DeleteSelectedItem(item);
+        menu.Items.Add(rename);
+        menu.Items.Add(delete);
+        item.ContextMenu = menu;
+    }
+
+    private void RenameSelectedItem(TreeViewItem item)
+    {
+        if (item.Tag is not string path || (!File.Exists(path) && !Directory.Exists(path))) return;
+        var oldName = Path.GetFileName(path);
+        var newName = PromptForText("新しい名前を入力してください", oldName);
+        if (string.IsNullOrWhiteSpace(newName) || newName == oldName) return;
+        if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { MessageBox.Show("使用できない文字が含まれています。"); return; }
+        var destination = Path.Combine(Path.GetDirectoryName(path)!, newName);
+        try
+        {
+            if (File.Exists(destination) || Directory.Exists(destination)) { MessageBox.Show("同じ名前が既に存在します。"); return; }
+            if (File.Exists(path)) File.Move(path, destination); else Directory.Move(path, destination);
+            if (_currentFile == path) _currentFile = destination;
+            ReloadProjectTree();
+            if (File.Exists(destination)) OpenCreatedFile(destination);
+            StatusText.Text = "名前を変更しました: " + newName;
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "名前変更エラー"); }
+    }
+
+    private void DeleteSelectedItem(TreeViewItem item)
+    {
+        if (item.Tag is not string path || (!File.Exists(path) && !Directory.Exists(path))) return;
+        var result = MessageBox.Show($"「{Path.GetFileName(path)}」を削除しますか？この操作は元に戻せません。",
+            "削除の確認", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (result != MessageBoxResult.Yes) return;
+        try
+        {
+            if (File.Exists(path)) File.Delete(path); else Directory.Delete(path, true);
+            if (_currentFile == path) { _currentFile = null; CodeEditor.Clear(); EditorFileName.Text = "ファイル未選択"; }
+            ReloadProjectTree();
+            StatusText.Text = "削除しました: " + path;
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "削除エラー"); }
+    }
+
+    private string? GetSelectedFolder()
+    {
+        if (ProjectTree.SelectedItem is TreeViewItem selected && selected.Tag is string path)
+        {
+            if (Directory.Exists(path)) return path;
+            if (File.Exists(path)) return Path.GetDirectoryName(path);
+        }
+        return _projectRoot;
+    }
+
+    private void ReloadProjectTree()
+    {
+        if (string.IsNullOrWhiteSpace(_projectRoot) || !Directory.Exists(_projectRoot)) return;
+        ProjectTree.Items.Clear();
+        var root = new TreeViewItem { Header = "▾  " + Path.GetFileName(_projectRoot), IsExpanded = true, Tag = _projectRoot };
+        ProjectTree.Items.Add(root);
+        AddDirectory(root, _projectRoot, 0);
+    }
+
+    private void OpenCreatedFile(string path)
+    {
+        CodeEditor.Text = File.ReadAllText(path);
+        _currentFile = path;
+        EditorFileName.Text = Path.GetFileName(path);
+        RefreshPreview();
+    }
+
+    private static string? PromptForText(string message, string initialValue)
+    {
+        var dialog = new Window
+        {
+            Title = "名前の入力", Width = 390, Height = 155,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize, Owner = Application.Current.MainWindow,
+            Background = Brush("#202631"), Foreground = Brushes.White
+        };
+        var panel = new StackPanel { Margin = new Thickness(16) };
+        panel.Children.Add(new TextBlock { Text = message, Margin = new Thickness(0, 0, 0, 8) });
+        var input = new TextBox { Text = initialValue, Padding = new Thickness(7) };
+        panel.Children.Add(input);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 70, Margin = new Thickness(0, 0, 7, 0) };
+        var cancel = new Button { Content = "キャンセル", IsCancel = true, MinWidth = 85 };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        buttons.Children.Add(ok); buttons.Children.Add(cancel); panel.Children.Add(buttons);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? input.Text.Trim() : null;
+    }
+
+    private void OpenFile_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = "Swift files (*.swift)|*.swift|All files (*.*)|*.*",
+            Title = "Swiftファイルを開く"
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        try
+        {
+            CodeEditor.Text = File.ReadAllText(dialog.FileName);
+            _currentFile = dialog.FileName;
+            EditorFileName.Text = Path.GetFileName(_currentFile);
+            StatusText.Text = "Opened: " + _currentFile;
+            RefreshPreview();
+        }
+        catch (Exception ex) { StatusText.Text = "Open failed: " + ex.Message; }
+    }
+
+    private void SaveFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_currentFile))
+        {
+            var dialog = new SaveFileDialog
+            {
+                Filter = "Swift files (*.swift)|*.swift",
+                FileName = "ContentView.swift"
+            };
+            if (dialog.ShowDialog() != true) return;
+            _currentFile = dialog.FileName;
+        }
+
+        try
+        {
+            File.WriteAllText(_currentFile, CodeEditor.Text);
+            if (!string.IsNullOrWhiteSpace(_projectRoot) && _currentFile.StartsWith(_projectRoot, StringComparison.OrdinalIgnoreCase))
+                ReloadProjectTree();
+            StatusText.Text = "Saved: " + _currentFile;
+        }
+        catch (Exception ex) { StatusText.Text = "Save failed: " + ex.Message; }
     }
 
     private void RenderNode(UiNode root)
     {
-        PreviewContent.Children.Clear();
         PreviewTabBar.Children.Clear();
-        if (root.IsTabView)
-        {
-            for (int i = 0; i < root.Children.Count; i++)
-            {
-                int tabIndex = i;
-                var tab = root.Children[i];
-                PreviewTabBar.Children.Add(CreateTabButton(
-                    IconGlyph(tab.IconName), string.IsNullOrWhiteSpace(tab.TabTitle) ? $"タブ{i + 1}" : tab.TabTitle,
-                    i == _selectedTab, () => { _selectedTab = tabIndex; RenderNode(root); }));
-            }
-            RenderChildren(root.Children[Math.Clamp(_selectedTab, 0, root.Children.Count - 1)]);
-        }
-        else
+
+        if (!root.IsTabView)
         {
             RenderChildren(root);
+            return;
         }
+
+        if (root.Children.Count == 0) return;
+
+        for (int i = 0; i < root.Children.Count; i++)
+        {
+            int index = i;
+            var tab = root.Children[i];
+            PreviewTabBar.Children.Add(CreateTabButton(
+                Glyph(tab.IconName),
+                string.IsNullOrWhiteSpace(tab.TabTitle) ? $"Tab {i + 1}" : tab.TabTitle,
+                i == _selectedTab,
+                () =>
+                {
+                    _selectedTab = index;
+                    PreviewContent.Children.Clear();
+                    RenderNode(root);
+                }));
+        }
+
+        RenderChildren(root.Children[Math.Clamp(_selectedTab, 0, root.Children.Count - 1)]);
     }
 
-    private void RenderChildren(UiNode node)
+    private static Button CreateTabButton(string icon, string title, bool selected, Action onClick)
     {
-        if (node.Type is "VStack" or "TabView")
+        var content = new StackPanel
         {
-            foreach (var child in node.Children) RenderElement(child, PreviewContent, false);
-        }
-        else RenderElement(node, PreviewContent, false);
-    }
-
-    private void RenderElement(UiNode node, Panel parent, bool horizontal)
-    {
-        switch (node.Type)
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        content.Children.Add(new TextBlock
         {
-            case "Text":
-                parent.Children.Add(new TextBlock
-                {
-                    Text = node.Text, FontSize = 15, Foreground = Brush("#15171B"),
-                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
-                });
-                break;
-            case "Button":
-                var button = new Button
-                {
-                    Content = node.Text, Padding = new Thickness(14, 10, 14, 10),
-                    Margin = new Thickness(0, 2, 0, 10), HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Background = Brush("#1678F2"), Foreground = Brushes.White,
-                    BorderThickness = new Thickness(0), FontSize = 13
-                };
-                button.Click += (_, _) => StatusText.Text = $"「{node.Text}」がタップされました（プレビュー）";
-                parent.Children.Add(button);
-                break;
-            case "Spacer":
-                parent.Children.Add(new Border { Height = 18 });
-                break;
-            case "VStack":
-            case "HStack":
-                var stack = new StackPanel
-                {
-                    Orientation = node.Type == "HStack" ? Orientation.Horizontal : Orientation.Vertical,
-                    Margin = new Thickness(0, 0, 0, 8)
-                };
-                parent.Children.Add(stack);
-                foreach (var child in node.Children) RenderElement(child, stack, node.Type == "HStack");
-                break;
-            case "Label":
-                parent.Children.Add(new TextBlock { Text = $"{IconGlyph(node.IconName)}  {node.Text}", Foreground = Brush("#15171B") });
-                break;
-        }
-    }
-
-    private void AddPreviewText(string value, double size, FontWeight weight, string color)
-    {
-        PreviewContent.Children.Add(new TextBlock
-        {
-            Text = value, FontSize = size, FontWeight = weight, Foreground = Brush(color),
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
+            Text = icon, FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center,
+            Foreground = selected ? Brush("#087AFF") : Brush("#858B96")
         });
-    }
+        content.Children.Add(new TextBlock
+        {
+            Text = title, FontSize = 9, HorizontalAlignment = HorizontalAlignment.Center,
+            Foreground = selected ? Brush("#087AFF") : Brush("#858B96")
+        });
 
-    private Button CreateTabButton(string icon, string title, bool selected, Action onClick)
-    {
         var button = new Button
         {
-            Content = new StackPanel
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Children =
-                {
-                    new TextBlock { Text = icon, FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center, Foreground = selected ? Brushes.DodgerBlue : Brushes.Gray },
-                    new TextBlock { Text = title, FontSize = 9, HorizontalAlignment = HorizontalAlignment.Center, Foreground = selected ? Brushes.DodgerBlue : Brushes.Gray }
-                }
-            },
-            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(4, 2, 4, 2)
+            Content = content,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(4, 2, 4, 2)
         };
         button.Click += (_, _) => onClick();
         return button;
     }
 
-    private static SolidColorBrush Brush(string value) =>
-        (SolidColorBrush)new BrushConverter().ConvertFromString(value)!;
+    private void RenderChildren(UiNode node)
+    {
+        if (node.Type is "VStack" or "ScrollView" or "NavigationStack" or "List" or "Form" or "Section")
+        {
+            foreach (var child in node.Children) RenderElement(child, PreviewContent);
+        }
+        else
+        {
+            RenderElement(node, PreviewContent);
+        }
+    }
 
-    private static string IconGlyph(string name) => name switch
+    private void RenderElement(UiNode node, Panel parent)
+    {
+        if (node.IsGlass)
+        {
+            var glass = new Border
+            {
+                CornerRadius = new CornerRadius(node.CornerRadius ?? 22),
+                Padding = new Thickness(14, 12, 14, 12),
+                Margin = new Thickness(0, 5, 0, 12),
+                Background = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new(Color.FromArgb(218, 255, 255, 255), 0),
+                    new(Color.FromArgb(148, 226, 238, 255), 0.48),
+                    new(Color.FromArgb(188, 255, 255, 255), 1)
+                }, 35),
+                BorderBrush = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new(Color.FromArgb(245, 255, 255, 255), 0),
+                    new(Color.FromArgb(105, 126, 150, 190), 0.52),
+                    new(Color.FromArgb(215, 255, 255, 255), 1)
+                }, 45),
+                BorderThickness = new Thickness(1),
+                Effect = new DropShadowEffect
+                {
+                    Color = Color.FromArgb(75, 35, 52, 85),
+                    BlurRadius = 18,
+                    ShadowDepth = 5,
+                    Opacity = 0.45
+                }
+            };
+
+            parent.Children.Add(glass);
+            var inner = new StackPanel();
+            glass.Child = inner;
+            node.IsGlass = false;
+            _glassDepth++;
+            RenderElementCore(node, inner);
+            _glassDepth--;
+            node.IsGlass = true;
+            return;
+        }
+
+        RenderElementCore(node, parent);
+    }
+
+    private void RenderElementCore(UiNode node, Panel parent)
+    {
+        switch (node.Type)
+        {
+            case "Text":
+                AddText(node.Text, node.FontSize ?? 16, FontWeights.Regular,
+                    node.ForegroundColor ?? "#17191D", parent);
+                break;
+
+            case "Button":
+                var button = new Button
+                {
+                    Content = node.Text,
+                    Padding = new Thickness(18, 11, 18, 11),
+                    Margin = new Thickness(0, 5, 0, 9),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Background = Brush("#087AFF"),
+                    Foreground = Brushes.White,
+                    BorderThickness = new Thickness(0),
+                    FontSize = 14,
+                    Cursor = System.Windows.Input.Cursors.Hand
+                };
+                button.Click += (_, _) => StatusText.Text = $"「{node.Text}」がタップされました";
+                parent.Children.Add(button);
+                break;
+
+            case "Image":
+                AddText(node.SystemImage.Length > 0 ? Glyph(node.SystemImage) : "▧ " + node.Text,
+                    32, FontWeights.Medium, "#3978D6", parent);
+                break;
+
+            case "Spacer":
+                parent.Children.Add(new Border { Height = 20 });
+                break;
+
+            case "Divider":
+                parent.Children.Add(new Border
+                {
+                    Height = 1, Background = Brush("#D7D9DE"),
+                    Margin = new Thickness(0, 8, 0, 12)
+                });
+                break;
+
+            case "ZStack":
+                var overlay = new Grid();
+                parent.Children.Add(overlay);
+                foreach (var child in node.Children) RenderElement(child, overlay);
+                break;
+
+            case "VStack": case "HStack":
+            case "ScrollView": case "NavigationStack": case "NavigationSplitView":
+            case "List": case "Form": case "Section": case "Group":
+            case "LazyVStack": case "LazyHStack":
+                var stack = new StackPanel
+                {
+                    Orientation = node.Type is "HStack" or "LazyHStack"
+                        ? Orientation.Horizontal : Orientation.Vertical,
+                    Margin = new Thickness(0, 0, 0, 10)
+                };
+                parent.Children.Add(stack);
+                foreach (var child in node.Children) RenderElement(child, stack);
+                break;
+
+            case "LinearGradient": case "RadialGradient": case "AngularGradient":
+                parent.Children.Add(new Border
+                {
+                    Height = 540,
+                    Background = new LinearGradientBrush(new GradientStopCollection
+                    {
+                        new(Color.FromRgb(90, 78, 190), 0),
+                        new(Color.FromRgb(35, 49, 105), 0.48),
+                        new(Color.FromRgb(8, 12, 28), 1)
+                    }, 90)
+                });
+                break;
+
+            case "Color":
+                parent.Children.Add(new Border { Height = 540, Background = Brush("#2874C8") });
+                break;
+
+            case "AsyncImage":
+                AddText("▧  " + (node.Text.Length > 0 ? node.Text : "Image preview"), 14, FontWeights.Medium, "#667085", parent);
+                break;
+
+            case "DatePicker":
+                parent.Children.Add(new DatePicker { Margin = new Thickness(0, 5, 0, 10) });
+                break;
+
+            case "Stepper":
+                parent.Children.Add(new TextBox { Text = "0   −   +", Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10) });
+                break;
+
+            case "TextEditor":
+                parent.Children.Add(new TextBox { Text = node.Text, AcceptsReturn = true, MinHeight = 90, Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10), Background = Brushes.White, Foreground = Brush("#17191D") });
+                break;
+
+            case "NavigationLink": case "Menu":
+                var navButton = new Button { Content = node.Text.Length > 0 ? node.Text : "Open", Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 4, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
+                parent.Children.Add(navButton);
+                break;
+
+            case "RoundedRectangle": case "Rectangle": case "Circle": case "Capsule":
+                parent.Children.Add(new Border
+                {
+                    Height = node.Height ?? 76,
+                    MinWidth = 40,
+                    CornerRadius = new CornerRadius(node.Type is "Circle" or "Capsule"
+                        ? 100 : node.CornerRadius ?? 18),
+                    Background = Brush(node.BackgroundColor ?? "#DDE7F8"),
+                    Margin = new Thickness(0, 5, 0, 10)
+                });
+                break;
+
+            case "Toggle": case "TextField": case "SecureField":
+            case "Slider": case "ProgressView":
+                FrameworkElement control = node.Type switch
+                {
+                    "Toggle" => new CheckBox
+                    {
+                        Content = node.Text, IsChecked = true,
+                        Margin = new Thickness(0, 5, 0, 10), Foreground = Brush("#17191D")
+                    },
+                    "TextField" => new TextBox
+                    {
+                        Text = node.Text, Padding = new Thickness(10),
+                        Margin = new Thickness(0, 5, 0, 10),
+                        Background = Brushes.White, Foreground = Brush("#17191D")
+                    },
+                    "SecureField" => new PasswordBox
+                    {
+                        Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10)
+                    },
+                    "Slider" => new Slider
+                    {
+                        Minimum = 0, Maximum = 100, Value = 45,
+                        Margin = new Thickness(0, 8, 0, 12)
+                    },
+                    _ => new ProgressBar
+                    {
+                        Minimum = 0, Maximum = 100, Value = 65,
+                        Height = 5, Margin = new Thickness(0, 8, 0, 12)
+                    }
+                };
+                parent.Children.Add(control);
+                break;
+
+            case "Label":
+                AddText(Glyph(node.SystemImage) + "  " + node.Text,
+                    15, FontWeights.Medium, "#252A32", parent);
+                break;
+
+            default:
+                if (node.Children.Count > 0)
+                    foreach (var child in node.Children) RenderElement(child, parent);
+                else if (!string.IsNullOrWhiteSpace(node.Text))
+                    AddText(node.Text, 14, FontWeights.Regular, "#252A32", parent);
+                break;
+        }
+    }
+
+    private void AddText(string value, double size, FontWeight weight, string color, Panel? parent = null)
+    {
+        Brush foreground = _glassDepth > 0
+            ? new LinearGradientBrush(new GradientStopCollection
+            {
+                new(Color.FromArgb(255, 255, 255, 255), 0),
+                new(Color.FromArgb(255, 100, 119, 151), 0.48),
+                new(Color.FromArgb(255, 255, 255, 255), 0.72),
+                new(Color.FromArgb(255, 45, 55, 72), 1)
+            }, 90)
+            : Brush(color);
+
+        (parent ?? PreviewContent).Children.Add(new TextBlock
+        {
+            Text = value,
+            FontSize = size,
+            FontWeight = weight,
+            Foreground = foreground,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 9),
+            Effect = new DropShadowEffect
+            {
+                Color = Color.FromArgb(45, 255, 255, 255),
+                BlurRadius = 1,
+                ShadowDepth = 0,
+                Opacity = 0.7
+            }
+        });
+    }
+
+    private static SolidColorBrush Brush(string value)
+        => (SolidColorBrush)new BrushConverter().ConvertFromString(value)!;
+
+    private static string Glyph(string name) => name switch
     {
         "house" or "house.fill" => "⌂",
         "gear" or "gearshape" => "⚙",
+        "sparkles" => "✦",
+        "heart" or "heart.fill" => "♥",
         "person" or "person.fill" => "●",
-        "book" or "book.fill" => "▤",
+        "star" or "star.fill" => "★",
+        "waveform" => "≋",
+        "bell" => "♢",
         "magnifyingglass" => "⌕",
-        _ => "●"
+        "chevron.right" => "›",
+        "calendar" => "▦",
+        "chart.bar" => "▥",
+        "book" => "▤",
+        "bolt" => "ϟ",
+        "cloud" => "☁",
+        _ => "✧"
     };
 }

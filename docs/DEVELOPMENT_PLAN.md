@@ -10,15 +10,15 @@
 
 | Area | Status | Notes |
 |---|---|---|
-| WPF editor and phone frame | Implemented | Editor, toolbar, status bar, preview frame |
+| WPF editor and phone frame | Implemented (first pass) | Xcode-style three panes, project navigator, editor, iPhone 17 Pro aspect frame |
 | Lexer | Implemented | Identifiers, strings, numbers, symbols, line/block comments |
-| Parser / UiNode | Basic implementation | TabView, VStack, HStack, Text, Button, Spacer, tabItem/Label |
-| WPF preview renderer | Basic implementation | StackPanel-based approximation, not a full 390 × 844 point layout engine |
+| Parser / UiNode | Expanded subset | Navigation, stacks, forms, controls, shapes, gradients, material detection |
+| WPF preview renderer | Expanded approximation | ZStack layering, iPhone frame, Liquid Glass-inspired overlays; not Apple's SwiftUI runtime |
 | Tab interaction | Implemented | Clicking generated tab buttons switches visible tab |
 | Button interaction | Implemented | Preview button click updates status |
 | ZIP exporter | Implemented | Swift source, app entry point, XcodeGen spec, README, macOS workflow |
 | Windows EXE CI | Verified | Build, self-contained publish and artifact upload succeeded |
-| Windows GUI runtime test | Not yet verified | Requires running the EXE on Windows and interacting with it |
+| Windows GUI runtime test | Not yet verified | Must inspect actual layout, file tree behavior, iPhone frame and glass rendering on Windows |
 | Generated iOS build | Not yet verified | The embedded macOS workflow must be run against an exported ZIP repository |
 | Apple signing | Not implemented | Generated IPA is unsigned and is not normally installable |
 
