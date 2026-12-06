@@ -386,7 +386,13 @@ struct ContentView: View {
                 });
                 break;
 
-            case "VStack": case "HStack": case "ZStack":
+            case "ZStack":
+                var overlay = new Grid();
+                parent.Children.Add(overlay);
+                foreach (var child in node.Children) RenderElement(child, overlay);
+                break;
+
+            case "VStack": case "HStack":
             case "ScrollView": case "NavigationStack": case "NavigationSplitView":
             case "List": case "Form": case "Section": case "Group":
             case "LazyVStack": case "LazyHStack":
@@ -398,6 +404,44 @@ struct ContentView: View {
                 };
                 parent.Children.Add(stack);
                 foreach (var child in node.Children) RenderElement(child, stack);
+                break;
+
+            case "LinearGradient": case "RadialGradient": case "AngularGradient":
+                parent.Children.Add(new Border
+                {
+                    Height = 540,
+                    Background = new LinearGradientBrush(new GradientStopCollection
+                    {
+                        new(Color.FromRgb(90, 78, 190), 0),
+                        new(Color.FromRgb(35, 49, 105), 0.48),
+                        new(Color.FromRgb(8, 12, 28), 1)
+                    }, 90)
+                });
+                break;
+
+            case "Color":
+                parent.Children.Add(new Border { Height = 540, Background = Brush("#2874C8") });
+                break;
+
+            case "AsyncImage":
+                AddText("▧  " + (node.Text.Length > 0 ? node.Text : "Image preview"), 14, FontWeights.Medium, "#667085", parent);
+                break;
+
+            case "DatePicker":
+                parent.Children.Add(new DatePicker { Margin = new Thickness(0, 5, 0, 10) });
+                break;
+
+            case "Stepper":
+                parent.Children.Add(new TextBox { Text = "0   −   +", Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10) });
+                break;
+
+            case "TextEditor":
+                parent.Children.Add(new TextBox { Text = node.Text, AcceptsReturn = true, MinHeight = 90, Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10), Background = Brushes.White, Foreground = Brush("#17191D") });
+                break;
+
+            case "NavigationLink": case "Menu":
+                var navButton = new Button { Content = node.Text.Length > 0 ? node.Text : "Open", Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 4, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
+                parent.Children.Add(navButton);
                 break;
 
             case "RoundedRectangle": case "Rectangle": case "Circle": case "Capsule":
