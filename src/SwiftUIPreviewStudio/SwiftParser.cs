@@ -77,7 +77,7 @@ internal sealed class SwiftParser
                 gotPrimaryString = true;
                 continue;
             }
-            if (Current.Kind == TokenKind.Identifier && Current.Value == "systemImage")
+            if (Current.Kind == TokenKind.Identifier && Current.Value is "systemName" or "systemImage")
             {
                 Advance();
                 Match(":");
