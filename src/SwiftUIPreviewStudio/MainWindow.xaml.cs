@@ -288,7 +288,7 @@ struct ContentView: View {
 
     private void RenderChildren(UiNode node)
     {
-        if (node.Type is "VStack" or "ZStack" or "ScrollView" or "NavigationStack" or "List" or "Form" or "Section")
+        if (node.Type is "VStack" or "ScrollView" or "NavigationStack" or "List" or "Form" or "Section")
         {
             foreach (var child in node.Children) RenderElement(child, PreviewContent);
         }
