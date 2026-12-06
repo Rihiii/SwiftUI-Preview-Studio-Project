@@ -42,7 +42,7 @@
     <DockPanel>
      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,13,10,10">
       <TextBlock Text="PROJECT NAVIGATOR" FontSize="10" FontWeight="Bold" Foreground="#929EAF" VerticalAlignment="Center"/>
-      <Button Content="＋" Click="OpenFile_Click" Padding="5,1" Margin="auto,0,0,0" ToolTip="Swiftファイルを開く"/>
+      <Button Content="＋" Click="OpenFile_Click" Padding="5,1" HorizontalAlignment="Right" Margin="8,0,0,0" ToolTip="Swiftファイルを開く"/>
      </StackPanel>
      <TreeView x:Name="ProjectTree" Background="Transparent" BorderThickness="0" Margin="8,0,4,8"
                SelectedItemChanged="ProjectTree_SelectedItemChanged">
@@ -88,7 +88,7 @@
       <Border Width="324" Height="704" CornerRadius="49" Background="#08090B" BorderBrush="#606875" BorderThickness="2" Padding="8">
        <Border CornerRadius="41" Background="#F5F5F7" ClipToBounds="True">
         <Grid>
-         <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="*"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+         <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="*"/><RowDefinition Height="58"/><RowDefinition Height="24"/></Grid.RowDefinitions>
          <Grid Grid.Row="0" Panel.ZIndex="5">
           <Border Background="#F5F5F7"/>
           <TextBlock Text="9:41" FontSize="12" FontWeight="SemiBold" Foreground="#17191D" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="25,0,0,0"/>
@@ -101,7 +101,7 @@
            <Canvas x:Name="PreviewOverlay" IsHitTestVisible="False"/>
           </Grid>
          </ScrollViewer>
-         <Border Grid.Row="2" Background="#F5F5F7" HorizontalAlignment="Center" VerticalAlignment="Center" Width="110" Height="4" CornerRadius="3" Margin="0,0,0,5"/>
+         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4E6EB" BorderThickness="0,1,0,0"><UniformGrid x:Name="PreviewTabBar" Rows="1"/></Border>\n         <Border Grid.Row="3" Background="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" Width="108" Height="4" CornerRadius="3" Margin="0,0,0,5"/>
         </Grid>
        </Border>
       </Border>
