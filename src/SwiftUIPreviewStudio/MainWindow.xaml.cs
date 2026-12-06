@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     private bool _isUpdating;
     private UiNode? _currentRoot;
     private string? _currentFile;
+    private string? _projectRoot;
     private int _selectedTab;
     private int _glassDepth;
 
@@ -112,6 +113,7 @@ struct ContentView: View {
         var dialog = new OpenFolderDialog { Title = "Xcodeプロジェクトのフォルダーを選択" };
         if (dialog.ShowDialog() != true) return;
 
+        _projectRoot = dialog.FolderName;
         ProjectTree.Items.Clear();
         var root = new TreeViewItem
         {
@@ -120,6 +122,7 @@ struct ContentView: View {
             Tag = dialog.FolderName
         };
         ProjectTree.Items.Add(root);
+        AttachFileContextMenu(root);
         AddDirectory(root, dialog.FolderName, 0);
         StatusText.Text = "Project opened: " + dialog.FolderName;
     }
@@ -132,6 +135,7 @@ struct ContentView: View {
             foreach (var dir in Directory.EnumerateDirectories(path).OrderBy(x => x))
             {
                 var item = new TreeViewItem { Header = "▸  " + Path.GetFileName(dir), Tag = dir };
+                AttachFileContextMenu(item);
                 parent.Items.Add(item);
                 item.Items.Add("Loading");
                 item.Expanded += (_, _) =>
@@ -148,11 +152,13 @@ struct ContentView: View {
                          .Where(x => Path.GetExtension(x).Equals(".swift", StringComparison.OrdinalIgnoreCase))
                          .OrderBy(x => x))
             {
-                parent.Items.Add(new TreeViewItem
+                var fileItem = new TreeViewItem
                 {
                     Header = "swift  " + Path.GetFileName(file),
                     Tag = file
-                });
+                };
+                AttachFileContextMenu(fileItem);
+                parent.Items.Add(fileItem);
             }
         }
         catch (UnauthorizedAccessException) { }
@@ -183,6 +189,164 @@ struct ContentView: View {
             RefreshPreview();
         }
         catch (Exception ex) { StatusText.Text = "ファイルを開けません: " + ex.Message; }
+    }
+
+    private void CreateFile_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = GetSelectedFolder();
+        if (folder is null)
+        {
+            MessageBox.Show("先にプロジェクトを開いてください。", "ファイル作成");
+            return;
+        }
+        var dialog = new SaveFileDialog
+        {
+            InitialDirectory = folder,
+            Filter = "Swift files (*.swift)|*.swift",
+            FileName = "NewView.swift",
+            Title = "新しいSwiftファイルを作成"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            if (File.Exists(dialog.FileName))
+            {
+                MessageBox.Show("同じ名前のファイルが既に存在します。");
+                return;
+            }
+            File.WriteAllText(dialog.FileName, "import SwiftUI\n\nstruct NewView: View {\n    var body: some View {\n        VStack {\n            Text(\"Hello, SwiftUI!\")\n        }\n    }\n}\n");
+            ReloadProjectTree();
+            OpenCreatedFile(dialog.FileName);
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "ファイル作成エラー"); }
+    }
+
+    private void CreateFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = GetSelectedFolder();
+        if (folder is null)
+        {
+            MessageBox.Show("先にプロジェクトを開いてください。", "フォルダー作成");
+            return;
+        }
+        var name = PromptForText("新しいフォルダー名を入力してください", "NewFolder");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            MessageBox.Show("フォルダー名に使用できない文字が含まれています。");
+            return;
+        }
+        try
+        {
+            var target = Path.Combine(folder, name);
+            if (Directory.Exists(target) || File.Exists(target))
+            {
+                MessageBox.Show("同じ名前が既に存在します。");
+                return;
+            }
+            Directory.CreateDirectory(target);
+            ReloadProjectTree();
+            StatusText.Text = "フォルダーを作成しました: " + target;
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "フォルダー作成エラー"); }
+    }
+
+    private void AttachFileContextMenu(TreeViewItem item)
+    {
+        var menu = new ContextMenu();
+        var rename = new MenuItem { Header = "名前を変更" };
+        rename.Click += (_, _) => RenameSelectedItem(item);
+        var delete = new MenuItem { Header = "削除" };
+        delete.Click += (_, _) => DeleteSelectedItem(item);
+        menu.Items.Add(rename);
+        menu.Items.Add(delete);
+        item.ContextMenu = menu;
+    }
+
+    private void RenameSelectedItem(TreeViewItem item)
+    {
+        if (item.Tag is not string path || (!File.Exists(path) && !Directory.Exists(path))) return;
+        var oldName = Path.GetFileName(path);
+        var newName = PromptForText("新しい名前を入力してください", oldName);
+        if (string.IsNullOrWhiteSpace(newName) || newName == oldName) return;
+        if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { MessageBox.Show("使用できない文字が含まれています。"); return; }
+        var destination = Path.Combine(Path.GetDirectoryName(path)!, newName);
+        try
+        {
+            if (File.Exists(destination) || Directory.Exists(destination)) { MessageBox.Show("同じ名前が既に存在します。"); return; }
+            if (File.Exists(path)) File.Move(path, destination); else Directory.Move(path, destination);
+            if (_currentFile == path) _currentFile = destination;
+            ReloadProjectTree();
+            if (File.Exists(destination)) OpenCreatedFile(destination);
+            StatusText.Text = "名前を変更しました: " + newName;
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "名前変更エラー"); }
+    }
+
+    private void DeleteSelectedItem(TreeViewItem item)
+    {
+        if (item.Tag is not string path || (!File.Exists(path) && !Directory.Exists(path))) return;
+        var result = MessageBox.Show($"「{Path.GetFileName(path)}」を削除しますか？この操作は元に戻せません。",
+            "削除の確認", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (result != MessageBoxResult.Yes) return;
+        try
+        {
+            if (File.Exists(path)) File.Delete(path); else Directory.Delete(path, true);
+            if (_currentFile == path) { _currentFile = null; CodeEditor.Clear(); EditorFileName.Text = "ファイル未選択"; }
+            ReloadProjectTree();
+            StatusText.Text = "削除しました: " + path;
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "削除エラー"); }
+    }
+
+    private string? GetSelectedFolder()
+    {
+        if (ProjectTree.SelectedItem is TreeViewItem selected && selected.Tag is string path)
+        {
+            if (Directory.Exists(path)) return path;
+            if (File.Exists(path)) return Path.GetDirectoryName(path);
+        }
+        return _projectRoot;
+    }
+
+    private void ReloadProjectTree()
+    {
+        if (string.IsNullOrWhiteSpace(_projectRoot) || !Directory.Exists(_projectRoot)) return;
+        ProjectTree.Items.Clear();
+        var root = new TreeViewItem { Header = "▾  " + Path.GetFileName(_projectRoot), IsExpanded = true, Tag = _projectRoot };
+        AttachFileContextMenu(root);
+        ProjectTree.Items.Add(root);
+        AddDirectory(root, _projectRoot, 0);
+    }
+
+    private void OpenCreatedFile(string path)
+    {
+        CodeEditor.Text = File.ReadAllText(path);
+        _currentFile = path;
+        EditorFileName.Text = Path.GetFileName(path);
+        RefreshPreview();
+    }
+
+    private static string? PromptForText(string message, string initialValue)
+    {
+        var dialog = new Window
+        {
+            Title = "名前の入力", Width = 390, Height = 155,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize, Owner = Application.Current.MainWindow,
+            Background = Brush("#202631"), Foreground = Brushes.White
+        };
+        var panel = new StackPanel { Margin = new Thickness(16) };
+        panel.Children.Add(new TextBlock { Text = message, Margin = new Thickness(0, 0, 0, 8) });
+        var input = new TextBox { Text = initialValue, Padding = new Thickness(7) };
+        panel.Children.Add(input);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 70, Margin = new Thickness(0, 0, 7, 0) };
+        var cancel = new Button { Content = "キャンセル", IsCancel = true, MinWidth = 85 };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        buttons.Children.Add(ok); buttons.Children.Add(cancel); panel.Children.Add(buttons);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? input.Text.Trim() : null;
     }
 
     private void OpenFile_Click(object sender, RoutedEventArgs e)
