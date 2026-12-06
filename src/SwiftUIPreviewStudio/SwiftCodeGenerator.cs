@@ -56,6 +56,15 @@ internal static class SwiftCodeGenerator
             case "ProgressView": lines.Add(pad + "ProgressView()"); break;
             case "Picker": lines.Add(pad + $"Picker(\"{Escape(node.Text)}\", selection: .constant(0)) {{ }}"); break;
             case "Color": lines.Add(pad + "Color.blue"); break;
+            case "LinearGradient": lines.Add(pad + "LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)"); break;
+            case "RadialGradient": lines.Add(pad + "RadialGradient(colors: [.blue, .black], center: .center, startRadius: 0, endRadius: 300)"); break;
+            case "AngularGradient": lines.Add(pad + "AngularGradient(colors: [.blue, .purple], center: .center)"); break;
+            case "AsyncImage": lines.Add(pad + $"AsyncImage(url: URL(string: \"{Escape(node.Text)}\"))"); break;
+            case "DatePicker": lines.Add(pad + $"DatePicker(\"{Escape(node.Text)}\", selection: .constant(Date()))"); break;
+            case "Stepper": lines.Add(pad + $"Stepper(\"{Escape(node.Text)}\", value: .constant(0))"); break;
+            case "TextEditor": lines.Add(pad + "TextEditor(text: .constant(\"\"))"); break;
+            case "NavigationLink": lines.Add(pad + $"NavigationLink(\"{Escape(node.Text)}\", destination: EmptyView())"); break;
+            case "Menu": lines.Add(pad + $"Menu(\"{Escape(node.Text)}\") {{ }}"); break;
         }
 
         if (node.IsGlass)
