@@ -127,7 +127,7 @@ struct ContentView: View {
         StatusText.Text = "Project opened: " + dialog.FolderName;
     }
 
-    private static void AddDirectory(TreeViewItem parent, string path, int depth)
+    private void AddDirectory(TreeViewItem parent, string path, int depth)
     {
         if (depth > 5) return;
         try
