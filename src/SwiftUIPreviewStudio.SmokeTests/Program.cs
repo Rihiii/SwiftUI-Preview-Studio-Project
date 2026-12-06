@@ -93,4 +93,19 @@ Check(navigation.Type == "NavigationStack", "NavigationStack parsed");
 Check(navigation.Children[0].Type == "List", "List parsed");
 Check(navigation.Children[0].Children[0].Children.Count == 4, "common form controls parsed");
 
+
+var glassSwift = SwiftCodeGenerator.Generate(glassRoot);
+Check(glassSwift.Contains(".background(.ultraThinMaterial"), "glass material modifier exported");
+
+var gradientSample = """
+ZStack {
+    LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
+    Text("Title").font(.system(size: 42))
+}
+""";
+var gradientRoot = new SwiftParser(gradientSample).Parse();
+Check(gradientRoot.Children[0].Children[0].Type == "LinearGradient", "LinearGradient parsed");
+Check(gradientRoot.Children[0].Children[1].FontSize == 42, "system font size modifier parsed");
+Check(SwiftCodeGenerator.Generate(gradientRoot).Contains("LinearGradient(colors:"), "gradient exported to Swift");
+
 Console.WriteLine("All parser/generator smoke tests passed.");
