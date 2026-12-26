@@ -275,7 +275,7 @@
       <TextBlock Text="402 × 874 pt" FontSize="10" Foreground="#7D8592" VerticalAlignment="Center" HorizontalAlignment="Right"/>
      </DockPanel>
     </Border>
-    <Grid Grid.Row="2" Background="#181B21" ClipToBounds="True">
+    <Grid Grid.Row="2" ClipToBounds="True">
      <Grid.Background>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
        <GradientStop Color="#20242D" Offset="0"/>
