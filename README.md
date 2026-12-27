@@ -18,13 +18,15 @@ Windows 10/11向けのSwiftソースエディター、iPhone風プレビュー�
 - Text / Button / Label / Image(SF Symbols) / Spacer / Divider / Shapes / Gradients / Form controls
 - .ultraThinMaterial等を使ったLiquid Glass風のWPFレイヤー表現
 - @Stateの基本値（文字列・数値・真偽値・静的配列）のプレビュー保持
-- $stateを使ったToggle / TextFieldの基本Binding
-- Buttonクロージャー内の限定的な代入・加算・減算・.toggle()・配列append/remove
+- $stateを使ったToggle / TextField / SecureField / TextEditor / Slider / Stepper / DatePicker / Pickerの基本Binding
+- Button("タイトル") { ... } と Button { ... } label: { ... } の2形式、およびクロージャー内の限定的な代入・加算・減算・.toggle()・配列append/remove
 - Text("Count: \(count)")のような状態値展開
 - 基本的なif / else条件表示、比較演算、&& / || / !
 - ForEachの静的配列・半開区間（0..<N）展開
 - カスタムViewのbody展開と単純な文字列・数値・真偽値引数
-- NavigationStack / NavigationLinkの基本的な画面遷移・戻る操作
+- NavigationStack / NavigationLink(destination closure + label closure) の基本的な画面遷移・戻る操作
+- Pickerの選択値と.tagの基本対応、ColorPickerの簡易色選択
+- .ignoresSafeArea() を指定した背景のステータス領域・ホームインジケーター背面への描画
 - 文字サイズ・色・太字・斜体・配置・余白・幅・高さ・不透明度・角丸などのmodifier近似
 - .animation / .transitionを使う簡易フェードアニメーション
 - 元のSwiftファイルを保った複数ファイルZIP出力、Assets.xcassets / Resourcesのコピー
