@@ -1026,6 +1026,22 @@ struct ContentView: View {
                     15, FontWeights.Medium, "#252A32", parent);
                 break;
 
+            case "CustomView":
+                var previousCustomValues = new Dictionary<string, (bool Exists, object? Value)>(StringComparer.Ordinal);
+                foreach (var argument in node.LocalState)
+                {
+                    var existed = node.StateStore?.TryGet(argument.Key, out var previousValue) == true;
+                    previousCustomValues[argument.Key] = (existed, previousValue);
+                    node.StateStore?.Set(argument.Key, argument.Value);
+                }
+                foreach (var child in node.Children) RenderElement(child, parent);
+                foreach (var previous in previousCustomValues)
+                {
+                    if (previous.Value.Exists) node.StateStore?.Set(previous.Key, previous.Value.Value);
+                    else node.StateStore?.Remove(previous.Key);
+                }
+                break;
+
             case "ForEach":
                 IReadOnlyList<object?> loopItems = node.InlineItems;
                 if (node.InlineItems.Count == 0 && node.CollectionKey is not null)
