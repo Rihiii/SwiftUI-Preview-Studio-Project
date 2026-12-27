@@ -338,9 +338,9 @@ Console.WriteLine("All parser/generator smoke tests passed.");
 var previewState = new PreviewStateStore();
 previewState.Set("count", 2);
 previewState.Set("enabled", false);
-Check(previewState.ResolveText("Count: \\(count)") == "Count: 2", "state interpolation resolves values");
+Check(previewState.ResolveText("Count: \\\\(count)") == "Count: 2", "state interpolation resolves values");
 Check(previewState.Execute(new[] { "count += 1", "enabled.toggle()" }), "supported state actions execute");
-Check(previewState.ResolveText("Count: \\(count)") == "Count: 3", "integer state increments");
+Check(previewState.ResolveText("Count: \\\\(count)") == "Count: 3", "integer state increments");
 Check(previewState.TryGet("enabled", out var enabledValue) && enabledValue is true, "boolean state toggles");
 Check(previewState.Execute(new[] { "count = 9" }) && previewState.ResolveText("\\(count)") == "9", "state assignment updates values");
 
