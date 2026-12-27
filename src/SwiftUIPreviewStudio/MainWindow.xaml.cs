@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Threading;
 
 namespace SwiftUIPreviewStudio;
 
@@ -16,6 +17,9 @@ public partial class MainWindow : Window
     private string? _projectRoot;
     private int _selectedTab;
     private int _glassDepth;
+    private readonly DispatcherTimer _swiftAnalysisTimer = new();
+    private SwiftSourceAnalysisResult? _lastSwiftAnalysis;
+    private string? _lastAnalyzedSource;
 
     private const string SampleCode = """
 import SwiftUI
@@ -64,14 +68,50 @@ struct ContentView: View {
             StatusText.Text = "Swift highlighting could not be loaded: " + ex.Message;
         }
 
+        _swiftAnalysisTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _swiftAnalysisTimer.Tick += (_, _) =>
+        {
+            _swiftAnalysisTimer.Stop();
+            AnalyzeCurrentSwiftSource();
+        };
+
         CodeEditor.Text = SampleCode;
         RefreshPreview();
     }
 
     private void CodeEditor_TextChanged(object? sender, EventArgs e)
     {
-        if (!_isUpdating && IsLoaded)
-            StatusText.Text = "変更あり — Previewで再描画できます";
+        if (_isUpdating || !IsLoaded) return;
+
+        StatusText.Text = "Swift構文を解析しています…";
+        _swiftAnalysisTimer.Stop();
+        _swiftAnalysisTimer.Start();
+    }
+
+    private SwiftSourceAnalysisResult AnalyzeCurrentSwiftSource()
+    {
+        var source = CodeEditor.Text ?? string.Empty;
+        var result = SwiftSourceAnalyzer.Analyze(source);
+        _lastSwiftAnalysis = result;
+        _lastAnalyzedSource = source;
+
+        if (!result.IsAvailable)
+        {
+            StatusText.Text = "Swift parser unavailable: " + result.EngineError;
+        }
+        else if (result.IsValid)
+        {
+            StatusText.Text = $"Swift syntax OK · {result.SyntaxNodeCount:N0} syntax nodes";
+        }
+        else
+        {
+            var first = result.Diagnostics.FirstOrDefault();
+            StatusText.Text = first is null
+                ? "Swift syntax error"
+                : $"Swift syntax error · {first.Line}:{first.Column} · {first.Message}";
+        }
+
+        return result;
     }
 
     private void RefreshButton_Click(object sender, RoutedEventArgs e) => RefreshPreview();
@@ -95,21 +135,49 @@ struct ContentView: View {
 
     private void RefreshPreview()
     {
+        var analysis = AnalyzeCurrentSwiftSource();
+        PreviewContent.Children.Clear();
+        PreviewTabBar.Children.Clear();
+
+        if (!analysis.IsAvailable)
+        {
+            AddText("Swift parserを起動できません", 17, FontWeights.Bold, "#B42318");
+            AddText(analysis.EngineError ?? "Tree-sitter Swift grammar is unavailable.", 11, FontWeights.Normal, "#626873");
+            return;
+        }
+
+        if (!analysis.IsValid)
+        {
+            AddText("Swift syntax error", 17, FontWeights.Bold, "#B42318");
+            foreach (var diagnostic in analysis.Diagnostics.Take(8))
+                AddText($"Line {diagnostic.Line}, Column {diagnostic.Column}: {diagnostic.Message}",
+                    11, FontWeights.Normal, "#B42318");
+            return;
+        }
+
         try
         {
             _currentRoot = new SwiftParser(CodeEditor.Text).Parse();
             _selectedTab = 0;
-            PreviewContent.Children.Clear();
             RenderNode(_currentRoot);
-            StatusText.Text = "Preview updated · 独自SwiftUI構文エンジンで描画";
+            StatusText.Text = $"Swift syntax OK · Preview updated · {analysis.SyntaxNodeCount:N0} syntax nodes";
         }
-        catch (Exception ex) when (ex is FormatException or InvalidOperationException)
+        catch (FormatException)
         {
-            PreviewContent.Children.Clear();
-            PreviewTabBar.Children.Clear();
-            AddText("プレビューを生成できません", 17, FontWeights.Bold, "#B42318");
-            AddText(ex.Message, 11, FontWeights.Normal, "#626873");
-            StatusText.Text = "Parser: " + ex.Message;
+            // Full Swift syntax is valid. Only the current visual translator has
+            // a narrower SwiftUI View subset; do not reject or mislabel the source.
+            _currentRoot = null;
+            AddText("Swiftコードを正常に読み取りました", 17, FontWeights.Bold, "#16865A");
+            AddText("このコードの構文解析は成功しました。現在のプレビュー変換エンジンでは、このViewまたはSwiftコードの画面描画にまだ対応していません。",
+                11, FontWeights.Normal, "#626873");
+            StatusText.Text = $"Swift syntax OK · Preview translation not yet available · {analysis.SyntaxNodeCount:N0} syntax nodes";
+        }
+        catch (InvalidOperationException ex)
+        {
+            _currentRoot = null;
+            AddText("Swift構文の解析は成功しました", 17, FontWeights.Bold, "#16865A");
+            AddText("プレビュー変換エラー: " + ex.Message, 11, FontWeights.Normal, "#626873");
+            StatusText.Text = "Swift syntax OK · Preview conversion error";
         }
     }
 
