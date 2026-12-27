@@ -803,6 +803,12 @@ struct ContentView: View {
                     15, FontWeights.Medium, "#252A32", parent);
                 break;
 
+            case "Conditional":
+                var branchIndex = node.StateStore?.EvaluateCondition(node.ConditionExpression) == true ? 0 : 1;
+                if (branchIndex < node.Children.Count)
+                    RenderElement(node.Children[branchIndex], parent);
+                break;
+
             case "EmptyView":
                 break;
 
