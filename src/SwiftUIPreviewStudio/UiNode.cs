@@ -23,8 +23,26 @@ internal sealed class UiNode
     public string? CollectionKey { get; set; }
     public string ItemVariable { get; set; } = "item";
     public List<object?> InlineItems { get; } = new();
+    public PreviewNavigationContext? NavigationContext { get; set; }
     public List<string> ActionStatements { get; } = new();
     public PreviewStateStore? StateStore { get; set; }
     public List<UiNode> Children { get; } = new();
     public bool IsTabView => Type == "TabView";
+}
+internal sealed class PreviewNavigationContext
+{
+    private readonly Stack<UiNode?> _history = new();
+    public UiNode? Current { get; private set; }
+
+    public void Navigate(UiNode destination)
+    {
+        _history.Push(Current);
+        Current = destination;
+    }
+
+    public void GoBack()
+    {
+        if (_history.Count > 0) Current = _history.Pop();
+        else Current = null;
+    }
 }
