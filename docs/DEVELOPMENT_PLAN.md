@@ -1,56 +1,73 @@
 # Development Plan
 
-## Product boundaries
-- Native Windows desktop application using C# and WPF.
-- The preview engine interprets a documented SwiftUI-inspired subset. It does not execute arbitrary Swift code and is not Apple's SwiftUI runtime.
-- The ZIP exporter creates an XcodeGen project and a macOS GitHub Actions workflow.
-- Local IPA generation and Apple signing are out of scope.
+## Product boundary
+
+- Windows 10/11向けのWPFデスクトップアプリ。
+- Swift全体の構文解析にはTree-sitter Swift grammarを利用する。
+- Viewプレビューは独自のSwiftUI互換サブセットを解釈し、WPFコントロールとして描画する。
+- 任意のSwiftコードを実行したり、AppleのSwiftUIランタイムやiOS Simulatorを再実装したりするものではない。
+- ZIPエクスポートは元のSwiftソースと対象アセットを保持し、XcodeGenプロジェクトとmacOSビルドworkflowを追加する。
+- Windows側のiOS署名・IPA生成は行わない。macOS workflowのIPAはunsigned。
 
 ## Current implementation status
 
-| Area | Status | Notes |
+| Area | Implementation | Notes |
 |---|---|---|
-| WPF editor and phone frame | Implemented (first pass) | Xcode-style three panes, project navigator, editor, iPhone 17 Pro aspect frame |
-| Lexer | Implemented | Identifiers, strings, numbers, symbols, line/block comments |
-| Parser / UiNode | Expanded subset | Navigation, stacks, forms, controls, shapes, gradients, material detection |
-| WPF preview renderer | Expanded approximation | ZStack layering, iPhone frame, Liquid Glass-inspired overlays; not Apple's SwiftUI runtime |
-| Tab interaction | Implemented | Clicking generated tab buttons switches visible tab |
-| Button interaction | Implemented | Preview button click updates status |
-| ZIP exporter | Implemented | Swift source, app entry point, XcodeGen spec, README, macOS workflow |
-| Windows EXE CI | Verified | Build, self-contained publish and artifact upload succeeded |
-| Windows GUI runtime test | Not yet verified | Must inspect actual layout, file tree behavior, iPhone frame and glass rendering on Windows |
-| Generated iOS build | Not yet verified | The embedded macOS workflow must be run against an exported ZIP repository |
-| Apple signing | Not implemented | Generated IPA is unsigned and is not normally installable |
+| Workspace UI | Implemented | Project Navigator / Swift Editor / Canvas、dark editor、iPhone-like frame |
+| Swift syntax | Implemented | Tree-sitterでSwiftファイル全体の構文解析と位置付きdiagnostic |
+| Preview lexer/parser | Expanded subset | SwiftUI ViewBuilder用lexer、ContentView.body選択、カスタムView展開 |
+| State preview | Restricted | 基本@State、$Binding、限定的Button action、基本的な式展開 |
+| Control flow | Restricted | bool/比較/論理式を使うif/else |
+| Collection view | Restricted | @Stateの静的配列、ForEach(collection)と0..<N |
+| Navigation | Basic | NavigationStack、NavigationLink closure destination、Back |
+| Layout / style | Approximation | Stack spacing、padding/frame/background/color/text style、shape/gradient |
+| Animation | Approximation | transition/animation durationの基本フェード |
+| Liquid Glass | Approximation | WPF gradient/highlight/shadow; true backdrop blur/refractionではない |
+| Project loading | Implemented first pass | フォルダツリー、複数Swiftファイルの統合解析、ContentView.swiftを優先 |
+| Live preview | Implemented | 入力停止後のdebounce refresh |
+| ZIP exporter | Expanded | 元のSwiftファイル、Assets.xcassets/Resources、XcodeGenとmacOS workflow |
+| Windows artifact | CI pipeline | self-contained x64、Swift grammar DLL、screenshot、ZIP artifact |
+| Windows interactive acceptance | Pending | 実機Windowsで編集・タブ・入力・遷移・保存・ZIPを確認する |
+| Generated iOS build | Pending | 実際に出力されたZIPをmacOS runnerでビルドして確認する |
+| Apple signing | Out of scope | 有効なApple証明書とProvisioning Profileが必要 |
 
 ## Architecture
-1. Editor: WPF text editor for the supported SwiftUI-inspired syntax.
-2. Lexer: tokenizes identifiers, strings, braces, parentheses, commas, modifiers and comments.
-3. Parser: creates a typed UiNode tree.
-4. Renderer: maps the supported node tree to WPF controls.
-5. Interaction: tab and button events are wired to the preview controls.
-6. Exporter: generates ContentView.swift, app entry point, project.yml, README and a macOS workflow inside a ZIP.
 
-## MVP grammar
-- TabView { ... }
-- VStack { ... }, HStack { ... }
-- Text("...")
-- Button("...") { ... }
-- Spacer()
-- .tabItem { Label("...", systemImage: "...") }
+1. **Editor** — AvalonEditを利用したSwiftコードエディター。
+2. **Syntax analysis** — Tree-sitterでファイル全体を解析し、構文エラーをline/column付きで表示。
+3. **Preview parser** — Preview用Swift lexerがViewBuilder内の対応する構文をUiNode treeに変換。
+4. **Preview state** — 制限された状態ストアが基本state、条件式、Button action、ForEach変数を保持。
+5. **Renderer** — UiNode treeをWPF control / panel / animationに変換。
+6. **Project loading** — 複数Swiftファイルを読み込み、ContentView.bodyとカスタムView bodyを解決。
+7. **Exporter** — 元のSwiftソースと画像アセットをZIPに保持し、XcodeGen定義とmacOS build workflowを追加。
 
-Modifiers outside this subset may be ignored or rejected. This is a constrained preview language, not a Swift compiler.
+## Supported preview subset
+
+- Containers: TabView, VStack, HStack, ZStack, ScrollView, NavigationStack, List, Form, Section, lazy stacks and basic grid containers.
+- Views / controls: Text, Button, Label, Image(SF Symbols), Spacer, Divider, common shapes, Toggle, TextField, SecureField, Slider, ProgressView, DatePicker, Stepper, TextEditor, NavigationLink and menu-like controls.
+- State: simple @State literals and static arrays; $property bindings for Toggle/TextField.
+- Actions: simple assignment, numeric += / -=, toggle(), and basic append/remove collection operations.
+- Conditions: boolean properties, !, comparisons, &&, ||, and simple collection .count / .isEmpty.
+- ForEach: a named static @State array or literal half-open integer range 0..<N.
+- Custom views: referenced struct View body expansion and simple labeled string/number/bool initializer values.
+- Modifiers: supported font/color/background/padding/frame/opacity/lineLimit/cornerRadius and basic text styles/animation transitions.
+
+Unsupported or partially supported examples include arbitrary expressions, generic View builders, switch/pattern matching, if-let, dynamic async data, model collections with arbitrary property access, advanced environment/preferences/observation, custom property wrappers, complex gestures, full shape paths, complete layout priorities, and arbitrary modifiers.
 
 ## Verification gates
-- [x] Windows restore and compile through GitHub Actions.
-- [x] Self-contained Windows x64 publish.
-- [x] Windows artifact upload.
-- [ ] Launch the EXE on Windows and manually test editor, preview, tab switching and button click.
-- [ ] Test empty input, missing braces, nested stacks, escaped strings and multiple tabs.
-- [ ] Inspect ZIP contents and verify generated Swift source.
-- [ ] Run the generated macOS workflow and confirm the unsigned IPA artifact.
-- [ ] Verify signing separately with valid Apple credentials before describing any IPA as installable.
+
+The automated CI workflow is expected to perform:
+- [x] Build the native Tree-sitter Swift grammar DLL.
+- [x] Restore and compile the WPF application (verified in earlier branch runs; latest commit must be rechecked).
+- [x] Run parser / state / ViewBuilder / navigation / collection / archive smoke tests (latest commit must be rechecked).
+- [ ] Publish self-contained Windows x64 application and verify the native DLL beside the EXE on the latest commit.
+- [ ] Launch the app and capture a screenshot on the latest commit.
+- [ ] Create and upload the Windows package ZIP on the latest commit.
+- [ ] Open the exported project ZIP in a macOS runner and complete a real XcodeGen / xcodebuild integration run.
+- [ ] Perform manual acceptance on Windows with representative user projects.
+
+A green smoke test proves only the tested subset. It does not prove complete SwiftUI compatibility or Apple runtime equivalence.
 
 ## AI review protocol
-Gemini, Grok and ChatGPT can independently review the same design and test cases. Record each review in docs/ai-reviews/ with model/date, exact prompt, findings, reproduced tests, and accepted/rejected decisions with rationale.
 
-Do not treat an AI assertion as proof. Reproduce findings with tests or code inspection.
+External model reviews should use the same prompt and test matrix. Record reviewer, model/date, exact prompt, findings, reproducer, and accept/reject decision in docs/ai-reviews/. Do not adopt an AI claim without code inspection or a reproducible test.
