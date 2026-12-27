@@ -510,3 +510,31 @@ Check(previewState.EvaluateCondition("count == 2 || enabled"), "state conditions
 Check(previewState.EvaluateCondition("!enabled"), "state conditions support logical NOT");
 Check(previewState.EvaluateCondition("items.count == 1"), "state conditions can read collection count");
 Check(!previewState.EvaluateCondition("items.isEmpty"), "state conditions can evaluate collection isEmpty");
+
+
+var parameterizedViewSample = """
+import SwiftUI
+struct GreetingView: View {
+    let name: String
+    let age: Int
+    var body: some View {
+        VStack {
+            Text("Hello, \(name)")
+            Text("Age: \(age)")
+        }
+    }
+}
+struct ContentView: View {
+    var body: some View {
+        VStack {
+            GreetingView(name: "Ada", age: 28)
+        }
+    }
+}
+""";
+var parameterizedRoot = new SwiftParser(parameterizedViewSample).Parse();
+var parameterizedNode = parameterizedRoot.Children[0].Children[0];
+Check(parameterizedNode.Type == "CustomView", "parameterized custom View is wrapped with local state");
+Check(parameterizedNode.LocalState["name"]?.ToString() == "Ada", "custom View string argument is captured");
+Check(parameterizedNode.LocalState["age"] is int parameterizedAge && parameterizedAge == 28, "custom View numeric argument is captured");
+Check(parameterizedNode.StateStore?.ResolveText("""Hello, \(name)""") == "Hello, Ada", "custom View arguments resolve in local preview scope");
