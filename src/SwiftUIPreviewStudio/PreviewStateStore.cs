@@ -36,6 +36,7 @@ internal sealed class PreviewStateStore
 
     private bool TryResolveExpression(string expression, out object? value)
     {
+        value = null;
         var parts = expression.Split('.', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0 || !_values.TryGetValue(parts[0], out value)) return false;
         for (var i = 1; i < parts.Length; i++)
