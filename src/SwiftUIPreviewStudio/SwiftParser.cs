@@ -7,7 +7,7 @@ internal sealed class SwiftParser
         "TabView", "NavigationStack", "NavigationSplitView", "NavigationView",
         "VStack", "HStack", "ZStack", "ScrollView", "List", "Form", "Section", "Group",
         "LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid", "Grid", "GridRow",
-        "ForEach", "GeometryReader", "Canvas", "TimelineView", "ViewThatFits",
+        "ForEach", "GeometryReader", "Canvas", "TimelineView", "ViewThatFits", "Picker",
         "DisclosureGroup", "GroupBox", "ControlGroup", "AnyLayout",
         "Text", "Button", "Label", "Image", "Spacer", "Divider", "RoundedRectangle",
         "Rectangle", "Circle", "Capsule", "Toggle", "TextField", "SecureField",
@@ -352,6 +352,19 @@ internal sealed class SwiftParser
         {
             if (Is("(")) { depth++; Advance(); continue; }
             if (Is(")")) { depth--; Advance(); continue; }
+            if (depth == 1 && node.Type is "LazyVGrid" or "LazyHGrid" &&
+                Current.Kind == TokenKind.Identifier && Current.Value == "GridItem")
+            {
+                node.GridItemCount++;
+                Advance();
+                continue;
+            }
+            if (depth == 1 && node.Type is "LinearGradient" or "RadialGradient" or "AngularGradient" &&
+                Current.Kind == TokenKind.Identifier)
+            {
+                var gradientColor = MapColor(Current.Value);
+                if (gradientColor is not null) node.GradientColors.Add(gradientColor);
+            }
             if (depth == 1 && Current.Kind == TokenKind.String && !gotPrimaryString)
             {
                 var value = Advance().Value;
@@ -588,6 +601,15 @@ internal sealed class SwiftParser
             if (modifier == "clipShape" && nums.Count > 0)
                 node.CornerRadius = nums[0];
 
+            if (modifier == "fill")
+            {
+                node.BackgroundColor = ids.Select(MapColor).FirstOrDefault(x => x != null) ?? node.BackgroundColor;
+            }
+            if (modifier == "stroke")
+            {
+                node.StrokeColor = ids.Select(MapColor).FirstOrDefault(x => x != null) ?? node.StrokeColor;
+                if (nums.Count > 0) node.StrokeWidth = nums[0];
+            }
             if (modifier is "foregroundColor" or "foregroundStyle" or "tint")
                 node.ForegroundColor = ids.Select(MapColor).FirstOrDefault(x => x != null) ?? node.ForegroundColor;
             if (modifier == "background")
