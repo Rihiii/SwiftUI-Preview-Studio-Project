@@ -213,7 +213,7 @@ struct FullLanguageSample: View {
         NavigationStack {
             List {
                 if case .loaded(let values) = state {
-                    ForEach(values, id: \\.self) { value in
+                    ForEach(values, id: \.self) { value in
                         Text(value)
                     }
                 } else {
@@ -226,7 +226,7 @@ struct FullLanguageSample: View {
                 case .loading:
                     ProgressView()
                 case .loaded(let values) where !values.isEmpty:
-                    Text("Loaded: \\(values.count)")
+                    Text("Loaded: \(values.count)")
                 case .loaded:
                     ContentUnavailableView("Empty", systemImage: "tray")
                 case .failed(let error):
@@ -288,7 +288,7 @@ struct Person {
 }
 
 func greet(_ person: Person) async -> String {
-    "Hello, \\(person.name)"
+    "Hello, \(person.name)"
 }
 """);
 Check(plainSwiftFile.IsAvailable && plainSwiftFile.IsValid, "non-SwiftUI Swift source also parses");
