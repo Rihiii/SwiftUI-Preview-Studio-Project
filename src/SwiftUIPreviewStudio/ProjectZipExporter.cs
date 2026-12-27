@@ -48,15 +48,20 @@ internal static class ProjectZipExporter
         };
         if (dialog.ShowDialog() != true) return null;
 
-        using var stream = new FileStream(dialog.FileName, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        WriteArchive(dialog.FileName, editorSource, projectRoot, currentFile);
+        return dialog.FileName;
+    }
+
+    internal static void WriteArchive(string outputPath, string editorSource, string? projectRoot, string? currentFile)
+    {
+        using var stream = new FileStream(outputPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
         var sourceFiles = new List<string>();
         var includedSources = 0;
         var hasAppEntry = false;
 
         if (!string.IsNullOrWhiteSpace(projectRoot) && Directory.Exists(projectRoot) &&
-            !string.IsNullOrWhiteSpace(currentFile) &&
-            currentFile.StartsWith(projectRoot, StringComparison.OrdinalIgnoreCase))
+            IsPathWithinRoot(projectRoot, currentFile))
         {
             sourceFiles = EnumerateSwiftFiles(projectRoot).ToList();
             foreach (var file in sourceFiles)
@@ -89,8 +94,17 @@ internal static class ProjectZipExporter
         AddText(archive, "project.yml", ProjectSpec);
         AddText(archive, ".github/workflows/build-ipa.yml", Workflow);
         AddText(archive, "README.md", Readme);
-        return dialog.FileName;
     }
+
+    private static bool IsPathWithinRoot(string root, string? candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate)) return false;
+        var relative = Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(candidate));
+        return !Path.IsPathRooted(relative) &&
+            relative != ".." &&
+            !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
 
     private static IEnumerable<string> EnumerateSwiftFiles(string root)
     {
