@@ -694,7 +694,7 @@ struct ContentView: View {
 }
 """;
 var sliderRoot = new SwiftParser(sliderSample).Parse();
-var sliderNode = sliderRoot.Children[0].Children[0];
+var sliderNode = sliderRoot.Children[0];
 Check(sliderNode.Type == "Slider" && sliderNode.BindingKey == "amount", "Slider state binding is parsed");
 Check(sliderNode.MinimumValue == 0 && sliderNode.MaximumValue == 1, "Slider range bounds are parsed");
 Check(sliderNode.StateStore?.TryGet("amount", out var sliderInitial) == true && Convert.ToDouble(sliderInitial) == 0.25, "Slider initial state value is loaded");
@@ -748,7 +748,7 @@ struct ContentView: View {
 }
 """;
 var boundControlsRoot = new SwiftParser(boundControlsSample).Parse();
-var boundControls = boundControlsRoot.Children[0].Children[0].Children;
+var boundControls = boundControlsRoot.Children[0].Children;
 Check(boundControls[0].Type == "SecureField" && boundControls[0].BindingKey == "secret", "SecureField binding is parsed");
 Check(boundControls[1].Type == "TextEditor" && boundControls[1].BindingKey == "notes", "TextEditor binding is parsed");
 Check(boundControls[2].Type == "ProgressView" && boundControls[2].BindingKey == "progress", "ProgressView state key is parsed");
