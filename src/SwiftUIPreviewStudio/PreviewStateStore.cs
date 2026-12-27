@@ -57,7 +57,7 @@ internal sealed class PreviewStateStore
                 continue;
             }
 
-            var assignment = Regex.Match(statement, @"^(?<name>[\\p{L}_][\\p{L}\\p{N}_]*)\\s*=\\s*(?<value>true|false|-?\\d+(?:\\.\\d+)?|nil)$");
+            var assignment = Regex.Match(statement, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*)\s*=\s*(?<value>true|false|-?\d+(?:\.\d+)?|nil)$");
             if (!assignment.Success) continue;
 
             var literal = assignment.Groups["value"].Value;
