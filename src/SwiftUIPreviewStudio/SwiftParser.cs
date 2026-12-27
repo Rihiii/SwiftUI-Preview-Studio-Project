@@ -203,6 +203,31 @@ internal sealed class SwiftParser
         }
     }
 
+    private UiNode ParseConditional()
+    {
+        Expect("if");
+        var start = Current.Position;
+        while (!AtEnd && !Is("{")) Advance();
+        var end = Current.Position;
+        var condition = start <= end && end <= _source.Length ? _source[start..end].Trim() : string.Empty;
+        Expect("{");
+        var conditional = new UiNode { Type = "Conditional", ConditionExpression = condition, StateStore = _stateStore };
+        var trueBranch = new UiNode { Type = "VStack", StateStore = _stateStore };
+        ParseChildrenInto(trueBranch);
+        conditional.Children.Add(trueBranch);
+        if (Match("else"))
+        {
+            if (Is("if")) conditional.Children.Add(ParseConditional());
+            else if (Match("{"))
+            {
+                var falseBranch = new UiNode { Type = "VStack", StateStore = _stateStore };
+                ParseChildrenInto(falseBranch);
+                conditional.Children.Add(falseBranch);
+            }
+        }
+        return conditional;
+    }
+
     private void ParseChildrenInto(UiNode parent)
     {
         // ViewBuilder bodies can contain nested control-flow blocks (if/else,
@@ -211,7 +236,11 @@ internal sealed class SwiftParser
         // enclosing VStack/NavigationStack prematurely.
         while (!AtEnd && !Is("}"))
         {
-            if (Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value))
+            if (Is("if"))
+            {
+                parent.Children.Add(ParseConditional());
+            }
+            else if (Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value))
             {
                 parent.Children.Add(ParseView());
             }
@@ -231,7 +260,11 @@ internal sealed class SwiftParser
     {
         while (!AtEnd && !Is("}"))
         {
-            if (Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value))
+            if (Is("if"))
+            {
+                parent.Children.Add(ParseConditional());
+            }
+            else if (Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value))
             {
                 parent.Children.Add(ParseView());
             }
