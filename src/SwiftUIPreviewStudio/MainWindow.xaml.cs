@@ -697,6 +697,17 @@ struct ContentView: View {
         }
     }
 
+    private static double GetBoundNumericValue(UiNode node, double fallback)
+    {
+        if (node.BindingKey is null || node.StateStore is null ||
+            !node.StateStore.TryGet(node.BindingKey, out var value) || value is null)
+            return fallback;
+
+        return double.TryParse(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture),
+            System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture,
+            out var parsed) ? parsed : fallback;
+    }
+
     private static Brush CreateGradientBrush(UiNode node)
     {
         var colors = node.GradientColors.Count > 0
@@ -1127,7 +1138,9 @@ struct ContentView: View {
                     },
                     "Slider" => new Slider
                     {
-                        Minimum = 0, Maximum = 100, Value = 45,
+                        Minimum = node.MinimumValue ?? 0,
+                        Maximum = node.MaximumValue ?? 1,
+                        Value = GetBoundNumericValue(node, 0.5),
                         Margin = new Thickness(0, 8, 0, 12)
                     },
                     _ => new ProgressBar
@@ -1136,6 +1149,22 @@ struct ContentView: View {
                         Height = 5, Margin = new Thickness(0, 8, 0, 12)
                     }
                 };
+                if (control is Slider boundSlider && node.BindingKey is not null)
+                {
+                    boundSlider.ValueChanged += (_, args) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, args.NewValue);
+                    };
+                    boundSlider.PreviewMouseLeftButtonUp += (_, _) =>
+                    {
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                    boundSlider.KeyUp += (_, _) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, boundSlider.Value);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                }
                 if (control is CheckBox toggleControl && node.BindingKey is not null)
                 {
                     toggleControl.Checked += (_, _) =>
