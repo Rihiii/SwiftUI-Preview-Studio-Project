@@ -365,12 +365,12 @@ struct ContentView: View {
 """;
 var statefulRoot = new SwiftParser(statefulSwiftSample).Parse();
 var statefulStack = statefulRoot.Children[0];
-Check(statefulStack.StateStore?.ResolveText("Count: \(count)") == "Count: 0", "@State defaults are loaded into preview runtime");
+Check(statefulStack.StateStore?.ResolveText("""Count: \(count)""") == "Count: 0", "@State defaults are loaded into preview runtime");
 Check(statefulStack.Children[1].BindingKey == "enabled", "Toggle binding key is parsed");
 Check(statefulStack.Children[2].BindingKey == "name", "TextField binding key is parsed");
 Check(statefulStack.Children[3].ActionStatements.Count == 2, "Button action statements are captured");
 Check(statefulStack.StateStore?.Execute(statefulStack.Children[3].ActionStatements) == true, "Button action mutates preview state");
-Check(statefulStack.StateStore?.ResolveText("Count: \(count)") == "Count: 1", "button action updates interpolated state text");
+Check(statefulStack.StateStore?.ResolveText("""Count: \(count)""") == "Count: 1", "button action updates interpolated state text");
 Check(statefulStack.StateStore?.TryGet("enabled", out var statefulEnabled) == true && statefulEnabled is true, "button action toggles bound state");
 
 
