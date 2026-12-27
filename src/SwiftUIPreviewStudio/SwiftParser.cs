@@ -26,10 +26,69 @@ internal sealed class SwiftParser
         "GroupBox", "ControlGroup", "AnyLayout", "Table", "Map", "Chart"
     };
 
+    private readonly string _source;
     private readonly List<Token> _tokens;
+    private readonly PreviewStateStore _stateStore = new();
     private int _index;
 
-    public SwiftParser(string source) => _tokens = new SwiftLexer(source).Tokenize();
+    public SwiftParser(string source)
+    {
+        _source = source ?? string.Empty;
+        _tokens = new SwiftLexer(_source).Tokenize();
+        ParseStateDeclarations();
+    }
+
+    private void ParseStateDeclarations()
+    {
+        for (var i = 0; i + 5 < _tokens.Count; i++)
+        {
+            if (_tokens[i].Value != "@" || _tokens[i + 1].Value != "State") continue;
+            var cursor = i + 2;
+            while (cursor < _tokens.Count && _tokens[cursor].Value != "var" &&
+                   _tokens[cursor].Value != "{" && _tokens[cursor].Kind != TokenKind.End)
+                cursor++;
+            if (cursor + 3 >= _tokens.Count || _tokens[cursor].Value != "var") continue;
+            var name = _tokens[cursor + 1].Value;
+            if (_tokens[cursor + 2].Value != "=") continue;
+            var literal = _tokens[cursor + 3];
+            object? value = literal.Kind switch
+            {
+                TokenKind.String => literal.Value,
+                TokenKind.Number when int.TryParse(literal.Value, out var integer) => integer,
+                TokenKind.Number when double.TryParse(literal.Value, System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture, out var real) => real,
+                TokenKind.Identifier when literal.Value == "true" => true,
+                TokenKind.Identifier when literal.Value == "false" => false,
+                _ => null
+            };
+            if (value is not null) _stateStore.Set(name, value);
+        }
+    }
+
+    private List<string> ReadActionStatements()
+    {
+        var statements = new List<string>();
+        if (AtEnd) return statements;
+        var start = Current.Position;
+        var depth = 1;
+        var end = start;
+        while (!AtEnd && depth > 0)
+        {
+            if (Is("{")) depth++;
+            else if (Is("}"))
+            {
+                depth--;
+                if (depth == 0) { end = Current.Position; Advance(); break; }
+            }
+            Advance();
+        }
+        if (end < start || start > _source.Length) return statements;
+        var body = _source[start..Math.Min(end, _source.Length)];
+        statements.AddRange(body.Split(new[] { '\\r', '\\n', ';' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !line.StartsWith("//", StringComparison.Ordinal)));
+        return statements;
+    }
 
     public UiNode Parse()
     {
@@ -67,7 +126,7 @@ internal sealed class SwiftParser
         var root = ParseView();
         if (root.Type != "TabView")
         {
-            var wrapper = new UiNode { Type = "VStack" };
+            var wrapper = new UiNode { Type = "VStack", StateStore = _stateStore };
             wrapper.Children.Add(root);
             return wrapper;
         }
@@ -79,7 +138,7 @@ internal sealed class SwiftParser
     {
         var type = Expect(TokenKind.Identifier).Value;
         if (!Supported.Contains(type)) throw Error($"未対応のViewです: {type}");
-        var node = new UiNode { Type = type };
+        var node = new UiNode { Type = type, StateStore = _stateStore };
 
         if (Match("("))
         {
@@ -89,6 +148,7 @@ internal sealed class SwiftParser
         if (Match("{"))
         {
             if (Containers.Contains(type)) ParseChildrenInto(node);
+            else if (type == "Button") node.ActionStatements.AddRange(ReadActionStatements());
             else SkipBalancedBlock();
         }
 
@@ -109,6 +169,12 @@ internal sealed class SwiftParser
                 var value = Advance().Value;
                 node.Text = value;
                 gotPrimaryString = true;
+                continue;
+            }
+            if (depth == 1 && Is("$") && PeekToken(1).Kind == TokenKind.Identifier)
+            {
+                Advance();
+                node.BindingKey = Advance().Value;
                 continue;
             }
             if (Current.Kind == TokenKind.Identifier && Current.Value is "systemName" or "systemImage")
