@@ -23,7 +23,7 @@ internal static class ProjectZipExporter
         using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
         AddText(archive, "Sources/SwiftUIPreviewExport/ContentView.swift", SwiftCodeGenerator.Generate(root));
         AddText(archive, "Sources/SwiftUIPreviewExport/SwiftUIPreviewExportApp.swift", AppSource);
-        AddText(archive, "project.yml", BuildProjectSpec(projectRoot));
+        AddText(archive, "project.yml", BuildProjectSpec(null));
         AddText(archive, ".github/workflows/build-ipa.yml", Workflow);
         AddText(archive, "README.md", Readme);
         return dialog.FileName;
@@ -91,7 +91,7 @@ internal static class ProjectZipExporter
         if (!hasAppEntry)
             AddText(archive, "Sources/SwiftUIPreviewExport/SwiftUIPreviewExportApp.swift", AppSource);
 
-        AddText(archive, "project.yml", ProjectSpec);
+        AddText(archive, "project.yml", BuildProjectSpec(projectRoot));
         AddText(archive, ".github/workflows/build-ipa.yml", Workflow);
         AddText(archive, "README.md", Readme);
     }
