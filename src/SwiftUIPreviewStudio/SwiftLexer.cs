@@ -137,6 +137,7 @@ internal sealed class SwiftLexer
                     '0' => '\0',
                     '\\' => '\\',
                     '"' => '"',
+                    '(' => "\\\\(",
                     _ => escaped
                 });
             }
