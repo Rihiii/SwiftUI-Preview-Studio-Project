@@ -834,9 +834,22 @@ struct ContentView: View {
                 break;
 
             case "Button":
+                object buttonContent = node.Text;
+                if (node.Children.Count > 0)
+                {
+                    var buttonLabel = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    foreach (var labelChild in node.Children) RenderElement(labelChild, buttonLabel);
+                    SetTextForeground(buttonLabel, Brush(node.ForegroundColor ?? "#FFFFFF"));
+                    buttonContent = buttonLabel;
+                }
                 var button = new Button
                 {
-                    Content = node.Text,
+                    Content = buttonContent,
                     Padding = new Thickness(18, 11, 18, 11),
                     Margin = new Thickness(0, 5, 0, 9),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -1312,6 +1325,21 @@ struct ContentView: View {
                 else if (!string.IsNullOrWhiteSpace(node.Text))
                     AddText(node.Text, 14, FontWeights.Regular, "#252A32", parent);
                 break;
+        }
+    }
+
+    private static void SetTextForeground(Panel panel, Brush foreground)
+    {
+        foreach (var child in panel.Children)
+        {
+            if (child is TextBlock textBlock)
+                textBlock.Foreground = foreground;
+            else if (child is Panel nestedPanel)
+                SetTextForeground(nestedPanel, foreground);
+            else if (child is Border border && border.Child is Panel borderPanel)
+                SetTextForeground(borderPanel, foreground);
+            else if (child is ContentControl contentControl && contentControl.Content is Panel contentPanel)
+                SetTextForeground(contentPanel, foreground);
         }
     }
 
