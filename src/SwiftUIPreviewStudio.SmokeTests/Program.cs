@@ -800,3 +800,16 @@ Check(navigationLabelNode.Type == "NavigationLink", "closure-based NavigationLin
 Check(navigationLabelNode.Children.Count == 2, "NavigationLink keeps destination and label as separate nodes");
 Check(navigationLabelNode.Children[0].Type == "CustomView", "NavigationLink destination custom View is expanded");
 Check(navigationLabelNode.Children[1].Children[0].Type == "Label", "NavigationLink label ViewBuilder is parsed");
+
+
+var safeAreaGradientSample = """
+ZStack {
+    LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
+        .ignoresSafeArea()
+    Text("Content")
+}
+""";
+var safeAreaGradientRoot = new SwiftParser(safeAreaGradientSample).Parse();
+var safeAreaBackground = safeAreaGradientRoot.Children[0].Children[0];
+Check(safeAreaBackground.Type == "LinearGradient" && safeAreaBackground.IgnoresSafeArea,
+    "ignoresSafeArea is retained on a full-screen background view");
