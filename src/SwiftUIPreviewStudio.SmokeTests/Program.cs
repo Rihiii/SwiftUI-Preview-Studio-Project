@@ -420,3 +420,60 @@ Check(foreachNode.Children[0].Text == "entry", "ForEach dynamic Text expression 
 Check(foreachNode.StateStore?.TryGetCollection("entries", out var foreachValues) == true && foreachValues.Count == 3, "@State array literal becomes preview collection");
 foreachNode.StateStore?.Set(foreachNode.ItemVariable, foreachValues[1]);
 Check(foreachNode.StateStore?.ResolveText("entry") == "Beta", "ForEach item value resolves in preview scope");
+
+
+var customViewSample = """
+import SwiftUI
+struct BadgeView: View {
+    var body: some View {
+        HStack {
+            Text("Custom badge")
+            Image(systemName: "star.fill")
+        }
+    }
+}
+struct ContentView: View {
+    var body: some View {
+        VStack {
+            BadgeView()
+            Text("Main content")
+        }
+    }
+}
+""";
+var customViewRoot = new SwiftParser(customViewSample).Parse();
+var customBody = customViewRoot.Children[0];
+Check(customBody.Children[0].Type == "HStack", "referenced custom View expands to its body");
+Check(customBody.Children[0].Children[0].Text == "Custom badge", "custom View body content is preserved");
+
+var navigationSample = """
+import SwiftUI
+struct DetailView: View {
+    var body: some View {
+        VStack { Text("Detail screen") }
+    }
+}
+struct ContentView: View {
+    var body: some View {
+        NavigationStack {
+            VStack {
+                Text("Home screen")
+                NavigationLink("Open details") {
+                    DetailView()
+                }
+            }
+        }
+    }
+}
+""";
+var navigationRoot = new SwiftParser(navigationSample).Parse();
+var navigationStackNode = navigationRoot.Children[0].Children[0];
+var navigationLinkNode = navigationStackNode.Children[0].Children[1];
+Check(navigationStackNode.Type == "NavigationStack", "NavigationStack node is preserved");
+Check(navigationLinkNode.Type == "NavigationLink", "NavigationLink node is parsed");
+Check(navigationLinkNode.Children.Count == 1 && navigationLinkNode.Children[0].Children[0].Text == "Detail screen", "NavigationLink destination expands custom View");
+Check(navigationLinkNode.NavigationContext is not null && ReferenceEquals(navigationLinkNode.NavigationContext, navigationStackNode.NavigationContext), "navigation destination shares its navigation context");
+navigationLinkNode.NavigationContext?.Navigate(navigationLinkNode.Children[0]);
+Check(navigationStackNode.NavigationContext?.Current is not null, "navigation context pushes destination");
+navigationStackNode.NavigationContext?.GoBack();
+Check(navigationStackNode.NavigationContext?.Current is null, "navigation context returns to root");
