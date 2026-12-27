@@ -1030,7 +1030,9 @@ struct ContentView: View {
                 var previousCustomValues = new Dictionary<string, (bool Exists, object? Value)>(StringComparer.Ordinal);
                 foreach (var argument in node.LocalState)
                 {
-                    var existed = node.StateStore?.TryGet(argument.Key, out var previousValue) == true;
+                    object? previousValue = null;
+                    var existed = node.StateStore is not null &&
+                        node.StateStore.TryGet(argument.Key, out previousValue);
                     previousCustomValues[argument.Key] = (existed, previousValue);
                     node.StateStore?.Set(argument.Key, argument.Value);
                 }
