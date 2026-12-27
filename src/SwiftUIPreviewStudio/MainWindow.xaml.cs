@@ -272,9 +272,8 @@ struct ContentView: View {
     {
         try
         {
-            var root = _currentRoot ?? new SwiftParser(CodeEditor.Text).Parse();
-            var path = ProjectZipExporter.Export(root);
-            if (path is not null) StatusText.Text = $"ZIP exported: {path}";
+            var path = ProjectZipExporter.Export(CodeEditor.Text ?? string.Empty, _projectRoot, _currentFile);
+            if (path is not null) StatusText.Text = $"Original Swift project exported: {path}";
         }
         catch (Exception ex)
         {
