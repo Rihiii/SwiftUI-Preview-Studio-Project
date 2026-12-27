@@ -800,7 +800,7 @@ struct ContentView: View {
                 break;
 
             case "VStack": case "HStack":
-            case "ScrollView": case "NavigationStack": case "NavigationSplitView":
+            case "ScrollView": case "NavigationSplitView":
             case "List": case "Form": case "Section": case "Group":
             case "LazyVStack": case "LazyHStack":
                 var orientation = node.Type is "HStack" or "LazyHStack" or "GridRow" or "LazyHGrid"
@@ -823,6 +823,34 @@ struct ContentView: View {
                     element.Margin = orientation == Orientation.Vertical
                         ? new Thickness(margin.Left, margin.Top, margin.Right, margin.Bottom + spacing)
                         : new Thickness(margin.Left, margin.Top, margin.Right + spacing, margin.Bottom);
+                }
+                break;
+
+            case "NavigationStack":
+                var navigationPanel = new StackPanel();
+                parent.Children.Add(navigationPanel);
+                if (node.NavigationContext?.Current is UiNode currentDestination)
+                {
+                    var backButton = new Button
+                    {
+                        Content = "‹  Back",
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Padding = new Thickness(10, 6, 12, 6),
+                        Margin = new Thickness(0, 0, 0, 10),
+                        Background = Brush("#E8EDF5"),
+                        Foreground = Brush("#1D2939")
+                    };
+                    backButton.Click += (_, _) =>
+                    {
+                        node.NavigationContext.GoBack();
+                        RebuildPreviewFromCurrentRoot();
+                    };
+                    navigationPanel.Children.Add(backButton);
+                    RenderElement(currentDestination, navigationPanel);
+                }
+                else
+                {
+                    foreach (var child in node.Children) RenderElement(child, navigationPanel);
                 }
                 break;
 
@@ -859,8 +887,29 @@ struct ContentView: View {
                 parent.Children.Add(new TextBox { Text = node.Text, AcceptsReturn = true, MinHeight = 90, Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10), Background = Brushes.White, Foreground = Brush("#17191D") });
                 break;
 
-            case "NavigationLink": case "Menu":
-                var navButton = new Button { Content = node.Text.Length > 0 ? node.Text : "Open", Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 4, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
+            case "NavigationLink":
+                var navigationLink = new Button
+                {
+                    Content = node.Text.Length > 0 ? node.Text : "Open",
+                    Padding = new Thickness(12, 9, 12, 9),
+                    Margin = new Thickness(0, 4, 0, 8),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Background = Brush("#E8F1FC"),
+                    Foreground = Brush("#075DB5")
+                };
+                navigationLink.Click += (_, _) =>
+                {
+                    if (node.NavigationContext is not null && node.Children.Count > 0)
+                    {
+                        node.NavigationContext.Navigate(node.Children[0]);
+                        RebuildPreviewFromCurrentRoot();
+                    }
+                };
+                parent.Children.Add(navigationLink);
+                break;
+
+            case "Menu":
+                var navButton = new Button { Content = node.Text.Length > 0 ? node.Text : "Menu", Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 4, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
                 parent.Children.Add(navButton);
                 break;
 
