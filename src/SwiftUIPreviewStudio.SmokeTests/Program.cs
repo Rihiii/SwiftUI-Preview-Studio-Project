@@ -583,7 +583,7 @@ var conditionalModifierNode = conditionalModifierRoot.Children[0].Children[0];
 Check(conditionalModifierNode.Type == "Conditional", "conditional modifier chain remains attached to its branch");
 Check(conditionalModifierNode.AnimationDurationMs == 250, "conditional animation duration is parsed");
 
-Check(previewState.Execute(new[] { "displayName = \\"Ada\\"" }), "preview state supports assigning string values");
+Check(previewState.Execute(new[] { "displayName = \"Ada\"" }), "preview state supports assigning string values");
 Check(previewState.ResolveText("displayName") == "Ada", "assigned string state value resolves in preview");
 
 
