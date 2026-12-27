@@ -263,7 +263,7 @@ extension Array where Element: Identifiable {
 }
 """;
 var completeSwiftAnalysis = SwiftSourceAnalyzer.Analyze(fullSwiftLanguageSample);
-Check(completeSwiftAnalysis.IsAvailable, "Tree-sitter Swift native grammar loads");
+Check(completeSwiftAnalysis.IsAvailable, "Tree-sitter Swift native grammar loads: " + (completeSwiftAnalysis.EngineError ?? "unknown error"));
 Check(completeSwiftAnalysis.IsValid, "full Swift source parses (property wrappers, protocols, generics, enums, actors, async, SwiftUI and macros)");
 Check(completeSwiftAnalysis.SyntaxNodeCount > 100, "complete Swift syntax tree is produced");
 
