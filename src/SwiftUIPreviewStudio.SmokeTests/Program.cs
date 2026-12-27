@@ -794,7 +794,7 @@ struct ContentView: View {
 }
 """;
 var navigationLabelRoot = new SwiftParser(navigationLabelSample).Parse();
-var navigationLabelStack = navigationLabelRoot.Children[0].Children[0];
+var navigationLabelStack = navigationLabelRoot.Children[0];
 var navigationLabelNode = navigationLabelStack.Children[0];
 Check(navigationLabelNode.Type == "NavigationLink", "closure-based NavigationLink node is parsed");
 Check(navigationLabelNode.Children.Count == 2, "NavigationLink keeps destination and label as separate nodes");
