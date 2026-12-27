@@ -595,6 +595,8 @@ internal sealed class SwiftParser
                 args.Add(Advance());
             }
             var ids = args.Where(t => t.Kind == TokenKind.Identifier).Select(t => t.Value).ToList();
+            if (modifier == "tag")
+                node.TagValue = args.FirstOrDefault(token => token.Kind == TokenKind.String).Value ?? node.TagValue;
             var nums = args.Where(t => t.Kind == TokenKind.Number &&
                 double.TryParse(t.Value, System.Globalization.NumberStyles.Any,
                     System.Globalization.CultureInfo.InvariantCulture, out _))
