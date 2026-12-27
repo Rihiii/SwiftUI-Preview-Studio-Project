@@ -3,6 +3,7 @@ using ICSharpCode.AvalonEdit;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Animation;
@@ -668,14 +669,9 @@ struct ContentView: View {
 
     private void RenderChildren(UiNode node)
     {
-        if (node.Type is "VStack" or "ScrollView" or "List" or "Form" or "Section")
-        {
-            foreach (var child in node.Children) RenderElement(child, PreviewContent);
-        }
-        else
-        {
-            RenderElement(node, PreviewContent);
-        }
+        // Render the root container itself so its spacing, padding, background
+        // and other modifiers are applied instead of flattening away its layout.
+        RenderElement(node, PreviewContent);
     }
 
     private static bool ContainsDarkGradient(UiNode node)
@@ -694,6 +690,23 @@ struct ContentView: View {
             };
             element.BeginAnimation(UIElement.OpacityProperty, animation);
         }
+    }
+
+    private static Brush CreateGradientBrush(UiNode node)
+    {
+        var colors = node.GradientColors.Count > 0
+            ? node.GradientColors
+            : new List<string> { "#5A4EBE", "#233169", "#080C1C" };
+        var stops = new GradientStopCollection();
+        for (var i = 0; i < colors.Count; i++)
+        {
+            var offset = colors.Count <= 1 ? 0 : (double)i / (colors.Count - 1);
+            stops.Add(new GradientStop(Brush(colors[i]).Color, offset));
+        }
+
+        if (node.Type == "RadialGradient") return new RadialGradientBrush(stops);
+        // AngularGradient is approximated with a linear gradient on WPF.
+        return new LinearGradientBrush(stops, 90);
     }
 
     private void RenderElement(UiNode node, Panel parent)
@@ -907,18 +920,19 @@ struct ContentView: View {
             case "LinearGradient": case "RadialGradient": case "AngularGradient":
                 parent.Children.Add(new Border
                 {
-                    Height = 540,
-                    Background = new LinearGradientBrush(new GradientStopCollection
-                    {
-                        new(Color.FromRgb(90, 78, 190), 0),
-                        new(Color.FromRgb(35, 49, 105), 0.48),
-                        new(Color.FromRgb(8, 12, 28), 1)
-                    }, 90)
+                    Height = 740,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Background = CreateGradientBrush(node)
                 });
                 break;
 
             case "Color":
-                parent.Children.Add(new Border { Height = 540, Background = Brush("#2874C8") });
+                parent.Children.Add(new Border
+                {
+                    Height = 740,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Background = Brush(node.ForegroundColor ?? node.BackgroundColor ?? "#2874C8")
+                });
                 break;
 
             case "AsyncImage":
@@ -963,16 +977,26 @@ struct ContentView: View {
                 parent.Children.Add(navButton);
                 break;
 
-            case "RoundedRectangle": case "Rectangle": case "Circle": case "Capsule":
+            case "RoundedRectangle": case "Rectangle": case "Circle": case "Ellipse":
+            case "Capsule": case "UnevenRoundedRectangle":
+                var shapeHeight = node.Height ?? 76;
+                var isEllipse = node.Type is "Circle" or "Ellipse";
                 parent.Children.Add(new Border
                 {
-                    Height = node.Height ?? 76,
+                    Width = node.Width ?? (isEllipse ? shapeHeight : double.NaN),
+                    Height = shapeHeight,
                     MinWidth = 40,
-                    CornerRadius = new CornerRadius(node.Type is "Circle" or "Capsule"
+                    CornerRadius = new CornerRadius(isEllipse || node.Type == "Capsule"
                         ? 100 : node.CornerRadius ?? 18),
-                    Background = Brush(node.BackgroundColor ?? "#DDE7F8"),
+                    Background = Brush(node.BackgroundColor ?? node.ForegroundColor ?? "#DDE7F8"),
+                    BorderBrush = node.StrokeColor is null ? Brushes.Transparent : Brush(node.StrokeColor),
+                    BorderThickness = new Thickness(node.StrokeColor is null ? 0 : node.StrokeWidth ?? 1),
                     Margin = new Thickness(0, 5, 0, 10)
                 });
+                break;
+
+            case "Path":
+                AddText("Path preview is limited to supported primitive shapes", 11, FontWeights.Normal, "#667085", parent);
                 break;
 
             case "Toggle": case "TextField": case "SecureField":
@@ -1095,7 +1119,7 @@ struct ContentView: View {
                 break;
 
             case "AnyView": case "GeometryReader":
-            case "Grid": case "GridRow": case "LazyVGrid": case "LazyHGrid":
+            case "GridRow":
             case "ViewThatFits": case "DisclosureGroup": case "GroupBox":
             case "ControlGroup": case "LabeledContent":
                 var genericContainer = new StackPanel
@@ -1112,6 +1136,16 @@ struct ContentView: View {
                 foreach (var child in node.Children) RenderElement(child, genericContainer);
                 if (node.Type == "LabeledContent" && !string.IsNullOrWhiteSpace(node.Text))
                     AddText(node.Text, 13, FontWeights.SemiBold, "#252A32", genericContainer);
+                break;
+
+            case "Grid": case "LazyVGrid": case "LazyHGrid":
+                var grid = new UniformGrid
+                {
+                    Columns = node.Type == "LazyHGrid" ? 0 : Math.Max(1, node.GridItemCount == 0 ? 2 : node.GridItemCount),
+                    Rows = node.Type == "LazyHGrid" ? Math.Max(1, node.GridItemCount == 0 ? 2 : node.GridItemCount) : 0
+                };
+                parent.Children.Add(grid);
+                foreach (var child in node.Children) RenderElement(child, grid);
                 break;
 
             case "Gauge":
