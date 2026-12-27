@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace SwiftUIPreviewStudio;
@@ -21,6 +22,7 @@ public partial class MainWindow : Window
     private SwiftSourceAnalysisResult? _lastSwiftAnalysis;
     private string? _lastAnalyzedSource;
     private int _previewSourceFileCount = 1;
+    private bool _previewUsesDarkCanvas;
 
     private const string SampleCode = """
 import SwiftUI
@@ -232,6 +234,7 @@ struct ContentView: View {
         try
         {
             _currentRoot = new SwiftParser(_lastAnalyzedSource ?? CodeEditor.Text).Parse();
+            _previewUsesDarkCanvas = ContainsDarkGradient(_currentRoot);
             _selectedTab = 0;
             RenderNode(_currentRoot);
             StatusText.Text = $"Preview updated · {_previewSourceFileCount} Swift files · {analysis.SyntaxNodeCount:N0} syntax nodes";
@@ -660,6 +663,24 @@ struct ContentView: View {
         }
     }
 
+    private static bool ContainsDarkGradient(UiNode node)
+        => node.Type == "LinearGradient" || node.Children.Any(ContainsDarkGradient);
+
+    private void ApplyPreviewAnimation(UiNode node, IEnumerable<UIElement> elements)
+    {
+        if (node.AnimationDurationMs is not double duration || duration <= 0) return;
+        foreach (var element in elements.OfType<UIElement>())
+        {
+            var targetOpacity = element.Opacity;
+            element.Opacity = 0;
+            var animation = new DoubleAnimation(0, targetOpacity, TimeSpan.FromMilliseconds(duration))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            element.BeginAnimation(UIElement.OpacityProperty, animation);
+        }
+    }
+
     private void RenderElement(UiNode node, Panel parent)
     {
         if (node.IsGlass)
@@ -692,6 +713,7 @@ struct ContentView: View {
             };
 
             parent.Children.Add(glass);
+            ApplyPreviewAnimation(node, new[] { glass });
             var inner = new StackPanel();
             glass.Child = inner;
             node.IsGlass = false;
@@ -710,7 +732,7 @@ struct ContentView: View {
         var needsLayoutWrapper = node.BackgroundColor is not null || node.Padding is not null ||
             node.Width is not null || node.Height is not null || node.Opacity is not null ||
             node.CornerRadius is not null;
-        if (!needsLayoutWrapper) return;
+        if (!needsLayoutWrapper) { ApplyPreviewAnimation(node, rendered); return; }
 
         foreach (var element in rendered) parent.Children.Remove(element);
         UIElement content;
@@ -737,6 +759,7 @@ struct ContentView: View {
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         parent.Children.Add(wrapper);
+        ApplyPreviewAnimation(node, new[] { wrapper });
     }
 
     private void RenderElementCore(UiNode node, Panel parent)
@@ -750,7 +773,19 @@ struct ContentView: View {
                 {
                     if (node.Width is not null) previewText.Width = node.Width.Value;
                     if (node.Opacity is not null) previewText.Opacity = node.Opacity.Value;
-                    if (node.LineLimit is not null) previewText.TextTrimming = TextTrimming.CharacterEllipsis;
+                    if (node.LineLimit is not null)
+                    {
+                        previewText.TextTrimming = TextTrimming.CharacterEllipsis;
+                        previewText.MaxHeight = node.FontSize.GetValueOrDefault(16) * 1.45 * node.LineLimit.Value;
+                    }
+                    previewText.FontWeight = node.IsBold ? FontWeights.Bold : FontWeights.Regular;
+                    previewText.FontStyle = node.IsItalic ? FontStyles.Italic : FontStyles.Normal;
+                    previewText.TextAlignment = node.TextAlignment switch
+                    {
+                        "center" => TextAlignment.Center,
+                        "trailing" => TextAlignment.Right,
+                        _ => TextAlignment.Left
+                    };
                 }
                 break;
 
@@ -1073,6 +1108,12 @@ struct ContentView: View {
 
     private void AddText(string value, double size, FontWeight weight, string color, Panel? parent = null)
     {
+        if (_previewUsesDarkCanvas)
+        {
+            if (color.Equals("#17191D", StringComparison.OrdinalIgnoreCase)) color = "#F8FAFC";
+            else if (color.Equals("#6B7280", StringComparison.OrdinalIgnoreCase)) color = "#D0D5DD";
+        }
+
         Brush foreground = _glassDepth > 0
             ? new LinearGradientBrush(new GradientStopCollection
             {
