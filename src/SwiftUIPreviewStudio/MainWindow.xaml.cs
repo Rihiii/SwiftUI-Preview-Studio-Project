@@ -494,6 +494,14 @@ struct ContentView: View {
         catch (Exception ex) { StatusText.Text = "Save failed: " + ex.Message; }
     }
 
+    private void RebuildPreviewFromCurrentRoot()
+    {
+        if (_currentRoot is null) return;
+        PreviewContent.Children.Clear();
+        PreviewTabBar.Children.Clear();
+        RenderNode(_currentRoot);
+    }
+
     private void RenderNode(UiNode root)
     {
         PreviewTabBar.Children.Clear();
@@ -616,7 +624,7 @@ struct ContentView: View {
         switch (node.Type)
         {
             case "Text":
-                AddText(node.Text, node.FontSize ?? 16, FontWeights.Regular,
+                AddText(node.StateStore?.ResolveText(node.Text) ?? node.Text, node.FontSize ?? 16, FontWeights.Regular,
                     node.ForegroundColor ?? "#17191D", parent);
                 if (parent.Children.Count > 0 && parent.Children[parent.Children.Count - 1] is TextBlock previewText)
                 {
@@ -639,7 +647,12 @@ struct ContentView: View {
                     FontSize = 14,
                     Cursor = System.Windows.Input.Cursors.Hand
                 };
-                button.Click += (_, _) => StatusText.Text = $"「{node.Text}」がタップされました";
+                button.Click += (_, _) =>
+                {
+                    var changed = node.StateStore?.Execute(node.ActionStatements) == true;
+                    StatusText.Text = $"「{node.Text}」がタップされました";
+                    if (changed && _currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                };
                 parent.Children.Add(button);
                 break;
 
@@ -737,7 +750,10 @@ struct ContentView: View {
                 {
                     "Toggle" => new CheckBox
                     {
-                        Content = node.Text, IsChecked = true,
+                        Content = node.Text,
+                        IsChecked = node.BindingKey is not null &&
+                            node.StateStore?.TryGet(node.BindingKey, out var toggleValue) == true
+                                ? toggleValue as bool? ?? false : true,
                         Margin = new Thickness(0, 5, 0, 10), Foreground = Brush("#17191D")
                     },
                     "TextField" => new TextBox
@@ -761,6 +777,21 @@ struct ContentView: View {
                         Height = 5, Margin = new Thickness(0, 8, 0, 12)
                     }
                 };
+                if (control is CheckBox toggleControl && node.BindingKey is not null)
+                {
+                    toggleControl.Checked += (_, _) => { node.StateStore?.Set(node.BindingKey, true); };
+                    toggleControl.Unchecked += (_, _) => { node.StateStore?.Set(node.BindingKey, false); };
+                }
+                if (control is TextBox boundTextBox && node.BindingKey is not null)
+                {
+                    boundTextBox.Text = node.StateStore?.TryGet(node.BindingKey, out var textValue) == true
+                        ? Convert.ToString(textValue) ?? "" : "";
+                    boundTextBox.LostFocus += (_, _) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, boundTextBox.Text);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                }
                 parent.Children.Add(control);
                 break;
 
