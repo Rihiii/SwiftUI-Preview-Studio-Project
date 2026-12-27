@@ -260,13 +260,18 @@ internal sealed class SwiftParser
 
     private UiNode? ParseNavigationDestination()
     {
+        UiNode? destination = null;
         while (!AtEnd && !Is("}"))
         {
-            if (Current.Kind == TokenKind.Identifier && IsKnownViewType(Current.Value))
-                return ParseView();
+            if (destination is null && Current.Kind == TokenKind.Identifier && IsKnownViewType(Current.Value))
+            {
+                destination = ParseView();
+                continue;
+            }
             Advance();
         }
-        return null;
+        Expect("}");
+        return destination;
     }
 
     private void ReadArguments(UiNode node)
