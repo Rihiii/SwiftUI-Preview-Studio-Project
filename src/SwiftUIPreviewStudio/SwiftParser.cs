@@ -14,7 +14,7 @@ internal sealed class SwiftParser
         "Slider", "ProgressView", "Picker", "ColorPicker", "Color",
         "LinearGradient", "RadialGradient", "AngularGradient", "AsyncImage",
         "DatePicker", "Stepper", "TextEditor", "NavigationLink", "Menu", "Link",
-        "Gauge", "LabeledContent", "ContentUnavailableView", "EmptyView", "Table", "Map", "Chart"
+        "Gauge", "LabeledContent", "ContentUnavailableView", "EmptyView", "Table", "Map", "Chart", "AnyView", "Ellipse", "Path", "UnevenRoundedRectangle", "ShareLink", "EditButton"
     };
 
     private static readonly HashSet<string> Containers = new(StringComparer.Ordinal)
@@ -33,6 +33,17 @@ internal sealed class SwiftParser
 
     public UiNode Parse()
     {
+        // Prefer the primary View body instead of an earlier helper View.
+        for (var i = 0; i + 4 < _tokens.Count; i++)
+        {
+            if (_tokens[i].Value == "var" && _tokens[i + 1].Value == "body" &&
+                _tokens[i + 2].Value == ":" && _tokens[i + 3].Value == "some" &&
+                _tokens[i + 4].Value == "View")
+            {
+                _index = i + 5;
+                break;
+            }
+        }
         while (Current.Kind != TokenKind.End &&
                !(Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value)))
             _index++;
