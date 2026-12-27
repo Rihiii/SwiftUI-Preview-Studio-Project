@@ -861,7 +861,9 @@ struct ContentView: View {
                 IReadOnlyList<object?> loopItems = node.InlineItems;
                 if (node.InlineItems.Count == 0 && node.CollectionKey is not null)
                     node.StateStore?.TryGetCollection(node.CollectionKey, out loopItems);
-                var hadPreviousItem = node.StateStore?.TryGet(node.ItemVariable, out var previousItem) == true;
+                object? previousItem = null;
+                var hadPreviousItem = node.StateStore is not null &&
+                    node.StateStore.TryGet(node.ItemVariable, out previousItem);
                 foreach (var item in loopItems)
                 {
                     node.StateStore?.Set(node.ItemVariable, item);
@@ -883,7 +885,7 @@ struct ContentView: View {
             case "EmptyView":
                 break;
 
-            case "AnyView": case "ForEach": case "GeometryReader":
+            case "AnyView": case "GeometryReader":
             case "Grid": case "GridRow": case "LazyVGrid": case "LazyHGrid":
             case "ViewThatFits": case "DisclosureGroup": case "GroupBox":
             case "ControlGroup": case "LabeledContent":
