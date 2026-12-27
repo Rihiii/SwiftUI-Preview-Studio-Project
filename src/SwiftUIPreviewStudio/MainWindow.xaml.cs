@@ -1032,7 +1032,19 @@ struct ContentView: View {
                 break;
 
             case "DatePicker":
-                parent.Children.Add(new DatePicker { Margin = new Thickness(0, 5, 0, 10) });
+                var datePicker = new DatePicker { Margin = new Thickness(0, 5, 0, 10) };
+                if (node.BindingKey is not null &&
+                    node.StateStore?.TryGet(node.BindingKey, out var dateValue) == true &&
+                    DateTime.TryParse(Convert.ToString(dateValue), out var initialDate))
+                    datePicker.SelectedDate = initialDate;
+                datePicker.SelectedDateChanged += (_, _) =>
+                {
+                    if (node.BindingKey is not null && datePicker.SelectedDate is DateTime selectedDate)
+                    {
+                        node.StateStore?.Set(node.BindingKey, selectedDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                };
+                parent.Children.Add(datePicker);
                 break;
 
             case "Stepper":
@@ -1073,7 +1085,29 @@ struct ContentView: View {
                 break;
 
             case "TextEditor":
-                parent.Children.Add(new TextBox { Text = node.Text, AcceptsReturn = true, MinHeight = 90, Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10), Background = Brushes.White, Foreground = Brush("#17191D") });
+                var textEditor = new TextBox
+                {
+                    Text = node.BindingKey is not null &&
+                        node.StateStore?.TryGet(node.BindingKey, out var editorValue) == true
+                            ? Convert.ToString(editorValue) ?? "" : node.Text,
+                    AcceptsReturn = true,
+                    MinHeight = 90,
+                    Padding = new Thickness(10),
+                    Margin = new Thickness(0, 5, 0, 10),
+                    Background = Brushes.White,
+                    Foreground = Brush("#17191D"),
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                };
+                if (node.BindingKey is not null)
+                {
+                    textEditor.TextChanged += (_, _) => node.StateStore?.Set(node.BindingKey, textEditor.Text);
+                    textEditor.LostFocus += (_, _) =>
+                    {
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                }
+                parent.Children.Add(textEditor);
                 break;
 
             case "NavigationLink":
@@ -1147,6 +1181,9 @@ struct ContentView: View {
                     },
                     "SecureField" => new PasswordBox
                     {
+                        Password = node.BindingKey is not null &&
+                            node.StateStore?.TryGet(node.BindingKey, out var passwordValue) == true
+                                ? Convert.ToString(passwordValue) ?? "" : "",
                         Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10)
                     },
                     "Slider" => new Slider
@@ -1158,7 +1195,9 @@ struct ContentView: View {
                     },
                     _ => new ProgressBar
                     {
-                        Minimum = 0, Maximum = 100, Value = 65,
+                        Minimum = node.MinimumValue ?? 0,
+                        Maximum = node.MaximumValue ?? 1,
+                        Value = GetBoundNumericValue(node, 0.65),
                         Height = 5, Margin = new Thickness(0, 8, 0, 12)
                     }
                 };
@@ -1188,6 +1227,15 @@ struct ContentView: View {
                     toggleControl.Unchecked += (_, _) =>
                     {
                         node.StateStore?.Set(node.BindingKey, false);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                }
+                if (control is PasswordBox boundPasswordBox && node.BindingKey is not null)
+                {
+                    boundPasswordBox.PasswordChanged += (_, _) =>
+                        node.StateStore?.Set(node.BindingKey, boundPasswordBox.Password);
+                    boundPasswordBox.LostFocus += (_, _) =>
+                    {
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                     };
                 }
