@@ -23,6 +23,7 @@ internal sealed class UiNode
     public string TextAlignment { get; set; } = "leading";
     public double? AnimationDurationMs { get; set; }
     public bool IsGlass { get; set; }
+    public bool IgnoresSafeArea { get; set; }
     public string? BindingKey { get; set; }
     public string ConditionExpression { get; set; } = string.Empty;
     public string? CollectionKey { get; set; }
