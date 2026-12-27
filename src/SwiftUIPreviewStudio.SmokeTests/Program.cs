@@ -636,3 +636,24 @@ finally
     if (File.Exists(exportZipPath)) File.Delete(exportZipPath);
     if (Directory.Exists(exportTestRoot)) Directory.Delete(exportTestRoot, true);
 }
+
+
+var visualPrimitivesSample = """
+VStack {
+    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
+        ForEach(0..<4) { index in
+            Circle().fill(.blue).stroke(.red, lineWidth: 2)
+        }
+    }
+    LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
+}
+""";
+var visualPrimitivesRoot = new SwiftParser(visualPrimitivesSample).Parse();
+var visualPrimitivesStack = visualPrimitivesRoot.Children[0];
+var visualGridNode = visualPrimitivesStack.Children[0];
+var visualShapeNode = visualGridNode.Children[0].Children[0];
+var visualGradientNode = visualPrimitivesStack.Children[1];
+Check(visualGridNode.GridItemCount == 2, "LazyVGrid records its GridItem column count");
+Check(visualShapeNode.BackgroundColor == "#007AFF", "Shape fill color is parsed");
+Check(visualShapeNode.StrokeColor == "#FF3B30" && visualShapeNode.StrokeWidth == 2, "Shape stroke color and line width are parsed");
+Check(visualGradientNode.GradientColors.SequenceEqual(new[] { "#5856D6", "#000000" }), "Gradient color stops are parsed in source order");
