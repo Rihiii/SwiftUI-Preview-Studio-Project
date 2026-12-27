@@ -1,0 +1,79 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace SwiftUIPreviewStudio;
+
+/// <summary>
+/// Restricted state evaluator for interactive preview controls.
+/// This is intentionally not a Swift interpreter and never executes arbitrary code.
+/// </summary>
+internal sealed class PreviewStateStore
+{
+    private static readonly Regex Interpolation = new(@"\\\((?<name>[\p{L}_][\p{L}\p{N}_]*)\)", RegexOptions.Compiled);
+    private readonly Dictionary<string, object?> _values = new(StringComparer.Ordinal);
+
+    public IReadOnlyDictionary<string, object?> Values => _values;
+
+    public void Set(string name, object? value)
+    {
+        if (!string.IsNullOrWhiteSpace(name)) _values[name] = value;
+    }
+
+    public bool TryGet(string name, out object? value) => _values.TryGetValue(name, out value);
+
+    public string ResolveText(string? template)
+    {
+        if (string.IsNullOrEmpty(template)) return string.Empty;
+        return Interpolation.Replace(template, match =>
+            _values.TryGetValue(match.Groups["name"].Value, out var value)
+                ? Convert.ToString(value, CultureInfo.InvariantCulture) ?? ""
+                : match.Value);
+    }
+
+    public bool Execute(IEnumerable<string> statements)
+    {
+        var changed = false;
+        foreach (var raw in statements)
+        {
+            var statement = raw.Trim().TrimEnd(';');
+            if (statement.Length == 0) continue;
+
+            var toggle = Regex.Match(statement, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*)\.toggle\(\)$");
+            if (toggle.Success && _values.TryGetValue(toggle.Groups["name"].Value, out var current) && current is bool boolean)
+            {
+                _values[toggle.Groups["name"].Value] = !boolean;
+                changed = true;
+                continue;
+            }
+
+            var arithmetic = Regex.Match(statement, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*)\s*(?<op>\+=|-=)\s*(?<amount>-?\d+(?:\.\d+)?)$");
+            if (arithmetic.Success && _values.TryGetValue(arithmetic.Groups["name"].Value, out current) &&
+                double.TryParse(Convert.ToString(current, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) &&
+                double.TryParse(arithmetic.Groups["amount"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var amount))
+            {
+                var next = arithmetic.Groups["op"].Value == "+=" ? number + amount : number - amount;
+                _values[arithmetic.Groups["name"].Value] = current is int ? (object)(int)next : next;
+                changed = true;
+                continue;
+            }
+
+            var assignment = Regex.Match(statement, "^(?<name>[\\\\p{L}_][\\\\p{L}\\\\p{N}_]*)\\\\s*=\\\\s*(?<value>true|false|-?\\\\d+(?:\\\\.\\\\d+)?|nil|\\\"(?:\\\\\\\\.|[^\\\"])*\\\")$");
+            if (!assignment.Success) continue;
+
+            var literal = assignment.Groups["value"].Value;
+            object? value = literal switch
+            {
+                "true" => true,
+                "false" => false,
+                "nil" => null,
+                _ when literal.StartsWith("\"") => literal[1..^1],
+                _ when int.TryParse(literal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var integer) => integer,
+                _ when double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) => real,
+                _ => literal
+            };
+            _values[assignment.Groups["name"].Value] = value;
+            changed = true;
+        }
+        return changed;
+    }
+}
