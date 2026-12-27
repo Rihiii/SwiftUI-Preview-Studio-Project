@@ -7,6 +7,7 @@ on:
       - feature/xcode-layout-ios-material
       - feature/swift-language-editor-foundation
       - feature/windows-app-screenshot-artifact
+      - feature/swiftui-preview-coverage
   pull_request:
     branches:
       - main
