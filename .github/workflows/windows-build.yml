@@ -34,14 +34,14 @@ jobs:
       - name: Run parser and Swift generator smoke tests
         run: dotnet run --project src/SwiftUIPreviewStudio.SmokeTests/SwiftUIPreviewStudio.SmokeTests.csproj --configuration Release
 
-      - name: Publish self-contained Windows x64 executable
-        run: dotnet publish src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/publish
+      - name: Publish self-contained Windows x64 application folder
+        run: dotnet publish src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/publish
 
       - name: Create ZIP package
         shell: pwsh
         run: Compress-Archive -Path artifacts/publish/* -DestinationPath artifacts/SwiftUI-Preview-Studio-Windows-x64.zip -Force
 
-      - name: Upload Windows EXE and ZIP artifacts
+      - name: Upload Windows application folder and ZIP
         uses: actions/upload-artifact@v4
         with:
           name: SwiftUI-Preview-Studio-Windows-x64
