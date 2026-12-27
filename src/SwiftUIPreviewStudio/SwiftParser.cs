@@ -11,7 +11,7 @@ internal sealed class SwiftParser
         "DisclosureGroup", "GroupBox", "ControlGroup", "AnyLayout",
         "Text", "Button", "Label", "Image", "Spacer", "Divider", "RoundedRectangle",
         "Rectangle", "Circle", "Capsule", "Toggle", "TextField", "SecureField",
-        "Slider", "ProgressView", "ColorPicker", "Color",
+        "Slider", "ProgressView", "Picker", "ColorPicker", "Color",
         "LinearGradient", "RadialGradient", "AngularGradient", "AsyncImage",
         "DatePicker", "Stepper", "TextEditor", "NavigationLink", "Menu", "Link",
         "Gauge", "LabeledContent", "ContentUnavailableView", "EmptyView", "Table", "Map", "Chart", "AnyView", "Ellipse", "Path", "UnevenRoundedRectangle", "ShareLink", "EditButton"
