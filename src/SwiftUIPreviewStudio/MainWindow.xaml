@@ -229,7 +229,7 @@
     </Border>
     <Grid Grid.Row="2" Background="#171A20">
      <avalonedit:TextEditor x:Name="CodeEditor" ShowLineNumbers="True" LineNumbersForeground="#858B96"
-       FontFamily="Cascadia Code" FontSize="13" Foreground="#D8DEE9"
+       FontFamily="Cascadia Code" FontSize="13" Foreground="#D8DEE9" Background="#171A20"
        TextChanged="CodeEditor_TextChanged" Margin="12,8,0,0"/>
     </Grid>
     <Border Grid.Row="3" Background="#202329" BorderBrush="#343943" BorderThickness="0,1,0,0">
