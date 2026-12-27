@@ -105,14 +105,17 @@ internal sealed class SwiftParser
                     node.SystemImage = Advance().Value;
                 continue;
             }
-            if (Current.Kind == TokenKind.Identifier && Current.Value == "cornerRadius")
+            if (Current.Kind == TokenKind.Identifier && Current.Value is "cornerRadius" or "spacing" or "width" or "height")
             {
-                Advance();
+                var key = Advance().Value;
                 Match(":");
                 if (double.TryParse(Current.Value, System.Globalization.NumberStyles.Any,
-                    System.Globalization.CultureInfo.InvariantCulture, out var radius))
+                    System.Globalization.CultureInfo.InvariantCulture, out var number))
                 {
-                    node.CornerRadius = radius;
+                    if (key == "cornerRadius") node.CornerRadius = number;
+                    else if (key == "spacing") node.Spacing = number;
+                    else if (key == "width") node.Width = number;
+                    else if (key == "height") node.Height = number;
                     Advance();
                 }
                 continue;
