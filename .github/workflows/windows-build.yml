@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/xcode-layout-ios-material
+      - feature/swift-language-editor-foundation
   pull_request:
     branches:
       - main
@@ -19,6 +20,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Configure MSVC for native Swift grammar
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build ABI-compatible Swift grammar DLL
+        shell: pwsh
+        run: ./scripts/build-swift-tree-sitter.ps1
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
