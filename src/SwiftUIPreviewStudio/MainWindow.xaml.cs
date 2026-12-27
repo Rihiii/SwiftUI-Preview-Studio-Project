@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _swiftAnalysisTimer = new();
     private SwiftSourceAnalysisResult? _lastSwiftAnalysis;
     private string? _lastAnalyzedSource;
+    private int _previewSourceFileCount = 1;
 
     private const string SampleCode = """
 import SwiftUI
@@ -90,9 +91,80 @@ struct ContentView: View {
         _swiftAnalysisTimer.Start();
     }
 
+    private string BuildPreviewSource()
+    {
+        if (string.IsNullOrWhiteSpace(_projectRoot) || !Directory.Exists(_projectRoot) ||
+            string.IsNullOrWhiteSpace(_currentFile) ||
+            !_currentFile.StartsWith(_projectRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            _previewSourceFileCount = 1;
+            return CodeEditor.Text ?? string.Empty;
+        }
+
+        var excludedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".git", ".build", ".swiftpm", "Pods", "Carthage", "DerivedData", "node_modules"
+        };
+        var directories = new Stack<string>();
+        var files = new List<string>();
+        directories.Push(_projectRoot);
+
+        while (directories.Count > 0 && files.Count < 500)
+        {
+            var directory = directories.Pop();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(directory, "*.swift", SearchOption.TopDirectoryOnly))
+                    files.Add(file);
+
+                foreach (var child in Directory.EnumerateDirectories(directory))
+                {
+                    if (!excludedFolders.Contains(Path.GetFileName(child)))
+                        directories.Push(child);
+                }
+            }
+            catch (UnauthorizedAccessException) { }
+            catch (IOException) { }
+        }
+
+        files = files.Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(file => file, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (files.Count == 0)
+        {
+            _previewSourceFileCount = 1;
+            return CodeEditor.Text ?? string.Empty;
+        }
+
+        var combined = new System.Text.StringBuilder();
+        foreach (var file in files)
+        {
+            string source;
+            try
+            {
+                source = !string.IsNullOrWhiteSpace(_currentFile) &&
+                    string.Equals(file, _currentFile, StringComparison.OrdinalIgnoreCase)
+                    ? CodeEditor.Text ?? string.Empty
+                    : File.ReadAllText(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            if (source.Length > 2_000_000) continue;
+            combined.AppendLine();
+            combined.Append("// Preview source: ").AppendLine(Path.GetFileName(file));
+            combined.AppendLine(source);
+        }
+
+        _previewSourceFileCount = files.Count;
+        return combined.Length > 0 ? combined.ToString() : CodeEditor.Text ?? string.Empty;
+    }
+
     private SwiftSourceAnalysisResult AnalyzeCurrentSwiftSource()
     {
-        var source = CodeEditor.Text ?? string.Empty;
+        var source = BuildPreviewSource();
         var result = SwiftSourceAnalyzer.Analyze(source);
         _lastSwiftAnalysis = result;
         _lastAnalyzedSource = source;
@@ -103,7 +175,7 @@ struct ContentView: View {
         }
         else if (result.IsValid)
         {
-            StatusText.Text = $"Swift syntax OK · {result.SyntaxNodeCount:N0} syntax nodes";
+            StatusText.Text = $"Swift syntax OK · {_previewSourceFileCount} Swift files · {result.SyntaxNodeCount:N0} syntax nodes";
         }
         else
         {
@@ -159,10 +231,10 @@ struct ContentView: View {
 
         try
         {
-            _currentRoot = new SwiftParser(CodeEditor.Text).Parse();
+            _currentRoot = new SwiftParser(_lastAnalyzedSource ?? CodeEditor.Text).Parse();
             _selectedTab = 0;
             RenderNode(_currentRoot);
-            StatusText.Text = $"Swift syntax OK · Preview updated · {analysis.SyntaxNodeCount:N0} syntax nodes";
+            StatusText.Text = $"Preview updated · {_previewSourceFileCount} Swift files · {analysis.SyntaxNodeCount:N0} syntax nodes";
         }
         catch (FormatException)
         {
