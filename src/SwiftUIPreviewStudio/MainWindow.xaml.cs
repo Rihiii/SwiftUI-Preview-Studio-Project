@@ -925,8 +925,9 @@ struct ContentView: View {
             case "LinearGradient": case "RadialGradient": case "AngularGradient":
                 parent.Children.Add(new Border
                 {
-                    Height = 740,
+                    MinHeight = 760,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch,
                     Background = CreateGradientBrush(node)
                 });
                 break;
@@ -934,8 +935,9 @@ struct ContentView: View {
             case "Color":
                 parent.Children.Add(new Border
                 {
-                    Height = 740,
+                    MinHeight = 760,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch,
                     Background = Brush(node.ForegroundColor ?? node.BackgroundColor ?? "#2874C8")
                 });
                 break;
@@ -1292,15 +1294,10 @@ struct ContentView: View {
             else if (color.Equals("#6B7280", StringComparison.OrdinalIgnoreCase)) color = "#D0D5DD";
         }
 
-        Brush foreground = _glassDepth > 0
-            ? new LinearGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromArgb(255, 255, 255, 255), 0),
-                new(Color.FromArgb(255, 100, 119, 151), 0.48),
-                new(Color.FromArgb(255, 255, 255, 255), 0.72),
-                new(Color.FromArgb(255, 45, 55, 72), 1)
-            }, 90)
-            : Brush(color);
+        // The material panel is already bright and translucent. Use stable,
+        // high-contrast foreground text instead of reflective text gradients,
+        // which caused glyphs to disappear on some backgrounds.
+        Brush foreground = _glassDepth > 0 ? Brush("#26364A") : Brush(color);
 
         (parent ?? PreviewContent).Children.Add(new TextBlock
         {
@@ -1310,13 +1307,15 @@ struct ContentView: View {
             Foreground = foreground,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 9),
-            Effect = new DropShadowEffect
-            {
-                Color = Color.FromArgb(45, 255, 255, 255),
-                BlurRadius = 1,
-                ShadowDepth = 0,
-                Opacity = 0.7
-            }
+            Effect = _glassDepth > 0
+                ? new DropShadowEffect
+                {
+                    Color = Color.FromArgb(35, 0, 18, 42),
+                    BlurRadius = 1,
+                    ShadowDepth = 0,
+                    Opacity = 0.22
+                }
+                : null
         });
     }
 
