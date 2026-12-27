@@ -47,6 +47,20 @@ jobs:
       - name: Publish self-contained Windows x64 application folder
         run: dotnet publish src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/publish
 
+      - name: Verify native Swift parser is beside the EXE
+        shell: pwsh
+        run: |
+          $required = @(
+            "artifacts/publish/SwiftUI Preview Studio.exe",
+            "artifacts/publish/swift-tree-sitter-preview.dll"
+          )
+          foreach ($path in $required) {
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Required published file is missing: $path"
+            }
+          }
+          Write-Host "Swift grammar DLL and executable are both present in the publish root."
+
       - name: Create ZIP package
         shell: pwsh
         run: Compress-Archive -Path artifacts/publish/* -DestinationPath artifacts/SwiftUI-Preview-Studio-Windows-x64.zip -Force
