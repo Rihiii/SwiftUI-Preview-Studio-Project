@@ -417,7 +417,7 @@ Check(foreachNode.Type == "ForEach", "ForEach closure becomes an iterable node")
 Check(foreachNode.CollectionKey == "entries", "ForEach collection identifier is parsed");
 Check(foreachNode.ItemVariable == "entry", "ForEach item variable is parsed");
 Check(foreachNode.Children[0].Text == "entry", "ForEach dynamic Text expression is parsed");
-Check(foreachNode.StateStore?.TryGetCollection("entries", out var foreachValues) == true && foreachValues.Count == 3, "@State array literal becomes preview collection");
+Check(foreachNode.StateStore is not null && foreachNode.StateStore.TryGetCollection("entries", out var foreachValues) && foreachValues.Count == 3, "@State array literal becomes preview collection");
 foreachNode.StateStore?.Set(foreachNode.ItemVariable, foreachValues[1]);
 Check(foreachNode.StateStore?.ResolveText("entry") == "Beta", "ForEach item value resolves in preview scope");
 
