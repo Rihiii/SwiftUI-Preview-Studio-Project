@@ -6,6 +6,7 @@ on:
       - main
       - feature/xcode-layout-ios-material
       - feature/swift-language-editor-foundation
+      - feature/windows-app-screenshot-artifact
   pull_request:
     branches:
       - main
@@ -61,6 +62,11 @@ jobs:
           }
           Write-Host "Swift grammar DLL and executable are both present in the publish root."
 
+      - name: Launch app and capture screenshot
+        shell: pwsh
+        continue-on-error: true
+        run: ./scripts/capture-windows-app-screenshot.ps1
+
       - name: Create ZIP package
         shell: pwsh
         run: Compress-Archive -Path artifacts/publish/* -DestinationPath artifacts/SwiftUI-Preview-Studio-Windows-x64.zip -Force
@@ -73,4 +79,13 @@ jobs:
             artifacts/publish/
             artifacts/SwiftUI-Preview-Studio-Windows-x64.zip
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload application screenshot
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SwiftUI-Preview-Studio-Screenshot
+          path: artifacts/screenshots/swiftui-preview-studio.png
+          if-no-files-found: warn
           retention-days: 14
