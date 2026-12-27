@@ -204,16 +204,35 @@ struct SwiftUIPreviewExportApp: App {
     private static string? FindAppIconName(string? projectRoot)
     {
         if (string.IsNullOrWhiteSpace(projectRoot) || !Directory.Exists(projectRoot)) return null;
-        try
+
+        var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            return Directory.EnumerateDirectories(projectRoot, "*.appiconset", SearchOption.AllDirectories)
-                .Select(directory => Path.GetFileNameWithoutExtension(directory))
-                .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            ".git", ".build", ".swiftpm", "Pods", "Carthage", "DerivedData",
+            "node_modules", ".vs", "bin", "obj", "build"
+        };
+        var pending = new Stack<string>();
+        pending.Push(projectRoot);
+
+        while (pending.Count > 0)
         {
-            return null;
+            var directory = pending.Pop();
+            IEnumerable<string> directories;
+            try
+            {
+                directories = Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly).ToArray();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+
+            foreach (var child in directories)
+            {
+                var name = Path.GetFileName(child);
+                if (name.EndsWith(".appiconset", StringComparison.OrdinalIgnoreCase))
+                    return Path.GetFileNameWithoutExtension(name);
+                if (!excluded.Contains(name))
+                    pending.Push(child);
+            }
         }
+        return null;
     }
 
     private const string ProjectSpec = """
