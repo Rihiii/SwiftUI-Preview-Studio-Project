@@ -616,9 +616,9 @@ struct ContentView: View {
             case "Text":
                 AddText(node.Text, node.FontSize ?? 16, FontWeights.Regular,
                     node.ForegroundColor ?? "#17191D", parent);
-                if (parent.Children.LastOrDefault() is TextBlock previewText)
+                if (parent.Children.Count > 0 && parent.Children[parent.Children.Count - 1] is TextBlock previewText)
                 {
-                    if (node.Width is not null) previewText.Width = node.Width;
+                    if (node.Width is not null) previewText.Width = node.Width.Value;
                     if (node.Opacity is not null) previewText.Opacity = node.Opacity.Value;
                     if (node.LineLimit is not null) previewText.TextTrimming = TextTrimming.CharacterEllipsis;
                 }
