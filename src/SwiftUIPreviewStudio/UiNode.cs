@@ -17,6 +17,10 @@ internal sealed class UiNode
     public double? Padding { get; set; }
     public double? Opacity { get; set; }
     public int? LineLimit { get; set; }
+    public bool IsBold { get; set; }
+    public bool IsItalic { get; set; }
+    public string TextAlignment { get; set; } = "leading";
+    public double? AnimationDurationMs { get; set; }
     public bool IsGlass { get; set; }
     public string? BindingKey { get; set; }
     public string ConditionExpression { get; set; } = string.Empty;
