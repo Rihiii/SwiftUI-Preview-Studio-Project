@@ -813,3 +813,18 @@ var safeAreaGradientRoot = new SwiftParser(safeAreaGradientSample).Parse();
 var safeAreaBackground = safeAreaGradientRoot.Children[0].Children[0];
 Check(safeAreaBackground.Type == "LinearGradient" && safeAreaBackground.IgnoresSafeArea,
     "ignoresSafeArea is retained on a full-screen background view");
+
+
+var stepperSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var quantity = 2
+    var body: some View {
+        Stepper("Quantity", value: $quantity, in: 1...5)
+    }
+}
+""";
+var stepperRoot = new SwiftParser(stepperSample).Parse();
+var stepperNode = stepperRoot.Children[0];
+Check(stepperNode.Type == "Stepper" && stepperNode.BindingKey == "quantity", "Stepper state binding is parsed");
+Check(stepperNode.MinimumValue == 1 && stepperNode.MaximumValue == 5, "Stepper lower and upper limits are parsed");
