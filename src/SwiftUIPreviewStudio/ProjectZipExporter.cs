@@ -23,7 +23,7 @@ internal static class ProjectZipExporter
         using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
         AddText(archive, "Sources/SwiftUIPreviewExport/ContentView.swift", SwiftCodeGenerator.Generate(root));
         AddText(archive, "Sources/SwiftUIPreviewExport/SwiftUIPreviewExportApp.swift", AppSource);
-        AddText(archive, "project.yml", ProjectSpec);
+        AddText(archive, "project.yml", BuildProjectSpec(projectRoot));
         AddText(archive, ".github/workflows/build-ipa.yml", Workflow);
         AddText(archive, "README.md", Readme);
         return dialog.FileName;
@@ -193,6 +193,29 @@ struct SwiftUIPreviewExportApp: App {
 }
 """;
 
+    private static string BuildProjectSpec(string? projectRoot)
+    {
+        var projectSpec = ProjectSpec;
+        var appIconName = FindAppIconName(projectRoot);
+        var appIconSetting = appIconName is null ? "" : appIconName;
+        return projectSpec.Replace("__APP_ICON_NAME__", appIconSetting, StringComparison.Ordinal);
+    }
+
+    private static string? FindAppIconName(string? projectRoot)
+    {
+        if (string.IsNullOrWhiteSpace(projectRoot) || !Directory.Exists(projectRoot)) return null;
+        try
+        {
+            return Directory.EnumerateDirectories(projectRoot, "*.appiconset", SearchOption.AllDirectories)
+                .Select(directory => Path.GetFileNameWithoutExtension(directory))
+                .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private const string ProjectSpec = """
 name: SwiftUIPreviewExport
 options:
@@ -210,6 +233,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.SwiftUIPreviewExport
         PRODUCT_NAME: SwiftUIPreviewExport
         SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: "__APP_ICON_NAME__"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
