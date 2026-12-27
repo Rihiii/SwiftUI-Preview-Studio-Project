@@ -287,7 +287,7 @@
          <Grid.RowDefinitions>
           <RowDefinition Height="58"/>
           <RowDefinition Height="*"/>
-          <RowDefinition Height="58"/>
+          <RowDefinition x:Name="PreviewTabBarRow" Height="58"/>
           <RowDefinition Height="24"/>
          </Grid.RowDefinitions>
          <Grid Grid.Row="0" Panel.ZIndex="5">
@@ -305,7 +305,7 @@
            <Canvas x:Name="PreviewOverlay" IsHitTestVisible="False"/>
           </Grid>
          </ScrollViewer>
-         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4E6EB" BorderThickness="0,1,0,0">
+         <Border x:Name="PreviewTabBarContainer" Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4E6EB" BorderThickness="0,1,0,0">
           <UniformGrid x:Name="PreviewTabBar" Rows="1"/>
          </Border>
          <Border Grid.Row="3" Background="#FFFFFF" HorizontalAlignment="Center"
