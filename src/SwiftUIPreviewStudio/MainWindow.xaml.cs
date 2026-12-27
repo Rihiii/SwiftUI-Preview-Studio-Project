@@ -618,10 +618,14 @@ struct ContentView: View {
 
         if (!root.IsTabView)
         {
+            PreviewTabBarRow.Height = new GridLength(0);
+            PreviewTabBarContainer.Visibility = Visibility.Collapsed;
             RenderChildren(root);
             return;
         }
 
+        PreviewTabBarRow.Height = new GridLength(58);
+        PreviewTabBarContainer.Visibility = Visibility.Visible;
         if (root.Children.Count == 0) return;
 
         for (int i = 0; i < root.Children.Count; i++)
@@ -949,7 +953,7 @@ struct ContentView: View {
             case "LinearGradient": case "RadialGradient": case "AngularGradient":
                 parent.Children.Add(new Border
                 {
-                    MinHeight = 760,
+                    MinHeight = 720,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Stretch,
                     Background = CreateGradientBrush(node)
