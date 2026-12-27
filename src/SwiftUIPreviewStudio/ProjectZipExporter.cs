@@ -36,6 +36,136 @@ internal static class ProjectZipExporter
         writer.Write(content);
     }
 
+    public static string? Export(string editorSource, string? projectRoot, string? currentFile)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "SwiftUIプロジェクトZIPを書き出す",
+            Filter = "ZIPファイル (*.zip)|*.zip",
+            FileName = "SwiftUIPreviewExport.zip",
+            AddExtension = true,
+            DefaultExt = ".zip"
+        };
+        if (dialog.ShowDialog() != true) return null;
+
+        using var stream = new FileStream(dialog.FileName, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
+        var sourceFiles = new List<string>();
+        var includedSources = 0;
+        var hasAppEntry = false;
+
+        if (!string.IsNullOrWhiteSpace(projectRoot) && Directory.Exists(projectRoot) &&
+            !string.IsNullOrWhiteSpace(currentFile) &&
+            currentFile.StartsWith(projectRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            sourceFiles = EnumerateSwiftFiles(projectRoot).ToList();
+            foreach (var file in sourceFiles)
+            {
+                try
+                {
+                    var source = string.Equals(file, currentFile, StringComparison.OrdinalIgnoreCase)
+                        ? editorSource ?? string.Empty
+                        : File.ReadAllText(file);
+                    var relative = Path.GetRelativePath(projectRoot, file).Replace('\\\\', '/');
+                    AddText(archive, "Sources/SwiftUIPreviewExport/" + relative, source);
+                    includedSources++;
+                    hasAppEntry |= ContainsAppEntry(source);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+
+            CopyAssetFiles(archive, projectRoot);
+        }
+
+        if (includedSources == 0)
+        {
+            AddText(archive, "Sources/SwiftUIPreviewExport/ContentView.swift", editorSource ?? string.Empty);
+            hasAppEntry = ContainsAppEntry(editorSource ?? string.Empty);
+        }
+
+        if (!hasAppEntry)
+            AddText(archive, "Sources/SwiftUIPreviewExport/SwiftUIPreviewExportApp.swift", AppSource);
+
+        AddText(archive, "project.yml", ProjectSpec);
+        AddText(archive, ".github/workflows/build-ipa.yml", Workflow);
+        AddText(archive, "README.md", Readme);
+        return dialog.FileName;
+    }
+
+    private static IEnumerable<string> EnumerateSwiftFiles(string root)
+    {
+        var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".git", ".build", ".swiftpm", "DerivedData", "Pods", "Carthage",
+            "node_modules", ".vs", "bin", "obj", "build"
+        };
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var directory = pending.Pop();
+            IEnumerable<string> files;
+            IEnumerable<string> directories;
+            try
+            {
+                files = Directory.EnumerateFiles(directory, "*.swift", SearchOption.TopDirectoryOnly).ToArray();
+                directories = Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly).ToArray();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+
+            foreach (var file in files) yield return file;
+            foreach (var child in directories)
+                if (!excluded.Contains(Path.GetFileName(child))) pending.Push(child);
+        }
+    }
+
+    private static void CopyAssetFiles(ZipArchive archive, string root)
+    {
+        var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".git", ".build", ".swiftpm", "DerivedData", "Pods", "Carthage",
+            "node_modules", ".vs", "bin", "obj", "build"
+        };
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var directory = pending.Pop();
+            IEnumerable<string> files;
+            IEnumerable<string> directories;
+            try
+            {
+                files = Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly).ToArray();
+                directories = Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly).ToArray();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+
+            foreach (var file in files)
+            {
+                var relative = Path.GetRelativePath(root, file);
+                var normalized = relative.Replace('\\\\', '/');
+                if (!normalized.Contains(".xcassets/", StringComparison.OrdinalIgnoreCase) &&
+                    !normalized.StartsWith("Resources/", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                try
+                {
+                    var entry = archive.CreateEntry("Sources/SwiftUIPreviewExport/" + normalized, CompressionLevel.Optimal);
+                    using var input = File.OpenRead(file);
+                    using var output = entry.Open();
+                    input.CopyTo(output);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+
+            foreach (var child in directories)
+                if (!excluded.Contains(Path.GetFileName(child))) pending.Push(child);
+        }
+    }
+
+    private static bool ContainsAppEntry(string source)
+        => source.Contains("@main", StringComparison.Ordinal) &&
+           source.Contains(": App", StringComparison.Ordinal);
+
     private const string AppSource = """
 import SwiftUI
 
@@ -124,6 +254,6 @@ This is an XcodeGen-based iOS project generated from the supported SwiftUI Previ
 ## Important signing note
 The generated IPA is unsigned. It is a build/package artifact for inspection and is not installable on a normal iPhone until it is signed with a valid Apple development/distribution certificate and provisioning profile. This workflow does not create or bypass Apple signing credentials.
 
-The preview tool supports a limited SwiftUI-like subset: TabView, VStack, HStack, Text, Button, Spacer and tabItem/Label.
+The ZIP contains the original Swift source files from the opened project and supported asset catalogs. If no @main App type is present, a minimal app entry point is added automatically. The generated iOS build does not sign the application.
 """;
 }
