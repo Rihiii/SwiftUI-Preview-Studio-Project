@@ -7,6 +7,7 @@ internal sealed class UiNode
     public string IconName { get; set; } = string.Empty;
     public string SystemImage { get; set; } = string.Empty;
     public string TabTitle { get; set; } = string.Empty;
+    public string? TagValue { get; set; }
     public string? ForegroundColor { get; set; }
     public string? BackgroundColor { get; set; }
     public double? FontSize { get; set; }
