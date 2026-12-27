@@ -782,8 +782,16 @@ struct ContentView: View {
                 };
                 if (control is CheckBox toggleControl && node.BindingKey is not null)
                 {
-                    toggleControl.Checked += (_, _) => { node.StateStore?.Set(node.BindingKey, true); };
-                    toggleControl.Unchecked += (_, _) => { node.StateStore?.Set(node.BindingKey, false); };
+                    toggleControl.Checked += (_, _) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, true);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                    toggleControl.Unchecked += (_, _) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, false);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
                 }
                 if (control is TextBox boundTextBox && node.BindingKey is not null)
                 {
@@ -801,6 +809,23 @@ struct ContentView: View {
             case "Label":
                 AddText(Glyph(node.SystemImage) + "  " + node.Text,
                     15, FontWeights.Medium, "#252A32", parent);
+                break;
+
+            case "ForEach":
+                IReadOnlyList<object?> loopItems = node.InlineItems;
+                if (node.InlineItems.Count == 0 && node.CollectionKey is not null)
+                    node.StateStore?.TryGetCollection(node.CollectionKey, out loopItems);
+                var hadPreviousItem = node.StateStore?.TryGet(node.ItemVariable, out var previousItem) == true;
+                foreach (var item in loopItems)
+                {
+                    node.StateStore?.Set(node.ItemVariable, item);
+                    foreach (var child in node.Children) RenderElement(child, parent);
+                }
+                if (node.StateStore is not null)
+                {
+                    if (hadPreviousItem) node.StateStore.Set(node.ItemVariable, previousItem);
+                    else node.StateStore.Remove(node.ItemVariable);
+                }
                 break;
 
             case "Conditional":
