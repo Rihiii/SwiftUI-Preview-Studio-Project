@@ -84,9 +84,8 @@ internal sealed class SwiftParser
         }
         if (end < start || start > _source.Length) return statements;
         var body = _source[start..Math.Min(end, _source.Length)];
-        statements.AddRange(body.Split(new[] { '\\r', '\\n', ';' }, StringSplitOptions.RemoveEmptyEntries)
         statements.AddRange(body.Split(new[] { '\r', '\n', ';' }, StringSplitOptions.RemoveEmptyEntries)
-            .Where(line => line.Length > 0 && !line.StartsWith("//", StringComparison.Ordinal)));
+            .Where(line => line.Length > 0 && !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
         return statements;
     }
 
