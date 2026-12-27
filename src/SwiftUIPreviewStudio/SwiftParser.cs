@@ -385,6 +385,18 @@ internal sealed class SwiftParser
                 gotPrimaryString = true;
                 continue;
             }
+            if (depth == 1 && node.Type == "ForEach" &&
+                Current.Kind == TokenKind.Number && PeekToken(1).Value == "." &&
+                PeekToken(2).Value == "." && PeekToken(3).Value == "<" &&
+                PeekToken(4).Kind == TokenKind.Number &&
+                int.TryParse(Current.Value, out var rangeStart) &&
+                int.TryParse(PeekToken(4).Value, out var rangeEnd))
+            {
+                node.RangeStart = rangeStart;
+                node.RangeEndExclusive = rangeEnd;
+                for (var skip = 0; skip < 5; skip++) Advance();
+                continue;
+            }
             if (depth == 1 && node.Type == "ForEach" && node.CollectionKey is null &&
                 Current.Kind == TokenKind.Identifier && Current.Value != "id")
             {
@@ -473,6 +485,7 @@ internal sealed class SwiftParser
                 conditional.Children.Add(falseBranch);
             }
         }
+        ParseModifiers(conditional);
         return conditional;
     }
 
