@@ -444,6 +444,8 @@ internal sealed class SwiftParser
         {
             if (Current.Kind != TokenKind.Identifier) break;
             var modifier = Advance().Value;
+            if (modifier == "bold") node.IsBold = true;
+            if (modifier == "italic") node.IsItalic = true;
             if (modifier == "tabItem" && Match("{"))
             {
                 var label = FindLabelInBlock();
@@ -466,6 +468,23 @@ internal sealed class SwiftParser
                     System.Globalization.CultureInfo.InvariantCulture, out _))
                 .Select(t => double.Parse(t.Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
 
+            if (modifier is "bold" || ids.Contains("bold") || ids.Contains("semibold") || ids.Contains("heavy"))
+                node.IsBold = true;
+            if (modifier == "italic" || ids.Contains("italic"))
+                node.IsItalic = true;
+            if (modifier == "fontWeight")
+                node.IsBold = ids.Any(value => value is "semibold" or "bold" or "heavy" or "black");
+            if (modifier == "multilineTextAlignment")
+                node.TextAlignment = ids.FirstOrDefault(value => value is "leading" or "center" or "trailing") ?? node.TextAlignment;
+            if (modifier == "animation")
+                node.AnimationDurationMs = nums.Count > 0 ? Math.Clamp(nums[0] * 1000, 60, 2000) : 220;
+            if (modifier == "transition")
+                node.AnimationDurationMs ??= 180;
+            if (modifier == "padding")
+                node.Padding = nums.Count > 0 ? nums[0] : 16;
+            if (modifier == "clipShape" && nums.Count > 0)
+                node.CornerRadius = nums[0];
+
             if (modifier is "foregroundColor" or "foregroundStyle" or "tint")
                 node.ForegroundColor = ids.Select(MapColor).FirstOrDefault(x => x != null) ?? node.ForegroundColor;
             if (modifier == "background")
@@ -486,7 +505,6 @@ internal sealed class SwiftParser
                 else if (ids.Contains("footnote")) node.FontSize = 13;
             }
             if (modifier == "cornerRadius" && nums.Count > 0) node.CornerRadius = nums[0];
-            if (modifier == "padding" && nums.Count > 0) node.Padding = nums[0];
             if (modifier == "opacity" && nums.Count > 0) node.Opacity = Math.Clamp(nums[0], 0, 1);
             if (modifier == "frame")
             {
