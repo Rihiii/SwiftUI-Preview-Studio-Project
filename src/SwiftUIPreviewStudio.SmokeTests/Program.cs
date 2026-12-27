@@ -395,3 +395,27 @@ Check(conditionalNode.Type == "Conditional", "if/else is preserved as a conditio
 Check(conditionalNode.StateStore?.EvaluateCondition(conditionalNode.ConditionExpression) == true, "boolean conditional evaluates true branch");
 Check(conditionalNode.StateStore?.Execute(new[] { "enabled.toggle()" }) == true, "conditional state can be changed by preview action");
 Check(conditionalNode.StateStore?.EvaluateCondition(conditionalNode.ConditionExpression) == false, "boolean conditional evaluates false branch after state change");
+
+
+var foreachSwiftSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var entries = ["Alpha", "Beta", "Gamma"]
+    var body: some View {
+        VStack {
+            ForEach(entries, id: \.self) { entry in
+                Text(entry)
+            }
+        }
+    }
+}
+""";
+var foreachRoot = new SwiftParser(foreachSwiftSample).Parse();
+var foreachNode = foreachRoot.Children[0].Children[0];
+Check(foreachNode.Type == "ForEach", "ForEach closure becomes an iterable node");
+Check(foreachNode.CollectionKey == "entries", "ForEach collection identifier is parsed");
+Check(foreachNode.ItemVariable == "entry", "ForEach item variable is parsed");
+Check(foreachNode.Children[0].Text == "entry", "ForEach dynamic Text expression is parsed");
+Check(foreachNode.StateStore?.TryGetCollection("entries", out var foreachValues) == true && foreachValues.Count == 3, "@State array literal becomes preview collection");
+foreachNode.StateStore?.Set(foreachNode.ItemVariable, foreachValues[1]);
+Check(foreachNode.StateStore?.ResolveText("entry") == "Beta", "ForEach item value resolves in preview scope");
