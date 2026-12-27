@@ -60,11 +60,11 @@ The automated CI workflow is expected to perform:
 - [x] Build the native Tree-sitter Swift grammar DLL.
 - [x] Restore and compile the WPF application (verified in earlier branch runs; latest commit must be rechecked).
 - [x] Run parser / state / ViewBuilder / navigation / collection / archive smoke tests (latest commit must be rechecked).
-- [ ] Publish self-contained Windows x64 application and verify the native DLL beside the EXE on the latest commit.
-- [ ] Launch the app and capture a screenshot on the latest commit.
-- [ ] Create and upload the Windows package ZIP on the latest commit.
-- [ ] Open the exported project ZIP in a macOS runner and complete a real XcodeGen / xcodebuild integration run.
-- [ ] Perform manual acceptance on Windows with representative user projects.
+- [x] Publish self-contained Windows x64 application and verify the native DLL beside the EXE on the latest main commit.
+- [x] Launch the app and capture a screenshot on the latest main commit.
+- [x] Create and upload the Windows package ZIP on the latest main commit.
+- [x] Open the exported project ZIP in a macOS runner and complete XcodeGen / xcodebuild integration build (unsigned).
+- [ ] Perform manual acceptance on Windows with representative user projects (the planned next debugging stage).
 
 A green smoke test proves only the tested subset. It does not prove complete SwiftUI compatibility or Apple runtime equivalence.
 
