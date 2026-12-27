@@ -30,6 +30,40 @@ internal sealed class PreviewStateStore
                 : match.Value);
     }
 
+    public bool EvaluateCondition(string? expression)
+    {
+        var condition = (expression ?? string.Empty).Trim();
+        if (condition.StartsWith("!")) return !EvaluateCondition(condition[1..]);
+        var comparison = Regex.Match(condition, @"^(?<name>[\\p{L}_][\\p{L}\\p{N}_]*)\\s*(?<op>==|!=|>=|<=|>|<)\\s*(?<literal>true|false|-?\\d+(?:\\.\\d+)?|\\"[^\\"]*\\")$");
+        if (comparison.Success && _values.TryGetValue(comparison.Groups["name"].Value, out var current))
+        {
+            var literal = comparison.Groups["literal"].Value;
+            object? expected = literal switch
+            {
+                "true" => true,
+                "false" => false,
+                _ when literal.StartsWith("\\\"") => literal[1..^1],
+                _ when double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) => number,
+                _ => literal
+            };
+            var op = comparison.Groups["op"].Value;
+            if (current is bool actualBool && expected is bool expectedBool)
+                return op == "==" ? actualBool == expectedBool : op == "!=" && actualBool != expectedBool;
+            if (double.TryParse(Convert.ToString(current, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var actualNumber) &&
+                expected is double expectedNumber)
+                return op switch
+                {
+                    "==" => actualNumber == expectedNumber, "!=" => actualNumber != expectedNumber,
+                    ">" => actualNumber > expectedNumber, "<" => actualNumber < expectedNumber,
+                    ">=" => actualNumber >= expectedNumber, "<=" => actualNumber <= expectedNumber, _ => false
+                };
+            var actualText = Convert.ToString(current, CultureInfo.InvariantCulture);
+            var expectedText = Convert.ToString(expected, CultureInfo.InvariantCulture);
+            return op == "==" ? actualText == expectedText : op == "!=" && actualText != expectedText;
+        }
+        return _values.TryGetValue(condition, out var value) && value is bool boolean && boolean;
+    }
+
     public bool Execute(IEnumerable<string> statements)
     {
         var changed = false;
