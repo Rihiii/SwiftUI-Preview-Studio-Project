@@ -7,11 +7,11 @@ internal sealed class SwiftParser
         "TabView", "NavigationStack", "NavigationSplitView", "NavigationView",
         "VStack", "HStack", "ZStack", "ScrollView", "List", "Form", "Section", "Group",
         "LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid", "Grid", "GridRow",
-        "ForEach", "GeometryReader", "Canvas", "TimelineView", "ViewThatFits", "Picker",
+        "ForEach", "GeometryReader", "Canvas", "TimelineView", "ViewThatFits",
         "DisclosureGroup", "GroupBox", "ControlGroup", "AnyLayout",
         "Text", "Button", "Label", "Image", "Spacer", "Divider", "RoundedRectangle",
         "Rectangle", "Circle", "Capsule", "Toggle", "TextField", "SecureField",
-        "Slider", "ProgressView", "Picker", "ColorPicker", "Color",
+        "Slider", "ProgressView", "ColorPicker", "Color",
         "LinearGradient", "RadialGradient", "AngularGradient", "AsyncImage",
         "DatePicker", "Stepper", "TextEditor", "NavigationLink", "Menu", "Link",
         "Gauge", "LabeledContent", "ContentUnavailableView", "EmptyView", "Table", "Map", "Chart", "AnyView", "Ellipse", "Path", "UnevenRoundedRectangle", "ShareLink", "EditButton"
