@@ -1126,6 +1126,8 @@ struct ContentView: View {
                 break;
 
             case "DatePicker":
+                if (!string.IsNullOrWhiteSpace(node.Text))
+                    AddText(node.Text, 13, FontWeights.SemiBold, "#252A32", parent);
                 var datePicker = new DatePicker { Margin = new Thickness(0, 5, 0, 10) };
                 if (node.BindingKey is not null &&
                     node.StateStore?.TryGet(node.BindingKey, out var dateValue) == true &&
@@ -1142,6 +1144,8 @@ struct ContentView: View {
                 break;
 
             case "Stepper":
+                if (!string.IsNullOrWhiteSpace(node.Text))
+                    AddText(node.Text, 13, FontWeights.SemiBold, "#252A32", parent);
                 var stepperPanel = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -1285,7 +1289,9 @@ struct ContentView: View {
                     },
                     "TextField" => new TextBox
                     {
-                        Text = node.Text, Padding = new Thickness(10),
+                        Text = "",
+                        ToolTip = node.Text,
+                        Padding = new Thickness(10),
                         Margin = new Thickness(0, 5, 0, 10),
                         Background = Brushes.White, Foreground = Brush("#17191D")
                     },
@@ -1359,7 +1365,18 @@ struct ContentView: View {
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                     };
                 }
-                parent.Children.Add(control);
+                if (node.Type is "TextField" or "SecureField" or "Slider" or "ProgressView")
+                {
+                    var labeledControl = new StackPanel();
+                    if (!string.IsNullOrWhiteSpace(node.Text))
+                        AddText(node.Text, 13, FontWeights.Medium, "#252A32", labeledControl);
+                    labeledControl.Children.Add(control);
+                    parent.Children.Add(labeledControl);
+                }
+                else
+                {
+                    parent.Children.Add(control);
+                }
                 break;
 
             case "Label":
