@@ -41,7 +41,11 @@ internal sealed class PreviewStateStore
         if (parts.Length == 0 || !_values.TryGetValue(parts[0], out value)) return false;
         for (var i = 1; i < parts.Length; i++)
         {
-            if (value is IReadOnlyDictionary<string, object?> readOnly && readOnly.TryGetValue(parts[i], out var next))
+            if (parts[i] == "count" && value is System.Collections.ICollection collection)
+                value = collection.Count;
+            else if (value is string textValue && parts[i] is "count" or "length")
+                value = textValue.Length;
+            else if (value is IReadOnlyDictionary<string, object?> readOnly && readOnly.TryGetValue(parts[i], out var next))
                 value = next;
             else if (value is IDictionary<string, object?> dictionary && dictionary.TryGetValue(parts[i], out next))
                 value = next;
@@ -64,9 +68,32 @@ internal sealed class PreviewStateStore
     public bool EvaluateCondition(string? expression)
     {
         var condition = (expression ?? string.Empty).Trim();
+        if (condition.Length == 0) return false;
+        if (condition.StartsWith("(") && condition.EndsWith(")"))
+            return EvaluateCondition(condition[1..^1]);
+        var orIndex = condition.IndexOf("||", StringComparison.Ordinal);
+        if (orIndex >= 0)
+            return EvaluateCondition(condition[..orIndex]) || EvaluateCondition(condition[(orIndex + 2)..]);
+        var andIndex = condition.IndexOf("&&", StringComparison.Ordinal);
+        if (andIndex >= 0)
+            return EvaluateCondition(condition[..andIndex]) && EvaluateCondition(condition[(andIndex + 2)..]);
         if (condition.StartsWith("!")) return !EvaluateCondition(condition[1..]);
-        var comparison = Regex.Match(condition, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*)\s*(?<op>==|!=|>=|<=|>|<)\s*(?<literal>true|false|-?\d+(?:\.\d+)?|""[^""]*"")$");
-        if (comparison.Success && _values.TryGetValue(comparison.Groups["name"].Value, out var current))
+        if (condition.EndsWith(".isEmpty", StringComparison.Ordinal))
+        {
+            var key = condition[..^8];
+            if (TryResolveExpression(key, out var collectionValue))
+            {
+                var isEmpty = collectionValue switch
+                {
+                    System.Collections.ICollection collection => collection.Count == 0,
+                    string text => text.Length == 0,
+                    _ => false
+                };
+                return isEmpty;
+            }
+        }
+        var comparison = Regex.Match(condition, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*(?:\.[\p{L}_][\p{L}\p{N}_]*)*)\s*(?<op>==|!=|>=|<=|>|<)\s*(?<literal>true|false|-?\d+(?:\.\d+)?|""[^""]*"")$");
+        if (comparison.Success && TryResolveExpression(comparison.Groups["name"].Value, out var current))
         {
             var literal = comparison.Groups["literal"].Value;
             object? expected = literal switch
