@@ -43,7 +43,17 @@ jobs:
         run: dotnet build src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --no-restore
 
       - name: Run parser and Swift generator smoke tests
+        env:
+          SWIFTUI_PREVIEW_EXPORT_TEST_ARTIFACT: artifacts/export-smoke/SwiftUIPreviewExport-Smoke.zip
         run: dotnet run --project src/SwiftUIPreviewStudio.SmokeTests/SwiftUIPreviewStudio.SmokeTests.csproj --configuration Release
+
+      - name: Upload generated iOS project fixture
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwiftUIPreviewStudio-Export-Smoke
+          path: artifacts/export-smoke/SwiftUIPreviewExport-Smoke.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Publish self-contained Windows x64 application folder
         run: dotnet publish src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/publish
@@ -88,3 +98,35 @@ jobs:
           path: artifacts/screenshots/swiftui-preview-studio.png
           if-no-files-found: warn
           retention-days: 14
+
+
+  verify-exported-ios:
+    needs: build
+    runs-on: macos-15
+    steps:
+      - name: Download generated project ZIP
+        uses: actions/download-artifact@v4
+        with:
+          name: SwiftUIPreviewStudio-Export-Smoke
+          path: export-artifact
+
+      - name: Extract generated project
+        run: unzip -q export-artifact/SwiftUIPreviewExport-Smoke.zip -d exported-project
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: exported-project
+        run: xcodegen generate --spec project.yml
+
+      - name: Build exported iOS application
+        working-directory: exported-project
+        run: |
+          xcodebuild -project SwiftUIPreviewExport.xcodeproj \
+            -scheme SwiftUIPreviewExport \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO build
