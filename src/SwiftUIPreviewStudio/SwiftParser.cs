@@ -126,27 +126,88 @@ internal sealed class SwiftParser
     private bool IsKnownViewType(string name)
         => Supported.Contains(name) || _customViewBodies.ContainsKey(name);
 
-    private List<string> ReadActionStatements()
+    private List<string> ReadActionStatements(int openingBracePosition)
     {
         var statements = new List<string>();
-        if (AtEnd) return statements;
-        var start = Current.Position;
+        if (openingBracePosition < 0 || openingBracePosition >= _source.Length ||
+            _source[openingBracePosition] != '{')
+            return statements;
+
+        var bodyStart = openingBracePosition + 1;
+        var position = bodyStart;
         var depth = 1;
-        var end = start;
-        while (!AtEnd && depth > 0)
+
+        while (position < _source.Length && depth > 0)
         {
-            if (Is("{")) depth++;
-            else if (Is("}"))
+            var current = _source[position];
+
+            if (current == '/' && position + 1 < _source.Length && _source[position + 1] == '/')
             {
-                depth--;
-                if (depth == 0) { end = Current.Position; Advance(); break; }
+                position += 2;
+                while (position < _source.Length && _source[position] != '\n') position++;
+                continue;
             }
-            Advance();
+
+            if (current == '/' && position + 1 < _source.Length && _source[position + 1] == '*')
+            {
+                position += 2;
+                var commentDepth = 1;
+                while (position < _source.Length && commentDepth > 0)
+                {
+                    if (position + 1 < _source.Length && _source[position] == '/' && _source[position + 1] == '*')
+                    {
+                        commentDepth++;
+                        position += 2;
+                    }
+                    else if (position + 1 < _source.Length && _source[position] == '*' && _source[position + 1] == '/')
+                    {
+                        commentDepth--;
+                        position += 2;
+                    }
+                    else position++;
+                }
+                continue;
+            }
+
+            if (current == '"')
+            {
+                var multiline = position + 2 < _source.Length &&
+                    _source[position + 1] == '"' && _source[position + 2] == '"';
+                var delimiterLength = multiline ? 3 : 1;
+                position += delimiterLength;
+                while (position < _source.Length)
+                {
+                    if (multiline
+                        ? position + 2 < _source.Length && _source[position] == '"' &&
+                          _source[position + 1] == '"' && _source[position + 2] == '"'
+                        : _source[position] == '"')
+                    {
+                        position += delimiterLength;
+                        break;
+                    }
+
+                    if (_source[position] == '\\' && position + 1 < _source.Length)
+                        position += 2;
+                    else
+                        position++;
+                }
+                continue;
+            }
+
+            if (current == '{') depth++;
+            else if (current == '}') depth--;
+            if (depth > 0) position++;
         }
-        if (end < start || start > _source.Length) return statements;
-        var body = _source[start..Math.Min(end, _source.Length)];
-        statements.AddRange(body.Split(new[] { '\r', '\n', ';' }, StringSplitOptions.RemoveEmptyEntries)
-            .Where(line => line.Length > 0 && !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+
+        if (depth != 0) throw Error("Buttonアクションの閉じ括弧が見つかりません。");
+
+        var body = _source[bodyStart..position];
+        statements.AddRange(System.Text.RegularExpressions.Regex.Split(body, @"[\r\n;]+")
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !line.StartsWith("//", StringComparison.Ordinal)));
+
+        while (!AtEnd && Current.Position < position) Advance();
+        if (Is("}")) Advance();
         return statements;
     }
 
@@ -253,7 +314,7 @@ internal sealed class SwiftParser
                 else throw Error("ForEach closure must declare an item variable followed by 'in'.");
             }
             else if (Containers.Contains(type)) ParseChildrenInto(node);
-            else if (type == "Button") node.ActionStatements.AddRange(ReadActionStatements());
+            else if (type == "Button") node.ActionStatements.AddRange(ReadActionStatements(_tokens[_index - 1].Position));
             else if (type == "NavigationLink")
             {
                 var destination = ParseNavigationDestination();
