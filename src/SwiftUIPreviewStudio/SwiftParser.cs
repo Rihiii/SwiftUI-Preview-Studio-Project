@@ -314,7 +314,15 @@ internal sealed class SwiftParser
                 else throw Error("ForEach closure must declare an item variable followed by 'in'.");
             }
             else if (Containers.Contains(type)) ParseChildrenInto(node);
-            else if (type == "Button") node.ActionStatements.AddRange(ReadActionStatements(_tokens[_index - 1].Position));
+            else if (type == "Button")
+            {
+                node.ActionStatements.AddRange(ReadActionStatements(_tokens[_index - 1].Position));
+                if (Match("label"))
+                {
+                    Match(":");
+                    if (Match("{")) ParseChildrenInto(node);
+                }
+            }
             else if (type == "NavigationLink")
             {
                 var destination = ParseNavigationDestination();
@@ -426,6 +434,24 @@ internal sealed class SwiftParser
                         }
                     }
                 }
+                continue;
+            }
+            if (depth == 1 && node.Type == "Button" &&
+                Current.Value == "action" && PeekToken(1).Value == ":" && PeekToken(2).Value == "{")
+            {
+                Advance();
+                Advance();
+                var actionBrace = Advance();
+                node.ActionStatements.AddRange(ReadActionStatements(actionBrace.Position));
+                continue;
+            }
+            if (depth == 1 && node.Type == "Button" &&
+                Current.Value == "label" && PeekToken(1).Value == ":" && PeekToken(2).Value == "{")
+            {
+                Advance();
+                Advance();
+                Advance();
+                ParseChildrenInto(node);
                 continue;
             }
             if (depth == 1 && Is("$") && PeekToken(1).Kind == TokenKind.Identifier)
