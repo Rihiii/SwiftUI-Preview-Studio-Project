@@ -939,12 +939,104 @@ struct ContentView: View {
                 AddText("▧  " + (node.Text.Length > 0 ? node.Text : "Image preview"), 14, FontWeights.Medium, "#667085", parent);
                 break;
 
+            case "Picker":
+                if (!string.IsNullOrWhiteSpace(node.Text))
+                    AddText(node.Text, 13, FontWeights.Medium, "#252A32", parent);
+                var picker = new ComboBox
+                {
+                    MinWidth = 130,
+                    Padding = new Thickness(8, 5, 8, 5),
+                    Margin = new Thickness(0, 4, 0, 10),
+                    HorizontalAlignment = HorizontalAlignment.Stretch
+                };
+                foreach (var option in node.Children)
+                {
+                    if (option.Type == "Text" && !string.IsNullOrWhiteSpace(option.Text))
+                        picker.Items.Add(option.Text);
+                }
+                if (node.BindingKey is not null && node.StateStore?.TryGet(node.BindingKey, out var pickerValue) == true)
+                {
+                    var selectedValue = Convert.ToString(pickerValue);
+                    if (picker.Items.Contains(selectedValue)) picker.SelectedItem = selectedValue;
+                }
+                if (picker.SelectedIndex < 0 && picker.Items.Count > 0) picker.SelectedIndex = 0;
+                picker.SelectionChanged += (_, _) =>
+                {
+                    if (node.BindingKey is not null && picker.SelectedItem is not null)
+                    {
+                        node.StateStore?.Set(node.BindingKey, picker.SelectedItem.ToString());
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    }
+                };
+                parent.Children.Add(picker);
+                break;
+
+            case "ColorPicker":
+                var colorPicker = new ComboBox
+                {
+                    MinWidth = 130,
+                    Padding = new Thickness(8, 5, 8, 5),
+                    Margin = new Thickness(0, 4, 0, 10),
+                    HorizontalAlignment = HorizontalAlignment.Stretch
+                };
+                var colorChoices = new Dictionary<string, string>
+                {
+                    ["Blue"] = "#007AFF", ["Red"] = "#FF3B30",
+                    ["Green"] = "#34C759", ["Purple"] = "#AF52DE",
+                    ["Orange"] = "#FF9500"
+                };
+                foreach (var choice in colorChoices.Keys) colorPicker.Items.Add(choice);
+                colorPicker.SelectedIndex = 0;
+                colorPicker.SelectionChanged += (_, _) =>
+                {
+                    if (node.BindingKey is not null && colorPicker.SelectedItem is string choice)
+                    {
+                        node.StateStore?.Set(node.BindingKey, colorChoices[choice]);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    }
+                };
+                parent.Children.Add(colorPicker);
+                break;
+
             case "DatePicker":
                 parent.Children.Add(new DatePicker { Margin = new Thickness(0, 5, 0, 10) });
                 break;
 
             case "Stepper":
-                parent.Children.Add(new TextBox { Text = "0   −   +", Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10) });
+                var stepperPanel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 5, 0, 10)
+                };
+                var stepperValue = 0d;
+                if (node.BindingKey is not null && node.StateStore?.TryGet(node.BindingKey, out var storedStepValue) == true)
+                    double.TryParse(Convert.ToString(storedStepValue, System.Globalization.CultureInfo.InvariantCulture),
+                        System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out stepperValue);
+                var stepperText = new TextBlock
+                {
+                    Text = stepperValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                    MinWidth = 42,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextAlignment = TextAlignment.Center,
+                    Foreground = Brush("#17191D")
+                };
+                var decrement = new Button { Content = "−", MinWidth = 34, Padding = new Thickness(8, 4, 8, 4) };
+                var increment = new Button { Content = "+", MinWidth = 34, Padding = new Thickness(8, 4, 8, 4) };
+                void ChangeStepper(double delta)
+                {
+                    var next = stepperValue + delta;
+                    if (node.BindingKey is not null)
+                        node.StateStore?.Set(node.BindingKey,
+                            Math.Abs(next % 1) < 0.000001 ? (object)(int)next : next);
+                    if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                }
+                decrement.Click += (_, _) => ChangeStepper(-1);
+                increment.Click += (_, _) => ChangeStepper(1);
+                stepperPanel.Children.Add(decrement);
+                stepperPanel.Children.Add(stepperText);
+                stepperPanel.Children.Add(increment);
+                parent.Children.Add(stepperPanel);
                 break;
 
             case "TextEditor":
@@ -1138,7 +1230,13 @@ struct ContentView: View {
                     AddText(node.Text, 13, FontWeights.SemiBold, "#252A32", genericContainer);
                 break;
 
-            case "Grid": case "LazyVGrid": case "LazyHGrid":
+            case "Grid":
+                var gridRows = new StackPanel();
+                parent.Children.Add(gridRows);
+                foreach (var child in node.Children) RenderElement(child, gridRows);
+                break;
+
+            case "LazyVGrid": case "LazyHGrid":
                 var grid = new UniformGrid
                 {
                     Columns = node.Type == "LazyHGrid" ? 0 : Math.Max(1, node.GridItemCount == 0 ? 2 : node.GridItemCount),
