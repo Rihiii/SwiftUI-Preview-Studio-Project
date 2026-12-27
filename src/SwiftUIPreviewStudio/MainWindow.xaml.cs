@@ -1165,6 +1165,8 @@ struct ContentView: View {
                 void ChangeStepper(double delta)
                 {
                     var next = stepperValue + delta;
+                    if (node.MinimumValue is double minimum) next = Math.Max(next, minimum);
+                    if (node.MaximumValue is double maximum) next = Math.Min(next, maximum);
                     if (node.BindingKey is not null)
                         node.StateStore?.Set(node.BindingKey,
                             Math.Abs(next % 1) < 0.000001 ? (object)(int)next : next);
