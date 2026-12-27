@@ -436,6 +436,15 @@ internal sealed class SwiftParser
                 }
                 continue;
             }
+            if (depth == 1 && node.Type == "ProgressView" &&
+                Current.Value == "value" && PeekToken(1).Value == ":" &&
+                PeekToken(2).Kind == TokenKind.Identifier)
+            {
+                Advance();
+                Advance();
+                node.BindingKey = Advance().Value;
+                continue;
+            }
             if (depth == 1 && node.Type == "Button" &&
                 Current.Value == "action" && PeekToken(1).Value == ":" && PeekToken(2).Value == "{")
             {
