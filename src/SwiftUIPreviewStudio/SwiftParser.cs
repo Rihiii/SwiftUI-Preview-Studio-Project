@@ -21,7 +21,7 @@ internal sealed class SwiftParser
     {
         "TabView", "NavigationStack", "NavigationSplitView", "NavigationView",
         "VStack", "HStack", "ZStack", "ScrollView", "List", "Form", "Section", "Group",
-        "LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid", "Grid", "GridRow", "ForEach",
+        "LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid", "Grid", "GridRow", "ForEach", "Picker",
         "GeometryReader", "Canvas", "TimelineView", "ViewThatFits", "DisclosureGroup",
         "GroupBox", "ControlGroup", "AnyLayout", "Table", "Map", "Chart"
     };
@@ -370,6 +370,22 @@ internal sealed class SwiftParser
                 var value = Advance().Value;
                 node.Text = value;
                 gotPrimaryString = true;
+                continue;
+            }
+            if (depth == 1 && node.Type == "Picker" && Current.Value == "label")
+            {
+                Advance();
+                Match(":");
+                if (Current.Value == "Text")
+                {
+                    Advance();
+                    if (Match("("))
+                    {
+                        if (Current.Kind == TokenKind.String) node.Text = Advance().Value;
+                        while (!AtEnd && !Is(")")) Advance();
+                        Match(")");
+                    }
+                }
                 continue;
             }
             if (depth == 1 && Is("$") && PeekToken(1).Kind == TokenKind.Identifier)
