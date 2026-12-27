@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <SyntaxDefinition name="Swift" extensions=".swift" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
-  <!-- Xcode-inspired dark palette: distinct semantic categories, tuned for the editor background. -->
-  <Color name="SwiftPlain" foreground="#D6D6D6" />
-  <Color name="SwiftKeyword" foreground="#C586C0" fontWeight="bold" />
-  <Color name="SwiftType" foreground="#4EC9B0" />
-  <Color name="SwiftString" foreground="#CE9178" />
-  <Color name="SwiftNumber" foreground="#B5CEA8" />
-  <Color name="SwiftComment" foreground="#6A9955" fontStyle="italic" />
-  <Color name="SwiftAttribute" foreground="#DCDCAA" />
-  <Color name="SwiftFunction" foreground="#DCDCAA" />
-  <Color name="SwiftProperty" foreground="#9CDCFE" />
-  <Color name="SwiftDirective" foreground="#C586C0" />
-  <Color name="SwiftOperator" foreground="#D4D4D4" />
-  <Color name="SwiftPunctuation" foreground="#D4D4D4" />
+  <!-- Xcode Default (Dark)-inspired palette: pink keywords, coral strings, slate comments, gold numbers and cyan types. -->
+  <Color name="SwiftPlain" foreground="#EFEFEF" />
+  <Color name="SwiftKeyword" foreground="#FC5FA3" fontWeight="bold" />
+  <Color name="SwiftType" foreground="#5DD8FF" />
+  <Color name="SwiftString" foreground="#FC6A5D" />
+  <Color name="SwiftNumber" foreground="#D0BF69" />
+  <Color name="SwiftComment" foreground="#6C7986" fontStyle="italic" />
+  <Color name="SwiftAttribute" foreground="#41A1C0" />
+  <Color name="SwiftFunction" foreground="#BF8555" />
+  <Color name="SwiftProperty" foreground="#EFEFEF" />
+  <Color name="SwiftDirective" foreground="#FC5FA3" />
+  <Color name="SwiftOperator" foreground="#EFEFEF" />
+  <Color name="SwiftPunctuation" foreground="#EFEFEF" />
 
   <RuleSet ignoreCase="false">
     <!-- Longest string delimiters must be tested before ordinary quotes. -->
