@@ -544,3 +544,35 @@ parameterizedNode.StateStore?.Set("name", parameterizedNode.LocalState["name"]);
 Check(parameterizedNode.StateStore?.ResolveText("""Hello, \(name)""") == "Hello, Ada", "custom View arguments resolve in local preview scope");
 if (previousNameExists) parameterizedNode.StateStore?.Set("name", previousName);
 else parameterizedNode.StateStore?.Remove("name");
+
+
+var rangeForEachSample = """
+VStack {
+    ForEach(0..<4, id: \.self) { index in
+        Text(index)
+    }
+}
+""";
+var rangeForEachRoot = new SwiftParser(rangeForEachSample).Parse();
+var rangeForEachNode = rangeForEachRoot.Children[0].Children[0];
+Check(rangeForEachNode.RangeStart == 0 && rangeForEachNode.RangeEndExclusive == 4, "ForEach half-open integer range is parsed");
+Check(rangeForEachNode.ItemVariable == "index", "range ForEach item identifier is parsed");
+var rangeItems = Enumerable.Range(rangeForEachNode.RangeStart!.Value,
+    rangeForEachNode.RangeEndExclusive!.Value - rangeForEachNode.RangeStart!.Value);
+Check(rangeItems.SequenceEqual(new[] { 0, 1, 2, 3 }), "ForEach half-open range expands into its values");
+
+var conditionalModifierSample = """
+VStack {
+    if enabled {
+        Text("Visible")
+    } else {
+        Text("Hidden")
+    }
+    .transition(.opacity)
+    .animation(.easeInOut(duration: 0.25), value: enabled)
+}
+""";
+var conditionalModifierRoot = new SwiftParser(conditionalModifierSample).Parse();
+var conditionalModifierNode = conditionalModifierRoot.Children[0].Children[0];
+Check(conditionalModifierNode.Type == "Conditional", "conditional modifier chain remains attached to its branch");
+Check(conditionalModifierNode.AnimationDurationMs == 250, "conditional animation duration is parsed");
