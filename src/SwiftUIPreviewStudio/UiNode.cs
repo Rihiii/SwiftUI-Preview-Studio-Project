@@ -18,6 +18,9 @@ internal sealed class UiNode
     public double? Opacity { get; set; }
     public int? LineLimit { get; set; }
     public bool IsGlass { get; set; }
+    public string? BindingKey { get; set; }
+    public List<string> ActionStatements { get; } = new();
+    public PreviewStateStore? StateStore { get; set; }
     public List<UiNode> Children { get; } = new();
     public bool IsTabView => Type == "TabView";
 }
