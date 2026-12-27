@@ -595,6 +595,7 @@ var exportHelperPath = Path.Combine(exportTestRoot, "Models", "Person.swift");
 var exportAppPath = Path.Combine(exportTestRoot, "App", "MyApp.swift");
 var exportAssetPath = Path.Combine(exportTestRoot, "Assets.xcassets", "Accent.colorset", "Contents.json");
 var exportZipPath = Path.Combine(Path.GetTempPath(), "SwiftUIPreviewStudioExportTest-" + Guid.NewGuid().ToString("N") + ".zip");
+var iconExportZipPath = Path.Combine(Path.GetTempPath(), "SwiftUIPreviewStudioExportIconTest-" + Guid.NewGuid().ToString("N") + ".zip");
 try
 {
     Directory.CreateDirectory(Path.GetDirectoryName(exportViewPath)!);
@@ -604,7 +605,7 @@ try
     File.WriteAllText(exportViewPath, "import SwiftUI\nstruct ContentView: View { var body: some View { Text(\"Old\") } }");
     File.WriteAllText(exportHelperPath, "struct Person { let name: String }");
     File.WriteAllText(exportAppPath, "import SwiftUI\n@main struct MyApp: App { var body: some Scene { WindowGroup { ContentView() } } }");
-    File.WriteAllText(exportAssetPath, """{"colors":[{"color":{"color-space":"srgb","components":{"alpha":"1.0","blue":"1.0","green":"0.0","red":"0.0"}}}],"info":{"author":"xcode","version":1}}""");
+    File.WriteAllText(exportAssetPath, """{"colors":[{"color":{"color-space":"srgb","components":{"alpha":"1.0","blue":"1.0","green":"0.0","red":"0.0"}},"idiom":"universal"}],"info":{"author":"xcode","version":1}}""");
 
     var editorChangedSource = "import SwiftUI\nstruct ContentView: View { var body: some View { Text(\"Updated in editor\") } }";
     ProjectZipExporter.WriteArchive(exportZipPath, editorChangedSource, exportTestRoot, exportViewPath);
@@ -617,10 +618,28 @@ try
         Check(names.Contains("Sources/SwiftUIPreviewExport/App/MyApp.swift"), "export keeps original App entry point");
         Check(names.Contains("Sources/SwiftUIPreviewExport/Assets.xcassets/Accent.colorset/Contents.json"), "export copies asset catalog files");
         Check(names.Contains("project.yml") && names.Contains(".github/workflows/build-ipa.yml"), "export includes XcodeGen spec and macOS build workflow");
+        var projectSpecEntry = zip.GetEntry("project.yml")!;
+        using (var projectSpecReader = new StreamReader(projectSpecEntry.Open()))
+        {
+            var projectSpec = projectSpecReader.ReadToEnd();
+            Check(projectSpec.Contains("ASSETCATALOG_COMPILER_APPICON_NAME: \"\"", StringComparison.Ordinal),
+                "export disables optional AppIcon compilation when no app icon set exists");
+        }
         var contentEntry = zip.GetEntry("Sources/SwiftUIPreviewExport/Views/ContentView.swift")!;
         using var reader = new StreamReader(contentEntry.Open());
         Check(reader.ReadToEnd().Contains("Updated in editor", StringComparison.Ordinal), "export uses latest unsaved editor source");
         Check(!names.Contains("Sources/SwiftUIPreviewExport/SwiftUIPreviewExportApp.swift"), "export avoids adding a duplicate @main app entry");
+    }
+
+    var iconCatalog = Path.Combine(exportTestRoot, "Assets.xcassets", "BrandIcon.appiconset");
+    Directory.CreateDirectory(iconCatalog);
+    ProjectZipExporter.WriteArchive(iconExportZipPath, editorChangedSource, exportTestRoot, exportViewPath);
+    using (var iconZip = ZipFile.OpenRead(iconExportZipPath))
+    {
+        var projectSpec = iconZip.GetEntry("project.yml")!;
+        using var projectReader = new StreamReader(projectSpec.Open());
+        Check(projectReader.ReadToEnd().Contains("ASSETCATALOG_COMPILER_APPICON_NAME: BrandIcon", StringComparison.Ordinal),
+            "export selects the app icon set name from project assets");
     }
 }
 finally
@@ -634,6 +653,7 @@ finally
     }
 
     if (File.Exists(exportZipPath)) File.Delete(exportZipPath);
+    if (File.Exists(iconExportZipPath)) File.Delete(iconExportZipPath);
     if (Directory.Exists(exportTestRoot)) Directory.Delete(exportTestRoot, true);
 }
 
