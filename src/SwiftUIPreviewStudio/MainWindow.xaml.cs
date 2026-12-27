@@ -183,6 +183,11 @@ struct ContentView: View {
 
     private void ProjectTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
+        // XAML can raise SelectedItemChanged while InitializeComponent is still
+        // constructing the visual tree. Other named controls may not exist yet.
+        if (!IsLoaded || ProjectTree is null || CodeEditor is null || EditorFileName is null || StatusText is null)
+            return;
+
         if (ProjectTree.SelectedItem is not TreeViewItem item || item.Tag is not string path) return;
 
         if (path == "sample")
