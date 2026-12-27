@@ -764,6 +764,7 @@ struct ContentView: View {
             : background.Type == "Color"
                 ? IsDarkColor(background.ForegroundColor ?? background.BackgroundColor ?? "#2874C8")
                 : IsDarkColor(background.BackgroundColor ?? "#2874C8");
+        HomeIndicatorContainer.Background = _phoneBackgroundIsDark ? Brushes.White : Brush("#17191D");
         var statusForeground = _phoneBackgroundIsDark ? Brushes.White : Brush("#17191D");
         StatusClock.Foreground = statusForeground;
         StatusIndicators.Foreground = statusForeground;
