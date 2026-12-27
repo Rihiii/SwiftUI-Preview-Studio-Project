@@ -27,6 +27,7 @@ internal sealed class UiNode
     public string? CollectionKey { get; set; }
     public string ItemVariable { get; set; } = "item";
     public List<object?> InlineItems { get; } = new();
+    public Dictionary<string, object?> LocalState { get; } = new(StringComparer.Ordinal);
     public PreviewNavigationContext? NavigationContext { get; set; }
     public List<string> ActionStatements { get; } = new();
     public PreviewStateStore? StateStore { get; set; }
