@@ -666,9 +666,9 @@ struct ContentView: View {
     var body: some View {
         Form {
             Picker("Sort", selection: $selection) {
-                Text("Recent")
-                Text("Popular")
-                Text("Saved")
+                Text("Recent").tag("recent")
+                Text("Popular").tag("popular")
+                Text("Saved").tag("saved")
             }
         }
     }
@@ -681,3 +681,4 @@ var parsedPicker = pickerNode.Children[0];
 Check(parsedPicker.Type == "Picker" && parsedPicker.BindingKey == "selection", "Picker selection binding is parsed");
 Check(parsedPicker.Text == "Sort", "Picker title text is parsed");
 Check(parsedPicker.Children.Count == 3 && parsedPicker.Children[2].Text == "Saved", "Picker option labels are parsed");
+Check(parsedPicker.Children[1].TagValue == "popular", "Picker option tag values are retained for state binding");
