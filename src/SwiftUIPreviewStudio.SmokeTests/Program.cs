@@ -444,8 +444,10 @@ struct ContentView: View {
 """;
 var customViewRoot = new SwiftParser(customViewSample).Parse();
 var customBody = customViewRoot.Children[0];
-Check(customBody.Children[0].Type == "HStack", "referenced custom View expands to its body");
-Check(customBody.Children[0].Children[0].Text == "Custom badge", "custom View body content is preserved");
+var customViewNode = customBody.Children[0];
+Check(customViewNode.Type == "CustomView", "referenced custom View creates an isolated instance");
+Check(customViewNode.Children[0].Type == "HStack", "referenced custom View expands to its body");
+Check(customViewNode.Children[0].Children[0].Text == "Custom badge", "custom View body content is preserved");
 
 var navigationSample = """
 import SwiftUI
@@ -473,7 +475,10 @@ var navigationContent = navigationStackNode.Children[0];
 var navigationLinkNode = navigationContent.Children[1];
 Check(navigationStackNode.Type == "NavigationStack", "NavigationStack node is preserved");
 Check(navigationLinkNode.Type == "NavigationLink", "NavigationLink node is parsed");
-Check(navigationLinkNode.Children.Count == 1 && navigationLinkNode.Children[0].Children[0].Text == "Detail screen", "NavigationLink destination expands custom View");
+Check(navigationLinkNode.Children.Count == 1 &&
+    navigationLinkNode.Children[0].Type == "CustomView" &&
+    navigationLinkNode.Children[0].Children[0].Children[0].Text == "Detail screen",
+    "NavigationLink destination expands custom View with its isolated instance wrapper");
 Check(navigationLinkNode.NavigationContext is not null && ReferenceEquals(navigationLinkNode.NavigationContext, navigationStackNode.NavigationContext), "navigation destination shares its navigation context");
 navigationLinkNode.NavigationContext?.Navigate(navigationLinkNode.Children[0]);
 Check(navigationStackNode.NavigationContext?.Current is not null, "navigation context pushes destination");
