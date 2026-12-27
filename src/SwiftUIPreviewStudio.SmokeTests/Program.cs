@@ -109,7 +109,7 @@ Check(gradientRoot.Children[0].Children[1].FontSize == 42, "system font size mod
 Check(SwiftCodeGenerator.Generate(gradientRoot).Contains("LinearGradient(colors:"), "gradient exported to Swift");
 
 
-var advancedBuilderSample = """
+var advancedBuilderSample = """"
 VStack {
     if isSignedIn {
         Text("Welcome")
@@ -127,7 +127,7 @@ VStack {
         Swift string
         """)
 }
-""";
+"""";
 var advancedBuilderRoot = new SwiftParser(advancedBuilderSample).Parse();
 var advancedStack = advancedBuilderRoot.Children[0];
 Check(advancedStack.Type == "VStack", "advanced ViewBuilder root parsed");
