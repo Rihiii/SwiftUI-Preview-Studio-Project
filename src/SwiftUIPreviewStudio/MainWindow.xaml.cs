@@ -240,6 +240,7 @@ struct ContentView: View {
         PreviewTabBar.Children.Clear();
         PreviewTabBarRow.Height = new GridLength(0);
         PreviewTabBarContainer.Visibility = Visibility.Collapsed;
+        ConfigureDefaultPhoneAppearance();
 
         if (!analysis.IsAvailable)
         {
@@ -722,19 +723,26 @@ struct ContentView: View {
         catch { return true; }
     }
 
+    private void ConfigureDefaultPhoneAppearance()
+    {
+        _safeAreaBackgroundNodes.Clear();
+        _phoneBackgroundIsDark = false;
+        PhoneScreenClip.Background = Brush("#F5F5F7");
+        StatusBarBackground.Background = Brush("#F5F5F7");
+        PreviewScrollViewer.Background = Brush("#F5F5F7");
+        HomeIndicatorContainer.Background = Brush("#17191D");
+        HomeIndicatorContainer.BorderBrush = Brushes.Transparent;
+        StatusClock.Foreground = Brush("#17191D");
+        StatusIndicators.Foreground = Brush("#17191D");
+    }
+
     private void ConfigureSafeAreaBackground(UiNode contentRoot)
     {
         _safeAreaBackgroundNodes.Clear();
         var background = FindSafeAreaBackground(contentRoot);
         if (background is null)
         {
-            PhoneScreenClip.Background = Brush("#F5F5F7");
-            StatusBarBackground.Background = Brush("#F5F5F7");
-            PreviewScrollViewer.Background = Brush("#F5F5F7");
-            HomeIndicatorContainer.Background = Brushes.White;
-            StatusClock.Foreground = Brush("#17191D");
-            StatusIndicators.Foreground = Brush("#17191D");
-            HomeIndicatorContainer.BorderBrush = Brushes.Transparent;
+            ConfigureDefaultPhoneAppearance();
             return;
         }
 
@@ -749,7 +757,7 @@ struct ContentView: View {
         PhoneScreenClip.Background = fullScreenBrush;
         StatusBarBackground.Background = Brushes.Transparent;
         PreviewScrollViewer.Background = Brushes.Transparent;
-        HomeIndicatorContainer.Background = Brushes.Transparent;
+        HomeIndicatorContainer.Background = _phoneBackgroundIsDark ? Brushes.White : Brush("#17191D");
 
         _phoneBackgroundIsDark = background.Type is "LinearGradient" or "RadialGradient" or "AngularGradient"
             ? background.GradientColors.Count == 0 || background.GradientColors.Any(IsDarkColor)
@@ -760,7 +768,6 @@ struct ContentView: View {
         StatusClock.Foreground = statusForeground;
         StatusIndicators.Foreground = statusForeground;
         HomeIndicatorContainer.BorderBrush = Brushes.Transparent;
-        HomeIndicatorContainer.Child = null;
     }
 
     private static bool ContainsDarkGradient(UiNode node)
