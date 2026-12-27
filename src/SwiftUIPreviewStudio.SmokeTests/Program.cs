@@ -625,6 +625,14 @@ try
 }
 finally
 {
+    var artifactPath = Environment.GetEnvironmentVariable("SWIFTUI_PREVIEW_EXPORT_TEST_ARTIFACT");
+    if (!string.IsNullOrWhiteSpace(artifactPath) && File.Exists(exportZipPath))
+    {
+        var fullArtifactPath = Path.GetFullPath(artifactPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullArtifactPath)!);
+        File.Copy(exportZipPath, fullArtifactPath, overwrite: true);
+    }
+
     if (File.Exists(exportZipPath)) File.Delete(exportZipPath);
     if (Directory.Exists(exportTestRoot)) Directory.Delete(exportTestRoot, true);
 }
