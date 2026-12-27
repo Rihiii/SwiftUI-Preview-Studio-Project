@@ -33,16 +33,30 @@ internal sealed class SwiftParser
 
     public UiNode Parse()
     {
-        // Prefer the primary View body instead of an earlier helper View.
-        for (var i = 0; i + 4 < _tokens.Count; i++)
+        // Prefer ContentView.body when present; otherwise use the last body
+        // declaration so helper views declared earlier do not steal the preview.
+        var preferredStart = -1;
+        for (var i = 0; i + 1 < _tokens.Count; i++)
+            if (_tokens[i].Value == "struct" && _tokens[i + 1].Value == "ContentView")
+                preferredStart = i + 2;
+
+        var bodyCandidates = new List<int>();
+        for (var i = Math.Max(0, preferredStart); i + 4 < _tokens.Count; i++)
         {
             if (_tokens[i].Value == "var" && _tokens[i + 1].Value == "body" &&
                 _tokens[i + 2].Value == ":" && _tokens[i + 3].Value == "some" &&
                 _tokens[i + 4].Value == "View")
-            {
-                _index = i + 5;
-                break;
-            }
+                bodyCandidates.Add(i + 5);
+        }
+        if (bodyCandidates.Count > 0) _index = bodyCandidates[0];
+        else if (preferredStart < 0)
+        {
+            for (var i = 0; i + 4 < _tokens.Count; i++)
+                if (_tokens[i].Value == "var" && _tokens[i + 1].Value == "body" &&
+                    _tokens[i + 2].Value == ":" && _tokens[i + 3].Value == "some" &&
+                    _tokens[i + 4].Value == "View")
+                    bodyCandidates.Add(i + 5);
+            if (bodyCandidates.Count > 0) _index = bodyCandidates[^1];
         }
         while (Current.Kind != TokenKind.End &&
                !(Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value)))
