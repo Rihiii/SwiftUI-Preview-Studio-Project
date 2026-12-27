@@ -343,3 +343,32 @@ Check(previewState.Execute(new[] { "count += 1", "enabled.toggle()" }), "support
 Check(previewState.ResolveText("Count: \\(count)") == "Count: 3", "integer state increments");
 Check(previewState.TryGet("enabled", out var enabledValue) && enabledValue is true, "boolean state toggles");
 Check(previewState.Execute(new[] { "count = 9" }) && previewState.ResolveText("\\(count)") == "9", "state assignment updates values");
+
+
+var statefulSwiftSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var count = 0
+    @State private var enabled = false
+    var body: some View {
+        VStack {
+            Text("Count: \(count)")
+            Toggle("Enabled", isOn: $enabled)
+            TextField("Name", text: $name)
+            Button("Add") {
+                count += 1
+                enabled.toggle()
+            }
+        }
+    }
+}
+""";
+var statefulRoot = new SwiftParser(statefulSwiftSample).Parse();
+var statefulStack = statefulRoot.Children[0];
+Check(statefulStack.StateStore?.ResolveText("Count: \(count)") == "Count: 0", "@State defaults are loaded into preview runtime");
+Check(statefulStack.Children[1].BindingKey == "enabled", "Toggle binding key is parsed");
+Check(statefulStack.Children[2].BindingKey == "name", "TextField binding key is parsed");
+Check(statefulStack.Children[3].ActionStatements.Count == 2, "Button action statements are captured");
+Check(statefulStack.StateStore?.Execute(statefulStack.Children[3].ActionStatements) == true, "Button action mutates preview state");
+Check(statefulStack.StateStore?.ResolveText("Count: \(count)") == "Count: 1", "button action updates interpolated state text");
+Check(statefulStack.StateStore?.TryGet("enabled", out var statefulEnabled) == true && statefulEnabled is true, "button action toggles bound state");
