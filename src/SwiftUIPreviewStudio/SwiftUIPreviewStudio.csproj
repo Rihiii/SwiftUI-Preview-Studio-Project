@@ -14,6 +14,8 @@
     <EmbeddedResource Include="Swift.xshd" />
     <Content Include="native/win-x64/swift-tree-sitter-preview.dll"
              Condition="Exists('native/win-x64/swift-tree-sitter-preview.dll')">
+      <Link>swift-tree-sitter-preview.dll</Link>
+      <TargetPath>swift-tree-sitter-preview.dll</TargetPath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
