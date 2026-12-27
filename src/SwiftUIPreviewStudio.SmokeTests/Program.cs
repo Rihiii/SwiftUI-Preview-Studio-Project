@@ -293,4 +293,42 @@ func greet(_ person: Person) async -> String {
 """);
 Check(plainSwiftFile.IsAvailable && plainSwiftFile.IsValid, "non-SwiftUI Swift source also parses");
 
+
+var realisticFileSample = """
+import SwiftUI
+
+struct HelperView: View {
+    var body: some View {
+        Text("Helper should not be selected")
+    }
+}
+
+struct ContentView: View {
+    var body: some View {
+        VStack(spacing: 18) {
+            Text("Welcome")
+                .font(.title)
+                .foregroundStyle(.indigo)
+                .padding(12)
+            HStack {
+                Image(systemName: "star.fill")
+                Text("Favorites")
+            }
+            .background(.thinMaterial)
+            Button("Continue") { }
+                .background(.blue)
+        }
+    }
+}
+""";
+var realisticRoot = new SwiftParser(realisticFileSample).Parse();
+var realisticStack = realisticRoot.Children[0];
+Check(realisticStack.Type == "VStack", "primary ContentView body selected instead of helper View");
+Check(realisticStack.Spacing == 18, "VStack spacing parsed");
+Check(realisticStack.Children[0].FontSize == 28, "SwiftUI title font mapped to preview size");
+Check(realisticStack.Children[0].ForegroundColor == "#5856D6", "foregroundStyle color mapped");
+Check(realisticStack.Children[0].Padding == 12, "padding amount parsed");
+Check(realisticStack.Children[1].Type == "HStack", "nested HStack in complete Swift file parsed");
+Check(realisticStack.Children[2].BackgroundColor == "#007AFF", "button background color parsed");
+
 Console.WriteLine("All parser/generator smoke tests passed.");
