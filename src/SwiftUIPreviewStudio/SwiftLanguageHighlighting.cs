@@ -8,18 +8,15 @@ using ICSharpCode.AvalonEdit.Highlighting.Xshd;
 namespace SwiftUIPreviewStudio;
 
 /// <summary>
-/// Installs the Swift lexical highlighting definition into AvalonEdit.
-/// This is editor-language support; it is deliberately separate from the
-/// SwiftUI preview parser and does not pretend to execute Swift code.
+/// Loads the Swift lexical highlighting definition for AvalonEdit.
+/// The definition follows the Xcode Default (Dark) color categories.
 /// </summary>
-internal static class SwiftLanguageHighlighting
+public static class SwiftLanguageHighlighting
 {
     private const string ResourceName = "SwiftUIPreviewStudio.Swift.xshd";
 
-    public static void Apply(TextEditor editor)
+    public static IHighlightingDefinition LoadDefinition()
     {
-        ArgumentNullException.ThrowIfNull(editor);
-
         using Stream stream = Assembly.GetExecutingAssembly()
             .GetManifestResourceStream(ResourceName)
             ?? throw new InvalidOperationException($"Embedded Swift highlighting definition was not found: {ResourceName}");
@@ -30,7 +27,12 @@ internal static class SwiftLanguageHighlighting
             XmlResolver = null
         });
 
-        IHighlightingDefinition definition = HighlightingLoader.Load(reader, HighlightingManager.Instance);
-        editor.SyntaxHighlighting = definition;
+        return HighlightingLoader.Load(reader, HighlightingManager.Instance);
+    }
+
+    public static void Apply(TextEditor editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        editor.SyntaxHighlighting = LoadDefinition();
     }
 }
