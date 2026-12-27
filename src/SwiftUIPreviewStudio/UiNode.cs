@@ -20,6 +20,9 @@ internal sealed class UiNode
     public bool IsGlass { get; set; }
     public string? BindingKey { get; set; }
     public string ConditionExpression { get; set; } = string.Empty;
+    public string? CollectionKey { get; set; }
+    public string ItemVariable { get; set; } = "item";
+    public List<object?> InlineItems { get; } = new();
     public List<string> ActionStatements { get; } = new();
     public PreviewStateStore? StateStore { get; set; }
     public List<UiNode> Children { get; } = new();
