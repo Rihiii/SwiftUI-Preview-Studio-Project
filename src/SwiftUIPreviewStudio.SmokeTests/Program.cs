@@ -638,7 +638,7 @@ try
     {
         var projectSpec = iconZip.GetEntry("project.yml")!;
         using var projectReader = new StreamReader(projectSpec.Open());
-        Check(projectReader.ReadToEnd().Contains("ASSETCATALOG_COMPILER_APPICON_NAME: BrandIcon", StringComparison.Ordinal),
+        Check(projectReader.ReadToEnd().Contains("ASSETCATALOG_COMPILER_APPICON_NAME: \"BrandIcon\"", StringComparison.Ordinal),
             "export selects the app icon set name from project assets");
     }
 }
