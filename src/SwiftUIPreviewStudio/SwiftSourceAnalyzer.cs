@@ -32,7 +32,7 @@ public static class SwiftSourceAnalyzer
 
         try
         {
-            using var language = new Language("Swift");
+            using var language = new Language("swift-tree-sitter-preview.dll", "tree_sitter_swift");
             using var parser = new Parser(language);
             using var tree = parser.Parse(source);
 
