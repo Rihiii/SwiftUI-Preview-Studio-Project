@@ -388,6 +388,46 @@ internal sealed class SwiftParser
                 }
                 continue;
             }
+            if (depth == 1 && Current.Kind == TokenKind.Identifier &&
+                Current.Value is "minimum" or "maximum" or "total")
+            {
+                var key = Advance().Value;
+                Match(":");
+                if (double.TryParse(Current.Value, System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture, out var numericValue))
+                {
+                    if (key == "minimum") node.MinimumValue = numericValue;
+                    else if (key == "maximum" || key == "total") node.MaximumValue = numericValue;
+                    Advance();
+                }
+                continue;
+            }
+            if (depth == 1 && Current.Value == "in" && PeekToken(1).Value == ":")
+            {
+                Advance();
+                Advance();
+                if (Current.Kind == TokenKind.Number &&
+                    double.TryParse(Current.Value, System.Globalization.NumberStyles.Any,
+                        System.Globalization.CultureInfo.InvariantCulture, out var lowerBound))
+                {
+                    node.MinimumValue = lowerBound;
+                    Advance();
+                    while (!AtEnd && !Is("...") && !(Is(".") && PeekToken(1).Value == "." && PeekToken(2).Value == "."))
+                        Advance();
+                    if (Is(".") && PeekToken(1).Value == "." && PeekToken(2).Value == ".")
+                    {
+                        Advance(); Advance(); Advance();
+                        if (Current.Kind == TokenKind.Number &&
+                            double.TryParse(Current.Value, System.Globalization.NumberStyles.Any,
+                                System.Globalization.CultureInfo.InvariantCulture, out var upperBound))
+                        {
+                            node.MaximumValue = upperBound;
+                            Advance();
+                        }
+                    }
+                }
+                continue;
+            }
             if (depth == 1 && Is("$") && PeekToken(1).Kind == TokenKind.Identifier)
             {
                 Advance();
