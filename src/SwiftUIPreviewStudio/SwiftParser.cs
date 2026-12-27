@@ -4,17 +4,26 @@ internal sealed class SwiftParser
 {
     private static readonly HashSet<string> Supported = new(StringComparer.Ordinal)
     {
-        "TabView", "NavigationStack", "NavigationSplitView", "VStack", "HStack", "ZStack",
-        "ScrollView", "List", "Form", "Section", "Group", "LazyVStack", "LazyHStack",
+        "TabView", "NavigationStack", "NavigationSplitView", "NavigationView",
+        "VStack", "HStack", "ZStack", "ScrollView", "List", "Form", "Section", "Group",
+        "LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid", "Grid", "GridRow",
+        "ForEach", "GeometryReader", "Canvas", "TimelineView", "ViewThatFits",
+        "DisclosureGroup", "GroupBox", "ControlGroup", "AnyLayout",
         "Text", "Button", "Label", "Image", "Spacer", "Divider", "RoundedRectangle",
         "Rectangle", "Circle", "Capsule", "Toggle", "TextField", "SecureField",
-        "Slider", "ProgressView", "Picker", "Color", "LinearGradient", "RadialGradient", "AngularGradient", "AsyncImage", "DatePicker", "Stepper", "TextEditor", "NavigationLink", "Menu"
+        "Slider", "ProgressView", "Picker", "ColorPicker", "Color",
+        "LinearGradient", "RadialGradient", "AngularGradient", "AsyncImage",
+        "DatePicker", "Stepper", "TextEditor", "NavigationLink", "Menu", "Link",
+        "Gauge", "LabeledContent", "ContentUnavailableView", "EmptyView", "Table", "Map", "Chart"
     };
 
     private static readonly HashSet<string> Containers = new(StringComparer.Ordinal)
     {
-        "TabView", "NavigationStack", "NavigationSplitView", "VStack", "HStack", "ZStack",
-        "ScrollView", "List", "Form", "Section", "Group", "LazyVStack", "LazyHStack"
+        "TabView", "NavigationStack", "NavigationSplitView", "NavigationView",
+        "VStack", "HStack", "ZStack", "ScrollView", "List", "Form", "Section", "Group",
+        "LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid", "Grid", "GridRow", "ForEach",
+        "GeometryReader", "Canvas", "TimelineView", "ViewThatFits", "DisclosureGroup",
+        "GroupBox", "ControlGroup", "AnyLayout", "Table", "Map", "Chart"
     };
 
     private readonly List<Token> _tokens;
@@ -103,12 +112,44 @@ internal sealed class SwiftParser
 
     private void ParseChildrenInto(UiNode parent)
     {
+        // ViewBuilder bodies can contain nested control-flow blocks (if/else,
+        // switch and availability checks). Parse nested braces recursively so
+        // a closing brace belonging to an if-block does not terminate the
+        // enclosing VStack/NavigationStack prematurely.
         while (!AtEnd && !Is("}"))
         {
             if (Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value))
+            {
                 parent.Children.Add(ParseView());
+            }
+            else if (Match("{"))
+            {
+                ParseNestedBuilderBlock(parent);
+            }
             else
+            {
                 Advance();
+            }
+        }
+        Expect("}");
+    }
+
+    private void ParseNestedBuilderBlock(UiNode parent)
+    {
+        while (!AtEnd && !Is("}"))
+        {
+            if (Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value))
+            {
+                parent.Children.Add(ParseView());
+            }
+            else if (Match("{"))
+            {
+                ParseNestedBuilderBlock(parent);
+            }
+            else
+            {
+                Advance();
+            }
         }
         Expect("}");
     }
