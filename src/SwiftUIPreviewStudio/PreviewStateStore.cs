@@ -103,6 +103,35 @@ internal sealed class PreviewStateStore
             var statement = raw.Trim().TrimEnd(';');
             if (statement.Length == 0) continue;
 
+            var append = Regex.Match(statement, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*)\.append\(\s*""(?<value>[^""]*)""\s*\)$");
+            if (append.Success && _values.TryGetValue(append.Groups["name"].Value, out var collectionValue) &&
+                collectionValue is List<object?> collection)
+            {
+                collection.Add(append.Groups["value"].Value);
+                changed = true;
+                continue;
+            }
+
+            var removeAll = Regex.Match(statement, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*)\.removeAll\(\)$");
+            if (removeAll.Success && _values.TryGetValue(removeAll.Groups["name"].Value, out collectionValue) &&
+                collectionValue is List<object?> values)
+            {
+                values.Clear();
+                changed = true;
+                continue;
+            }
+
+            var removeAt = Regex.Match(statement, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*)\.remove\(at:\s*(?<index>\d+)\)$");
+            if (removeAt.Success && _values.TryGetValue(removeAt.Groups["name"].Value, out collectionValue) &&
+                collectionValue is List<object?> removable &&
+                int.TryParse(removeAt.Groups["index"].Value, out var removeIndex) &&
+                removeIndex >= 0 && removeIndex < removable.Count)
+            {
+                removable.RemoveAt(removeIndex);
+                changed = true;
+                continue;
+            }
+
             var toggle = Regex.Match(statement, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*)\.toggle\(\)$");
             if (toggle.Success && _values.TryGetValue(toggle.Groups["name"].Value, out var current) && current is bool boolean)
             {
