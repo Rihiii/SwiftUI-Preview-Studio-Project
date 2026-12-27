@@ -1117,9 +1117,23 @@ struct ContentView: View {
                 break;
 
             case "NavigationLink":
+                object navigationLinkContent = node.Text.Length > 0 ? node.Text : "Open";
+                if (node.Children.Count > 1)
+                {
+                    var linkLabel = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    foreach (var labelChild in node.Children[1].Children)
+                        RenderElement(labelChild, linkLabel);
+                    SetTextForeground(linkLabel, Brush("#075DB5"));
+                    navigationLinkContent = linkLabel;
+                }
                 var navigationLink = new Button
                 {
-                    Content = node.Text.Length > 0 ? node.Text : "Open",
+                    Content = navigationLinkContent,
                     Padding = new Thickness(12, 9, 12, 9),
                     Margin = new Thickness(0, 4, 0, 8),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
