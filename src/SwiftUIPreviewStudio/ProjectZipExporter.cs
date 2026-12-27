@@ -66,7 +66,7 @@ internal static class ProjectZipExporter
                     var source = string.Equals(file, currentFile, StringComparison.OrdinalIgnoreCase)
                         ? editorSource ?? string.Empty
                         : File.ReadAllText(file);
-                    var relative = Path.GetRelativePath(projectRoot, file).Replace('\\', '/');
+                    var relative = Path.GetRelativePath(projectRoot, file).Replace(Path.DirectorySeparatorChar, '/');
                     AddText(archive, "Sources/SwiftUIPreviewExport/" + relative, source);
                     includedSources++;
                     hasAppEntry |= ContainsAppEntry(source);
@@ -143,7 +143,7 @@ internal static class ProjectZipExporter
             foreach (var file in files)
             {
                 var relative = Path.GetRelativePath(root, file);
-                var normalized = relative.Replace('\\', '/');
+                var normalized = relative.Replace(Path.DirectorySeparatorChar, '/');
                 if (!normalized.Contains(".xcassets/", StringComparison.OrdinalIgnoreCase) &&
                     !normalized.StartsWith("Resources/", StringComparison.OrdinalIgnoreCase))
                     continue;
