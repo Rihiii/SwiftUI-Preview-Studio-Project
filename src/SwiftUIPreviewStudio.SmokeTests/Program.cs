@@ -675,9 +675,9 @@ struct ContentView: View {
 }
 """;
 var pickerRoot = new SwiftParser(pickerSample).Parse();
-var pickerNode = pickerRoot.Children[0].Children[0];
-Check(pickerNode.Type == "Form", "Picker form root is parsed");
-var parsedPicker = pickerNode.Children[0];
+var pickerForm = pickerRoot.Children[0];
+Check(pickerForm.Type == "Form", "Picker form root is parsed");
+var parsedPicker = pickerForm.Children[0];
 Check(parsedPicker.Type == "Picker" && parsedPicker.BindingKey == "selection", "Picker selection binding is parsed");
 Check(parsedPicker.Text == "Sort", "Picker title text is parsed");
 Check(parsedPicker.Children.Count == 3 && parsedPicker.Children[2].Text == "Saved", "Picker option labels are parsed");
