@@ -1,4 +1,5 @@
 using SwiftUIPreviewStudio;
+using System.IO.Compression;
 
 static void Check(bool condition, string message)
 {
@@ -131,12 +132,13 @@ VStack {
 var advancedBuilderRoot = new SwiftParser(advancedBuilderSample).Parse();
 var advancedStack = advancedBuilderRoot.Children[0];
 Check(advancedStack.Type == "VStack", "advanced ViewBuilder root parsed");
-Check(advancedStack.Children.Count == 4, "nested if/else and ForEach content preserved");
-Check(advancedStack.Children[0].Text == "Welcome", "if branch view parsed");
-Check(advancedStack.Children[1].Text == "Sign in", "else branch view parsed");
-Check(advancedStack.Children[2].Type == "ForEach", "ForEach container parsed");
-Check(advancedStack.Children[2].Children[0].Type == "HStack", "ForEach item view parsed");
-Check(advancedStack.Children[3].Text.Contains("Multiline"), "multiline Swift string parsed");
+Check(advancedStack.Children.Count == 3, "if/else is grouped and ForEach content is preserved");
+Check(advancedStack.Children[0].Type == "Conditional", "if/else is represented by a conditional node");
+Check(advancedStack.Children[0].Children[0].Children[0].Text == "Welcome", "if true-branch view parsed");
+Check(advancedStack.Children[0].Children[1].Children[0].Text == "Sign in", "if else-branch view parsed");
+Check(advancedStack.Children[1].Type == "ForEach", "ForEach container parsed");
+Check(advancedStack.Children[1].Children[0].Type == "HStack", "ForEach item view parsed");
+Check(advancedStack.Children[2].Text.Contains("Multiline"), "multiline Swift string parsed");
 
 var extendedComponentsSample = """
 NavigationStack {
@@ -293,4 +295,536 @@ func greet(_ person: Person) async -> String {
 """);
 Check(plainSwiftFile.IsAvailable && plainSwiftFile.IsValid, "non-SwiftUI Swift source also parses");
 
+
+var realisticFileSample = """
+import SwiftUI
+
+struct HelperView: View {
+    var body: some View {
+        Text("Helper should not be selected")
+    }
+}
+
+struct ContentView: View {
+    var body: some View {
+        VStack(spacing: 18) {
+            Text("Welcome")
+                .font(.title)
+                .foregroundStyle(.indigo)
+                .padding(12)
+            HStack {
+                Image(systemName: "star.fill")
+                Text("Favorites")
+            }
+            .background(.thinMaterial)
+            Button("Continue") { }
+                .background(.blue)
+        }
+    }
+}
+""";
+var realisticRoot = new SwiftParser(realisticFileSample).Parse();
+var realisticStack = realisticRoot.Children[0];
+Check(realisticStack.Type == "VStack", "primary ContentView body selected instead of helper View");
+Check(realisticStack.Spacing == 18, "VStack spacing parsed");
+Check(realisticStack.Children[0].FontSize == 28, "SwiftUI title font mapped to preview size");
+Check(realisticStack.Children[0].ForegroundColor == "#5856D6", "foregroundStyle color mapped");
+Check(realisticStack.Children[0].Padding == 12, "padding amount parsed");
+Check(realisticStack.Children[1].Type == "HStack", "nested HStack in complete Swift file parsed");
+Check(realisticStack.Children[2].BackgroundColor == "#007AFF", "button background color parsed");
+
 Console.WriteLine("All parser/generator smoke tests passed.");
+
+
+// Restricted interactive preview-state runtime checks.
+var previewState = new PreviewStateStore();
+previewState.Set("count", 2);
+previewState.Set("enabled", false);
+Check(previewState.ResolveText("""Count: \(count)""") == "Count: 2", "state interpolation resolves values");
+Check(previewState.Execute(new[] { "count += 1", "enabled.toggle()" }), "supported state actions execute");
+Check(previewState.ResolveText("""Count: \(count)""") == "Count: 3", "integer state increments");
+Check(previewState.TryGet("enabled", out var enabledValue) && enabledValue is true, "boolean state toggles");
+Check(previewState.Execute(new[] { "count = 9" }) && previewState.ResolveText("\\(count)") == "9", "state assignment updates values");
+
+
+var statefulSwiftSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var count = 0
+    @State private var enabled = false
+    var body: some View {
+        VStack {
+            Text("Count: \(count)")
+            Toggle("Enabled", isOn: $enabled)
+            TextField("Name", text: $name)
+            Button("Add") {
+                count += 1
+                enabled.toggle()
+            }
+        }
+    }
+}
+""";
+var statefulRoot = new SwiftParser(statefulSwiftSample).Parse();
+var statefulStack = statefulRoot.Children[0];
+Check(statefulStack.StateStore?.ResolveText("""Count: \(count)""") == "Count: 0", "@State defaults are loaded into preview runtime");
+Check(statefulStack.Children[1].BindingKey == "enabled", "Toggle binding key is parsed");
+Check(statefulStack.Children[2].BindingKey == "name", "TextField binding key is parsed");
+Check(statefulStack.Children[3].ActionStatements.Count == 2, "Button action statements are captured; count=" + statefulStack.Children[3].ActionStatements.Count + "; values=" + string.Join(" || ", statefulStack.Children[3].ActionStatements));
+Check(statefulStack.StateStore?.Execute(statefulStack.Children[3].ActionStatements) == true, "Button action mutates preview state");
+Check(statefulStack.StateStore?.ResolveText("""Count: \(count)""") == "Count: 1", "button action updates interpolated state text");
+Check(statefulStack.StateStore?.TryGet("enabled", out var statefulEnabled) == true && statefulEnabled is true, "button action toggles bound state");
+
+
+var conditionalSwiftSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var enabled = true
+    var body: some View {
+        VStack {
+            if enabled {
+                Text("Enabled")
+            } else {
+                Text("Disabled")
+            }
+        }
+    }
+}
+""";
+var conditionalRoot = new SwiftParser(conditionalSwiftSample).Parse();
+var conditionalNode = conditionalRoot.Children[0].Children[0];
+Check(conditionalNode.Type == "Conditional", "if/else is preserved as a conditional preview node");
+Check(conditionalNode.StateStore?.EvaluateCondition(conditionalNode.ConditionExpression) == true, "boolean conditional evaluates true branch");
+Check(conditionalNode.StateStore?.Execute(new[] { "enabled.toggle()" }) == true, "conditional state can be changed by preview action");
+Check(conditionalNode.StateStore?.EvaluateCondition(conditionalNode.ConditionExpression) == false, "boolean conditional evaluates false branch after state change");
+
+
+var foreachSwiftSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var entries = ["Alpha", "Beta", "Gamma"]
+    var body: some View {
+        VStack {
+            ForEach(entries, id: \.self) { entry in
+                Text(entry)
+            }
+        }
+    }
+}
+""";
+var foreachRoot = new SwiftParser(foreachSwiftSample).Parse();
+var foreachNode = foreachRoot.Children[0].Children[0];
+Check(foreachNode.Type == "ForEach", "ForEach closure becomes an iterable node");
+Check(foreachNode.CollectionKey == "entries", "ForEach collection identifier is parsed");
+Check(foreachNode.ItemVariable == "entry", "ForEach item variable is parsed");
+Check(foreachNode.Children[0].Text == "entry", "ForEach dynamic Text expression is parsed");
+IReadOnlyList<object?> foreachValues = foreachNode.StateStore is not null && foreachNode.StateStore.TryGetCollection("entries", out var loadedForeachValues) ? loadedForeachValues : Array.Empty<object?>();
+Check(foreachValues.Count == 3, "@State array literal becomes preview collection");
+foreachNode.StateStore?.Set(foreachNode.ItemVariable, foreachValues[1]);
+Check(foreachNode.StateStore?.ResolveText("entry") == "Beta", "ForEach item value resolves in preview scope");
+
+
+var customViewSample = """
+import SwiftUI
+struct BadgeView: View {
+    var body: some View {
+        HStack {
+            Text("Custom badge")
+            Image(systemName: "star.fill")
+        }
+    }
+}
+struct ContentView: View {
+    var body: some View {
+        VStack {
+            BadgeView()
+            Text("Main content")
+        }
+    }
+}
+""";
+var customViewRoot = new SwiftParser(customViewSample).Parse();
+var customBody = customViewRoot.Children[0];
+var customViewNode = customBody.Children[0];
+Check(customViewNode.Type == "CustomView", "referenced custom View creates an isolated instance");
+Check(customViewNode.Children[0].Type == "HStack", "referenced custom View expands to its body");
+Check(customViewNode.Children[0].Children[0].Text == "Custom badge", "custom View body content is preserved");
+
+var navigationSample = """
+import SwiftUI
+struct DetailView: View {
+    var body: some View {
+        VStack { Text("Detail screen") }
+    }
+}
+struct ContentView: View {
+    var body: some View {
+        NavigationStack {
+            VStack {
+                Text("Home screen")
+                NavigationLink("Open details") {
+                    DetailView()
+                }
+            }
+        }
+    }
+}
+""";
+var navigationRoot = new SwiftParser(navigationSample).Parse();
+var navigationStackNode = navigationRoot.Children[0];
+var navigationContent = navigationStackNode.Children[0];
+var navigationLinkNode = navigationContent.Children[1];
+Check(navigationStackNode.Type == "NavigationStack", "NavigationStack node is preserved");
+Check(navigationLinkNode.Type == "NavigationLink", "NavigationLink node is parsed");
+Check(navigationLinkNode.Children.Count == 1 &&
+    navigationLinkNode.Children[0].Type == "CustomView" &&
+    navigationLinkNode.Children[0].Children[0].Children[0].Text == "Detail screen",
+    "NavigationLink destination expands custom View with its isolated instance wrapper");
+Check(navigationLinkNode.NavigationContext is not null && ReferenceEquals(navigationLinkNode.NavigationContext, navigationStackNode.NavigationContext), "navigation destination shares its navigation context");
+navigationLinkNode.NavigationContext?.Navigate(navigationLinkNode.Children[0]);
+Check(navigationStackNode.NavigationContext?.Current is not null, "navigation context pushes destination");
+navigationStackNode.NavigationContext?.GoBack();
+Check(navigationStackNode.NavigationContext?.Current is null, "navigation context returns to root");
+
+
+var styledSample = """
+VStack(spacing: 12) {
+    Text("Animated heading")
+        .font(.title)
+        .bold()
+        .italic()
+        .multilineTextAlignment(.center)
+        .padding()
+        .animation(.easeInOut(duration: 0.3), value: title)
+}
+""";
+var styledRoot = new SwiftParser(styledSample).Parse();
+var styledText = styledRoot.Children[0].Children[0];
+Check(styledText.IsBold && styledText.IsItalic, "bold and italic text modifiers are parsed");
+Check(styledText.TextAlignment == "center", "multiline text alignment is parsed");
+Check(styledText.Padding == 16, "empty padding modifier uses SwiftUI default spacing");
+Check(styledText.AnimationDurationMs == 300, "animation duration is parsed in milliseconds");
+
+Check(foreachNode.StateStore?.Execute(new[] { "entries.append(\"Delta\")" }) == true, "ForEach preview state supports appending items");
+Check(foreachNode.StateStore is not null && foreachNode.StateStore.TryGetCollection("entries", out var appendedValues) && appendedValues.Count == 4, "appended collection item becomes available to ForEach");
+Check(foreachNode.StateStore?.Execute(new[] { "entries.remove(at: 1)" }) == true, "ForEach preview state supports removing an item by index");
+Check(foreachNode.StateStore is not null && foreachNode.StateStore.TryGetCollection("entries", out var reducedValues) && reducedValues.Count == 3, "removed collection item no longer appears in ForEach");
+
+previewState.Set("items", new List<object?> { "One" });
+Check(previewState.EvaluateCondition("count >= 2 && enabled == true"), "state conditions support comparison and logical AND");
+Check(previewState.EvaluateCondition("count == 2 || enabled"), "state conditions support logical OR");
+previewState.Set("disabled", false);
+Check(previewState.EvaluateCondition("!disabled"), "state conditions support logical NOT");
+Check(previewState.EvaluateCondition("items.count == 1"), "state conditions can read collection count");
+Check(!previewState.EvaluateCondition("items.isEmpty"), "state conditions can evaluate collection isEmpty");
+
+
+var parameterizedViewSample = """
+import SwiftUI
+struct GreetingView: View {
+    let name: String
+    let age: Int
+    var body: some View {
+        VStack {
+            Text("Hello, \(name)")
+            Text("Age: \(age)")
+        }
+    }
+}
+struct ContentView: View {
+    var body: some View {
+        VStack {
+            GreetingView(name: "Ada", age: 28)
+        }
+    }
+}
+""";
+var parameterizedRoot = new SwiftParser(parameterizedViewSample).Parse();
+var parameterizedNode = parameterizedRoot.Children[0].Children[0];
+Check(parameterizedNode.Type == "CustomView", "parameterized custom View is wrapped with local state");
+Check(parameterizedNode.LocalState["name"]?.ToString() == "Ada", "custom View string argument is captured");
+Check(parameterizedNode.LocalState["age"] is int parameterizedAge && parameterizedAge == 28, "custom View numeric argument is captured");
+object? previousName = null;
+var previousNameExists = parameterizedNode.StateStore is not null &&
+    parameterizedNode.StateStore.TryGet("name", out previousName);
+parameterizedNode.StateStore?.Set("name", parameterizedNode.LocalState["name"]);
+Check(parameterizedNode.StateStore?.ResolveText("""Hello, \(name)""") == "Hello, Ada", "custom View arguments resolve in local preview scope");
+if (previousNameExists) parameterizedNode.StateStore?.Set("name", previousName);
+else parameterizedNode.StateStore?.Remove("name");
+
+
+var rangeForEachSample = """
+VStack {
+    ForEach(0..<4, id: \.self) { index in
+        Text(index)
+    }
+}
+""";
+var rangeForEachRoot = new SwiftParser(rangeForEachSample).Parse();
+var rangeForEachNode = rangeForEachRoot.Children[0].Children[0];
+Check(rangeForEachNode.RangeStart == 0 && rangeForEachNode.RangeEndExclusive == 4, "ForEach half-open integer range is parsed");
+Check(rangeForEachNode.ItemVariable == "index", "range ForEach item identifier is parsed");
+var rangeItems = Enumerable.Range(rangeForEachNode.RangeStart!.Value,
+    rangeForEachNode.RangeEndExclusive!.Value - rangeForEachNode.RangeStart!.Value);
+Check(rangeItems.SequenceEqual(new[] { 0, 1, 2, 3 }), "ForEach half-open range expands into its values");
+
+var conditionalModifierSample = """
+VStack {
+    if enabled {
+        Text("Visible")
+    } else {
+        Text("Hidden")
+    }
+    .transition(.opacity)
+    .animation(.easeInOut(duration: 0.25), value: enabled)
+}
+""";
+var conditionalModifierRoot = new SwiftParser(conditionalModifierSample).Parse();
+var conditionalModifierNode = conditionalModifierRoot.Children[0].Children[0];
+Check(conditionalModifierNode.Type == "Conditional", "conditional modifier chain remains attached to its branch");
+Check(conditionalModifierNode.AnimationDurationMs == 250, "conditional animation duration is parsed");
+
+Check(previewState.Execute(new[] { "displayName = \"Ada\"" }), "preview state supports assigning string values");
+Check(previewState.ResolveText("displayName") == "Ada", "assigned string state value resolves in preview");
+
+
+// Archive integration test: preserve original project sources and asset catalog.
+var exportTestRoot = Path.Combine(Path.GetTempPath(), "SwiftUIPreviewStudioExportTest-" + Guid.NewGuid().ToString("N"));
+var exportViewPath = Path.Combine(exportTestRoot, "Views", "ContentView.swift");
+var exportHelperPath = Path.Combine(exportTestRoot, "Models", "Person.swift");
+var exportAppPath = Path.Combine(exportTestRoot, "App", "MyApp.swift");
+var exportAssetPath = Path.Combine(exportTestRoot, "Assets.xcassets", "Accent.colorset", "Contents.json");
+var exportZipPath = Path.Combine(Path.GetTempPath(), "SwiftUIPreviewStudioExportTest-" + Guid.NewGuid().ToString("N") + ".zip");
+var iconExportZipPath = Path.Combine(Path.GetTempPath(), "SwiftUIPreviewStudioExportIconTest-" + Guid.NewGuid().ToString("N") + ".zip");
+try
+{
+    Directory.CreateDirectory(Path.GetDirectoryName(exportViewPath)!);
+    Directory.CreateDirectory(Path.GetDirectoryName(exportHelperPath)!);
+    Directory.CreateDirectory(Path.GetDirectoryName(exportAppPath)!);
+    Directory.CreateDirectory(Path.GetDirectoryName(exportAssetPath)!);
+    File.WriteAllText(exportViewPath, "import SwiftUI\nstruct ContentView: View { var body: some View { Text(\"Old\") } }");
+    File.WriteAllText(exportHelperPath, "struct Person { let name: String }");
+    File.WriteAllText(exportAppPath, "import SwiftUI\n@main struct MyApp: App { var body: some Scene { WindowGroup { ContentView() } } }");
+    File.WriteAllText(exportAssetPath, """{"colors":[{"color":{"color-space":"srgb","components":{"alpha":"1.0","blue":"1.0","green":"0.0","red":"0.0"}},"idiom":"universal"}],"info":{"author":"xcode","version":1}}""");
+
+    var editorChangedSource = "import SwiftUI\nstruct ContentView: View { var body: some View { Text(\"Updated in editor\") } }";
+    ProjectZipExporter.WriteArchive(exportZipPath, editorChangedSource, exportTestRoot, exportViewPath);
+
+    using (var zip = ZipFile.OpenRead(exportZipPath))
+    {
+        var names = zip.Entries.Select(entry => entry.FullName).ToHashSet(StringComparer.Ordinal);
+        Check(names.Contains("Sources/SwiftUIPreviewExport/Views/ContentView.swift"), "export keeps project-relative ContentView path");
+        Check(names.Contains("Sources/SwiftUIPreviewExport/Models/Person.swift"), "export includes additional Swift files");
+        Check(names.Contains("Sources/SwiftUIPreviewExport/App/MyApp.swift"), "export keeps original App entry point");
+        Check(names.Contains("Sources/SwiftUIPreviewExport/Assets.xcassets/Accent.colorset/Contents.json"), "export copies asset catalog files");
+        Check(names.Contains("project.yml") && names.Contains(".github/workflows/build-ipa.yml"), "export includes XcodeGen spec and macOS build workflow");
+        var projectSpecEntry = zip.GetEntry("project.yml")!;
+        using (var projectSpecReader = new StreamReader(projectSpecEntry.Open()))
+        {
+            var projectSpec = projectSpecReader.ReadToEnd();
+            Check(projectSpec.Contains("ASSETCATALOG_COMPILER_APPICON_NAME: \"\"", StringComparison.Ordinal),
+                "export disables optional AppIcon compilation when no app icon set exists");
+        }
+        var contentEntry = zip.GetEntry("Sources/SwiftUIPreviewExport/Views/ContentView.swift")!;
+        using var reader = new StreamReader(contentEntry.Open());
+        Check(reader.ReadToEnd().Contains("Updated in editor", StringComparison.Ordinal), "export uses latest unsaved editor source");
+        Check(!names.Contains("Sources/SwiftUIPreviewExport/SwiftUIPreviewExportApp.swift"), "export avoids adding a duplicate @main app entry");
+    }
+
+    var iconCatalog = Path.Combine(exportTestRoot, "Assets.xcassets", "BrandIcon.appiconset");
+    Directory.CreateDirectory(iconCatalog);
+    ProjectZipExporter.WriteArchive(iconExportZipPath, editorChangedSource, exportTestRoot, exportViewPath);
+    using (var iconZip = ZipFile.OpenRead(iconExportZipPath))
+    {
+        var projectSpec = iconZip.GetEntry("project.yml")!;
+        using var projectReader = new StreamReader(projectSpec.Open());
+        Check(projectReader.ReadToEnd().Contains("ASSETCATALOG_COMPILER_APPICON_NAME: \"BrandIcon\"", StringComparison.Ordinal),
+            "export selects the app icon set name from project assets");
+    }
+}
+finally
+{
+    var artifactPath = Environment.GetEnvironmentVariable("SWIFTUI_PREVIEW_EXPORT_TEST_ARTIFACT");
+    if (!string.IsNullOrWhiteSpace(artifactPath) && File.Exists(exportZipPath))
+    {
+        var fullArtifactPath = Path.GetFullPath(artifactPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullArtifactPath)!);
+        File.Copy(exportZipPath, fullArtifactPath, overwrite: true);
+    }
+
+    if (File.Exists(exportZipPath)) File.Delete(exportZipPath);
+    if (File.Exists(iconExportZipPath)) File.Delete(iconExportZipPath);
+    if (Directory.Exists(exportTestRoot)) Directory.Delete(exportTestRoot, true);
+}
+
+
+var visualPrimitivesSample = """
+VStack {
+    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
+        ForEach(0..<4) { index in
+            Circle().fill(.blue).stroke(.red, lineWidth: 2)
+        }
+    }
+    LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
+}
+""";
+var visualPrimitivesRoot = new SwiftParser(visualPrimitivesSample).Parse();
+var visualPrimitivesStack = visualPrimitivesRoot.Children[0];
+var visualGridNode = visualPrimitivesStack.Children[0];
+var visualShapeNode = visualGridNode.Children[0].Children[0];
+var visualGradientNode = visualPrimitivesStack.Children[1];
+Check(visualGridNode.GridItemCount == 2, "LazyVGrid records its GridItem column count");
+Check(visualShapeNode.BackgroundColor == "#007AFF", "Shape fill color is parsed");
+Check(visualShapeNode.StrokeColor == "#FF3B30" && visualShapeNode.StrokeWidth == 2, "Shape stroke color and line width are parsed");
+Check(visualGradientNode.GradientColors.SequenceEqual(new[] { "#5856D6", "#000000" }), "Gradient color stops are parsed in source order");
+
+
+var pickerSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var selection = "Recent"
+    var body: some View {
+        Form {
+            Picker("Sort", selection: $selection) {
+                Text("Recent").tag("recent")
+                Text("Popular").tag("popular")
+                Text("Saved").tag("saved")
+            }
+        }
+    }
+}
+""";
+var pickerRoot = new SwiftParser(pickerSample).Parse();
+var pickerForm = pickerRoot.Children[0];
+Check(pickerForm.Type == "Form", "Picker form root is parsed");
+var parsedPicker = pickerForm.Children[0];
+Check(parsedPicker.Type == "Picker" && parsedPicker.BindingKey == "selection", "Picker selection binding is parsed");
+Check(parsedPicker.Text == "Sort", "Picker title text is parsed");
+Check(parsedPicker.Children.Count == 3 && parsedPicker.Children[2].Text == "Saved", "Picker option labels are parsed");
+Check(parsedPicker.Children[1].TagValue == "popular", "Picker option tag values are retained for state binding");
+
+
+var sliderSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var amount = 0.25
+    var body: some View {
+        Slider(value: $amount, in: 0...1)
+    }
+}
+""";
+var sliderRoot = new SwiftParser(sliderSample).Parse();
+var sliderNode = sliderRoot.Children[0];
+Check(sliderNode.Type == "Slider" && sliderNode.BindingKey == "amount", "Slider state binding is parsed");
+Check(sliderNode.MinimumValue == 0 && sliderNode.MaximumValue == 1, "Slider range bounds are parsed");
+Check(sliderNode.StateStore?.TryGet("amount", out var sliderInitial) == true && Convert.ToDouble(sliderInitial) == 0.25, "Slider initial state value is loaded");
+
+
+var buttonBuilderSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var count = 0
+    var body: some View {
+        VStack {
+            Button {
+                count += 1
+            } label: {
+                Label("Add one", systemImage: "plus")
+            }
+            Button(action: {
+                count += 2
+            }, label: {
+                Text("Add two")
+            })
+        }
+    }
+}
+""";
+var buttonBuilderRoot = new SwiftParser(buttonBuilderSample).Parse();
+var buttonBuilderStack = buttonBuilderRoot.Children[0];
+Check(buttonBuilderStack.Children[0].Type == "Button", "closure-first Button syntax is parsed");
+Check(buttonBuilderStack.Children[0].ActionStatements.Count == 1, "closure-first Button action is captured");
+Check(buttonBuilderStack.Children[0].Children[0].Type == "Label", "closure-first Button label view is parsed");
+Check(buttonBuilderStack.Children[1].Type == "Button", "action: and label: Button initializer is parsed");
+Check(buttonBuilderStack.Children[1].ActionStatements.Count == 1, "action: closure body is captured inside Button initializer");
+Check(buttonBuilderStack.Children[1].Children[0].Text == "Add two", "label: closure content is parsed inside Button initializer");
+
+
+var boundControlsSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var secret = "initial"
+    @State private var notes = "Draft"
+    @State private var progress = 0.4
+    var body: some View {
+        Form {
+            SecureField("Password", text: $secret)
+            TextEditor(text: $notes)
+            ProgressView(value: progress, total: 1)
+            Slider(value: $progress, in: 0...1)
+            DatePicker("Date", selection: $selectedDate)
+        }
+    }
+}
+""";
+var boundControlsRoot = new SwiftParser(boundControlsSample).Parse();
+var boundControls = boundControlsRoot.Children[0].Children;
+Check(boundControls[0].Type == "SecureField" && boundControls[0].BindingKey == "secret", "SecureField binding is parsed");
+Check(boundControls[1].Type == "TextEditor" && boundControls[1].BindingKey == "notes", "TextEditor binding is parsed");
+Check(boundControls[2].Type == "ProgressView" && boundControls[2].BindingKey == "progress", "ProgressView state key is parsed");
+Check(boundControls[3].Type == "Slider" && boundControls[3].BindingKey == "progress", "Slider state key is parsed");
+Check(boundControls[4].Type == "DatePicker" && boundControls[4].BindingKey == "selectedDate", "DatePicker binding is parsed");
+
+
+var navigationLabelSample = """
+import SwiftUI
+struct DetailView: View {
+    var body: some View { Text("Destination") }
+}
+struct ContentView: View {
+    var body: some View {
+        NavigationStack {
+            NavigationLink {
+                DetailView()
+            } label: {
+                Label("Open detail", systemImage: "arrow.right")
+            }
+        }
+    }
+}
+""";
+var navigationLabelRoot = new SwiftParser(navigationLabelSample).Parse();
+var navigationLabelStack = navigationLabelRoot.Children[0];
+var navigationLabelNode = navigationLabelStack.Children[0];
+Check(navigationLabelNode.Type == "NavigationLink", "closure-based NavigationLink node is parsed");
+Check(navigationLabelNode.Children.Count == 2, "NavigationLink keeps destination and label as separate nodes");
+Check(navigationLabelNode.Children[0].Type == "CustomView", "NavigationLink destination custom View is expanded");
+Check(navigationLabelNode.Children[1].Children[0].Type == "Label", "NavigationLink label ViewBuilder is parsed");
+
+
+var safeAreaGradientSample = """
+ZStack {
+    LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
+        .ignoresSafeArea()
+    Text("Content")
+}
+""";
+var safeAreaGradientRoot = new SwiftParser(safeAreaGradientSample).Parse();
+var safeAreaBackground = safeAreaGradientRoot.Children[0].Children[0];
+Check(safeAreaBackground.Type == "LinearGradient" && safeAreaBackground.IgnoresSafeArea,
+    "ignoresSafeArea is retained on a full-screen background view");
+
+
+var stepperSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var quantity = 2
+    var body: some View {
+        Stepper("Quantity", value: $quantity, in: 1...5)
+    }
+}
+""";
+var stepperRoot = new SwiftParser(stepperSample).Parse();
+var stepperNode = stepperRoot.Children[0];
+Check(stepperNode.Type == "Stepper" && stepperNode.BindingKey == "quantity", "Stepper state binding is parsed");
+Check(stepperNode.MinimumValue == 1 && stepperNode.MaximumValue == 5, "Stepper lower and upper limits are parsed");

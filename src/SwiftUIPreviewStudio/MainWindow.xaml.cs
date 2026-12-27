@@ -3,11 +3,18 @@ using ICSharpCode.AvalonEdit;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace SwiftUIPreviewStudio;
+
+internal sealed record PreviewPickerOption(string Label, object? Value)
+{
+    public override string ToString() => Label;
+}
 
 public partial class MainWindow : Window
 {
@@ -20,6 +27,10 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _swiftAnalysisTimer = new();
     private SwiftSourceAnalysisResult? _lastSwiftAnalysis;
     private string? _lastAnalyzedSource;
+    private int _previewSourceFileCount = 1;
+    private readonly List<UiNode> _safeAreaBackgroundNodes = new();
+    private bool _phoneBackgroundIsDark;
+    private bool _previewUsesDarkCanvas;
 
     private const string SampleCode = """
 import SwiftUI
@@ -72,7 +83,9 @@ struct ContentView: View {
         _swiftAnalysisTimer.Tick += (_, _) =>
         {
             _swiftAnalysisTimer.Stop();
-            AnalyzeCurrentSwiftSource();
+            // Debounced live preview: once the user pauses typing, analyze the
+            // complete Swift file and refresh the canvas from the latest source.
+            RefreshPreview();
         };
 
         CodeEditor.Text = SampleCode;
@@ -88,9 +101,96 @@ struct ContentView: View {
         _swiftAnalysisTimer.Start();
     }
 
+    private static bool IsPathWithinProject(string root, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var relative = Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(path));
+        return !Path.IsPathRooted(relative) && relative != ".." &&
+            !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    private static List<string> EnumerateProjectSwiftFiles(string root, int maximumFiles = 500)
+    {
+        var excludedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".git", ".build", ".swiftpm", "Pods", "Carthage", "DerivedData",
+            "node_modules", ".vs", "bin", "obj", "build"
+        };
+        var pending = new Stack<string>();
+        var files = new List<string>();
+        pending.Push(root);
+
+        while (pending.Count > 0 && files.Count < maximumFiles)
+        {
+            var directory = pending.Pop();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(directory, "*.swift", SearchOption.TopDirectoryOnly))
+                {
+                    files.Add(file);
+                    if (files.Count >= maximumFiles) break;
+                }
+
+                foreach (var child in Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly))
+                {
+                    if (!excludedFolders.Contains(Path.GetFileName(child)))
+                        pending.Push(child);
+                }
+            }
+            catch (UnauthorizedAccessException) { }
+            catch (IOException) { }
+        }
+
+        return files.Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(file => file, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private string BuildPreviewSource()
+    {
+        if (string.IsNullOrWhiteSpace(_projectRoot) || !Directory.Exists(_projectRoot) ||
+            !IsPathWithinProject(_projectRoot, _currentFile))
+        {
+            _previewSourceFileCount = 1;
+            return CodeEditor.Text ?? string.Empty;
+        }
+
+        var files = EnumerateProjectSwiftFiles(_projectRoot);
+        if (files.Count == 0)
+        {
+            _previewSourceFileCount = 1;
+            return CodeEditor.Text ?? string.Empty;
+        }
+
+        var combined = new System.Text.StringBuilder();
+        foreach (var file in files)
+        {
+            string source;
+            try
+            {
+                source = !string.IsNullOrWhiteSpace(_currentFile) &&
+                    string.Equals(file, _currentFile, StringComparison.OrdinalIgnoreCase)
+                    ? CodeEditor.Text ?? string.Empty
+                    : File.ReadAllText(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            if (source.Length > 2_000_000) continue;
+            combined.AppendLine();
+            combined.Append("// Preview source: ").AppendLine(Path.GetFileName(file));
+            combined.AppendLine(source);
+        }
+
+        _previewSourceFileCount = files.Count;
+        return combined.Length > 0 ? combined.ToString() : CodeEditor.Text ?? string.Empty;
+    }
+
     private SwiftSourceAnalysisResult AnalyzeCurrentSwiftSource()
     {
-        var source = CodeEditor.Text ?? string.Empty;
+        var source = BuildPreviewSource();
         var result = SwiftSourceAnalyzer.Analyze(source);
         _lastSwiftAnalysis = result;
         _lastAnalyzedSource = source;
@@ -101,7 +201,7 @@ struct ContentView: View {
         }
         else if (result.IsValid)
         {
-            StatusText.Text = $"Swift syntax OK · {result.SyntaxNodeCount:N0} syntax nodes";
+            StatusText.Text = $"Swift syntax OK · {_previewSourceFileCount} Swift files · {result.SyntaxNodeCount:N0} syntax nodes";
         }
         else
         {
@@ -138,6 +238,9 @@ struct ContentView: View {
         var analysis = AnalyzeCurrentSwiftSource();
         PreviewContent.Children.Clear();
         PreviewTabBar.Children.Clear();
+        PreviewTabBarRow.Height = new GridLength(0);
+        PreviewTabBarContainer.Visibility = Visibility.Collapsed;
+        ConfigureDefaultPhoneAppearance();
 
         if (!analysis.IsAvailable)
         {
@@ -157,10 +260,11 @@ struct ContentView: View {
 
         try
         {
-            _currentRoot = new SwiftParser(CodeEditor.Text).Parse();
+            _currentRoot = new SwiftParser(_lastAnalyzedSource ?? CodeEditor.Text).Parse();
+            _previewUsesDarkCanvas = ContainsDarkGradient(_currentRoot);
             _selectedTab = 0;
             RenderNode(_currentRoot);
-            StatusText.Text = $"Swift syntax OK · Preview updated · {analysis.SyntaxNodeCount:N0} syntax nodes";
+            StatusText.Text = $"Preview updated · {_previewSourceFileCount} Swift files · {analysis.SyntaxNodeCount:N0} syntax nodes";
         }
         catch (FormatException)
         {
@@ -195,9 +299,8 @@ struct ContentView: View {
     {
         try
         {
-            var root = _currentRoot ?? new SwiftParser(CodeEditor.Text).Parse();
-            var path = ProjectZipExporter.Export(root);
-            if (path is not null) StatusText.Text = $"ZIP exported: {path}";
+            var path = ProjectZipExporter.Export(CodeEditor.Text ?? string.Empty, _projectRoot, _currentFile);
+            if (path is not null) StatusText.Text = $"Original Swift project exported: {path}";
         }
         catch (Exception ex)
         {
@@ -220,7 +323,21 @@ struct ContentView: View {
         };
         ProjectTree.Items.Add(root);
         AddDirectory(root, dialog.FolderName, 0);
-        StatusText.Text = "Project opened: " + dialog.FolderName;
+        _currentFile = null;
+        var primarySwiftFile = EnumerateProjectSwiftFiles(dialog.FolderName)
+            .OrderBy(file => Path.GetFileName(file).Equals("ContentView.swift", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(file => file, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+        if (primarySwiftFile is not null)
+        {
+            OpenCreatedFile(primarySwiftFile);
+            StatusText.Text = $"Project opened · {Path.GetFileName(primarySwiftFile)} · all Swift files are available to preview";
+        }
+        else
+        {
+            CodeEditor.Text = string.Empty;
+            StatusText.Text = "Project opened · No .swift source files found";
+        }
     }
 
     private void AddDirectory(TreeViewItem parent, string path, int depth)
@@ -492,16 +609,29 @@ struct ContentView: View {
         catch (Exception ex) { StatusText.Text = "Save failed: " + ex.Message; }
     }
 
+    private void RebuildPreviewFromCurrentRoot()
+    {
+        if (_currentRoot is null) return;
+        PreviewContent.Children.Clear();
+        PreviewTabBar.Children.Clear();
+        RenderNode(_currentRoot);
+    }
+
     private void RenderNode(UiNode root)
     {
         PreviewTabBar.Children.Clear();
 
         if (!root.IsTabView)
         {
+            PreviewTabBarRow.Height = new GridLength(0);
+            PreviewTabBarContainer.Visibility = Visibility.Collapsed;
+            ConfigureSafeAreaBackground(root);
             RenderChildren(root);
             return;
         }
 
+        PreviewTabBarRow.Height = new GridLength(58);
+        PreviewTabBarContainer.Visibility = Visibility.Visible;
         if (root.Children.Count == 0) return;
 
         for (int i = 0; i < root.Children.Count; i++)
@@ -520,7 +650,9 @@ struct ContentView: View {
                 }));
         }
 
-        RenderChildren(root.Children[Math.Clamp(_selectedTab, 0, root.Children.Count - 1)]);
+        var selectedContent = root.Children[Math.Clamp(_selectedTab, 0, root.Children.Count - 1)];
+        ConfigureSafeAreaBackground(selectedContent);
+        RenderChildren(selectedContent);
     }
 
     private static Button CreateTabButton(string icon, string title, bool selected, Action onClick)
@@ -554,18 +686,141 @@ struct ContentView: View {
 
     private void RenderChildren(UiNode node)
     {
-        if (node.Type is "VStack" or "ScrollView" or "NavigationStack" or "List" or "Form" or "Section")
+        // Render the root container itself so its spacing, padding, background
+        // and other modifiers are applied instead of flattening away its layout.
+        RenderElement(node, PreviewContent);
+    }
+
+    private UiNode? FindSafeAreaBackground(UiNode node)
+    {
+        if (node.Type == "Conditional")
         {
-            foreach (var child in node.Children) RenderElement(child, PreviewContent);
+            var branch = node.StateStore?.EvaluateCondition(node.ConditionExpression) == true ? 0 : 1;
+            return branch < node.Children.Count ? FindSafeAreaBackground(node.Children[branch]) : null;
         }
-        else
+
+        if (node.IgnoresSafeArea &&
+            (node.Type is "LinearGradient" or "RadialGradient" or "AngularGradient" or "Color" ||
+             node.BackgroundColor is not null))
+            return node;
+
+        foreach (var child in node.Children)
         {
-            RenderElement(node, PreviewContent);
+            var found = FindSafeAreaBackground(child);
+            if (found is not null) return found;
         }
+        return null;
+    }
+
+    private static bool IsDarkColor(string value)
+    {
+        try
+        {
+            var color = (Color)ColorConverter.ConvertFromString(value);
+            var luminance = 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B;
+            return luminance < 150;
+        }
+        catch { return true; }
+    }
+
+    private void ConfigureDefaultPhoneAppearance()
+    {
+        _safeAreaBackgroundNodes.Clear();
+        _phoneBackgroundIsDark = false;
+        PhoneScreenClip.Background = Brush("#F5F5F7");
+        StatusBarBackground.Background = Brush("#F5F5F7");
+        PreviewScrollViewer.Background = Brush("#F5F5F7");
+        HomeIndicatorContainer.Background = Brush("#17191D");
+        HomeIndicatorContainer.BorderBrush = Brushes.Transparent;
+        StatusClock.Foreground = Brush("#17191D");
+        StatusIndicators.Foreground = Brush("#17191D");
+    }
+
+    private void ConfigureSafeAreaBackground(UiNode contentRoot)
+    {
+        _safeAreaBackgroundNodes.Clear();
+        var background = FindSafeAreaBackground(contentRoot);
+        if (background is null)
+        {
+            ConfigureDefaultPhoneAppearance();
+            return;
+        }
+
+        _safeAreaBackgroundNodes.Add(background);
+        Brush fullScreenBrush = background.Type switch
+        {
+            "LinearGradient" or "RadialGradient" or "AngularGradient" => CreateGradientBrush(background),
+            "Color" => Brush(background.ForegroundColor ?? background.BackgroundColor ?? "#2874C8"),
+            _ when background.BackgroundColor is not null => Brush(background.BackgroundColor),
+            _ => Brush("#2874C8")
+        };
+        PhoneScreenClip.Background = fullScreenBrush;
+        StatusBarBackground.Background = Brushes.Transparent;
+        PreviewScrollViewer.Background = Brushes.Transparent;
+        HomeIndicatorContainer.Background = _phoneBackgroundIsDark ? Brushes.White : Brush("#17191D");
+
+        _phoneBackgroundIsDark = background.Type is "LinearGradient" or "RadialGradient" or "AngularGradient"
+            ? background.GradientColors.Count == 0 || background.GradientColors.Any(IsDarkColor)
+            : background.Type == "Color"
+                ? IsDarkColor(background.ForegroundColor ?? background.BackgroundColor ?? "#2874C8")
+                : IsDarkColor(background.BackgroundColor ?? "#2874C8");
+        HomeIndicatorContainer.Background = _phoneBackgroundIsDark ? Brushes.White : Brush("#17191D");
+        var statusForeground = _phoneBackgroundIsDark ? Brushes.White : Brush("#17191D");
+        StatusClock.Foreground = statusForeground;
+        StatusIndicators.Foreground = statusForeground;
+        HomeIndicatorContainer.BorderBrush = Brushes.Transparent;
+    }
+
+    private static bool ContainsDarkGradient(UiNode node)
+        => node.Type == "LinearGradient" || node.Children.Any(ContainsDarkGradient);
+
+    private void ApplyPreviewAnimation(UiNode node, IEnumerable<UIElement> elements)
+    {
+        if (node.AnimationDurationMs is not double duration || duration <= 0) return;
+        foreach (var element in elements.OfType<UIElement>())
+        {
+            var targetOpacity = element.Opacity;
+            element.Opacity = 0;
+            var animation = new DoubleAnimation(0, targetOpacity, TimeSpan.FromMilliseconds(duration))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            element.BeginAnimation(UIElement.OpacityProperty, animation);
+        }
+    }
+
+    private static double GetBoundNumericValue(UiNode node, double fallback)
+    {
+        if (node.BindingKey is null || node.StateStore is null ||
+            !node.StateStore.TryGet(node.BindingKey, out var value) || value is null)
+            return fallback;
+
+        return double.TryParse(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture),
+            System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture,
+            out var parsed) ? parsed : fallback;
+    }
+
+    private static Brush CreateGradientBrush(UiNode node)
+    {
+        var colors = node.GradientColors.Count > 0
+            ? node.GradientColors
+            : new List<string> { "#5A4EBE", "#233169", "#080C1C" };
+        var stops = new GradientStopCollection();
+        for (var i = 0; i < colors.Count; i++)
+        {
+            var offset = colors.Count <= 1 ? 0 : (double)i / (colors.Count - 1);
+            stops.Add(new GradientStop(Brush(colors[i]).Color, offset));
+        }
+
+        if (node.Type == "RadialGradient") return new RadialGradientBrush(stops);
+        // AngularGradient is approximated with a linear gradient on WPF.
+        return new LinearGradientBrush(stops, 90);
     }
 
     private void RenderElement(UiNode node, Panel parent)
     {
+        if (_safeAreaBackgroundNodes.Contains(node)) return;
+
         if (node.IsGlass)
         {
             var glass = new Border
@@ -596,6 +851,7 @@ struct ContentView: View {
             };
 
             parent.Children.Add(glass);
+            ApplyPreviewAnimation(node, new[] { glass });
             var inner = new StackPanel();
             glass.Child = inner;
             node.IsGlass = false;
@@ -606,7 +862,42 @@ struct ContentView: View {
             return;
         }
 
+        var beforeCount = parent.Children.Count;
         RenderElementCore(node, parent);
+        var rendered = parent.Children.Cast<UIElement>().Skip(beforeCount).ToList();
+        if (rendered.Count == 0) return;
+
+        var needsLayoutWrapper = node.BackgroundColor is not null || node.Padding is not null ||
+            node.Width is not null || node.Height is not null || node.Opacity is not null ||
+            node.CornerRadius is not null;
+        if (!needsLayoutWrapper) { ApplyPreviewAnimation(node, rendered); return; }
+
+        foreach (var element in rendered) parent.Children.Remove(element);
+        UIElement content;
+        if (rendered.Count == 1)
+        {
+            content = rendered[0];
+        }
+        else
+        {
+            var contentStack = new StackPanel();
+            foreach (var element in rendered) contentStack.Children.Add(element);
+            content = contentStack;
+        }
+
+        var wrapper = new Border
+        {
+            Child = content,
+            Background = node.BackgroundColor is null ? null : Brush(node.BackgroundColor),
+            Padding = new Thickness(node.Padding ?? 0),
+            CornerRadius = new CornerRadius(node.CornerRadius ?? 0),
+            Width = node.Width ?? double.NaN,
+            Height = node.Height ?? double.NaN,
+            Opacity = node.Opacity ?? 1,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        parent.Children.Add(wrapper);
+        ApplyPreviewAnimation(node, new[] { wrapper });
     }
 
     private void RenderElementCore(UiNode node, Panel parent)
@@ -614,24 +905,60 @@ struct ContentView: View {
         switch (node.Type)
         {
             case "Text":
-                AddText(node.Text, node.FontSize ?? 16, FontWeights.Regular,
+                AddText(node.StateStore?.ResolveText(node.Text) ?? node.Text, node.FontSize ?? 16, FontWeights.Regular,
                     node.ForegroundColor ?? "#17191D", parent);
+                if (parent.Children.Count > 0 && parent.Children[parent.Children.Count - 1] is TextBlock previewText)
+                {
+                    if (node.Width is not null) previewText.Width = node.Width.Value;
+                    if (node.Opacity is not null) previewText.Opacity = node.Opacity.Value;
+                    if (node.LineLimit is not null)
+                    {
+                        previewText.TextTrimming = TextTrimming.CharacterEllipsis;
+                        previewText.MaxHeight = node.FontSize.GetValueOrDefault(16) * 1.45 * node.LineLimit.Value;
+                    }
+                    previewText.FontWeight = node.IsBold ? FontWeights.Bold : FontWeights.Regular;
+                    previewText.FontStyle = node.IsItalic ? FontStyles.Italic : FontStyles.Normal;
+                    previewText.TextAlignment = node.TextAlignment switch
+                    {
+                        "center" => TextAlignment.Center,
+                        "trailing" => TextAlignment.Right,
+                        _ => TextAlignment.Left
+                    };
+                }
                 break;
 
             case "Button":
+                object buttonContent = node.Text;
+                if (node.Children.Count > 0)
+                {
+                    var buttonLabel = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    foreach (var labelChild in node.Children) RenderElement(labelChild, buttonLabel);
+                    SetTextForeground(buttonLabel, Brush(node.ForegroundColor ?? "#FFFFFF"));
+                    buttonContent = buttonLabel;
+                }
                 var button = new Button
                 {
-                    Content = node.Text,
+                    Content = buttonContent,
                     Padding = new Thickness(18, 11, 18, 11),
                     Margin = new Thickness(0, 5, 0, 9),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Background = Brush("#087AFF"),
-                    Foreground = Brushes.White,
+                    Background = Brush(node.BackgroundColor ?? "#087AFF"),
+                    Foreground = Brush(node.ForegroundColor ?? "#FFFFFF"),
                     BorderThickness = new Thickness(0),
                     FontSize = 14,
                     Cursor = System.Windows.Input.Cursors.Hand
                 };
-                button.Click += (_, _) => StatusText.Text = $"「{node.Text}」がタップされました";
+                button.Click += (_, _) =>
+                {
+                    var changed = node.StateStore?.Execute(node.ActionStatements) == true;
+                    StatusText.Text = $"「{node.Text}」がタップされました";
+                    if (changed && _currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                };
                 parent.Children.Add(button);
                 break;
 
@@ -659,105 +986,512 @@ struct ContentView: View {
                 break;
 
             case "VStack": case "HStack":
-            case "ScrollView": case "NavigationStack": case "NavigationSplitView":
+            case "ScrollView": case "NavigationSplitView":
             case "List": case "Form": case "Section": case "Group":
             case "LazyVStack": case "LazyHStack":
-                var stack = new StackPanel
-                {
-                    Orientation = node.Type is "HStack" or "LazyHStack"
-                        ? Orientation.Horizontal : Orientation.Vertical,
-                    Margin = new Thickness(0, 0, 0, 10)
-                };
+                var orientation = node.Type is "HStack" or "LazyHStack" or "GridRow" or "LazyHGrid"
+                    ? Orientation.Horizontal : Orientation.Vertical;
+                var stack = new StackPanel { Orientation = orientation };
                 parent.Children.Add(stack);
-                foreach (var child in node.Children) RenderElement(child, stack);
+                var renderedChildren = new List<FrameworkElement>();
+                foreach (var child in node.Children)
+                {
+                    var childStart = stack.Children.Count;
+                    RenderElement(child, stack);
+                    renderedChildren.AddRange(stack.Children.Cast<UIElement>()
+                        .Skip(childStart).OfType<FrameworkElement>());
+                }
+                var spacing = node.Spacing ?? 8;
+                for (var childIndex = 0; childIndex < renderedChildren.Count - 1; childIndex++)
+                {
+                    var element = renderedChildren[childIndex];
+                    var margin = element.Margin;
+                    element.Margin = orientation == Orientation.Vertical
+                        ? new Thickness(margin.Left, margin.Top, margin.Right, margin.Bottom + spacing)
+                        : new Thickness(margin.Left, margin.Top, margin.Right + spacing, margin.Bottom);
+                }
+                break;
+
+            case "NavigationStack":
+                var navigationPanel = new StackPanel();
+                parent.Children.Add(navigationPanel);
+                if (node.NavigationContext?.Current is UiNode currentDestination)
+                {
+                    var backButton = new Button
+                    {
+                        Content = "‹  Back",
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Padding = new Thickness(10, 6, 12, 6),
+                        Margin = new Thickness(0, 0, 0, 10),
+                        Background = Brush("#E8EDF5"),
+                        Foreground = Brush("#1D2939")
+                    };
+                    backButton.Click += (_, _) =>
+                    {
+                        node.NavigationContext.GoBack();
+                        RebuildPreviewFromCurrentRoot();
+                    };
+                    navigationPanel.Children.Add(backButton);
+                    RenderElement(currentDestination, navigationPanel);
+                }
+                else
+                {
+                    foreach (var child in node.Children) RenderElement(child, navigationPanel);
+                }
                 break;
 
             case "LinearGradient": case "RadialGradient": case "AngularGradient":
                 parent.Children.Add(new Border
                 {
-                    Height = 540,
-                    Background = new LinearGradientBrush(new GradientStopCollection
-                    {
-                        new(Color.FromRgb(90, 78, 190), 0),
-                        new(Color.FromRgb(35, 49, 105), 0.48),
-                        new(Color.FromRgb(8, 12, 28), 1)
-                    }, 90)
+                    MinHeight = 720,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                    Background = CreateGradientBrush(node)
                 });
                 break;
 
             case "Color":
-                parent.Children.Add(new Border { Height = 540, Background = Brush("#2874C8") });
+                parent.Children.Add(new Border
+                {
+                    MinHeight = 760,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                    Background = Brush(node.ForegroundColor ?? node.BackgroundColor ?? "#2874C8")
+                });
                 break;
 
             case "AsyncImage":
                 AddText("▧  " + (node.Text.Length > 0 ? node.Text : "Image preview"), 14, FontWeights.Medium, "#667085", parent);
                 break;
 
+            case "Picker":
+                if (!string.IsNullOrWhiteSpace(node.Text))
+                    AddText(node.Text, 13, FontWeights.Medium, "#252A32", parent);
+                var picker = new ComboBox
+                {
+                    MinWidth = 130,
+                    Padding = new Thickness(8, 5, 8, 5),
+                    Margin = new Thickness(0, 4, 0, 10),
+                    HorizontalAlignment = HorizontalAlignment.Stretch
+                };
+                foreach (var option in node.Children)
+                {
+                    if (option.Type == "Text" && !string.IsNullOrWhiteSpace(option.Text))
+                        picker.Items.Add(new PreviewPickerOption(option.Text, option.TagValue ?? option.Text));
+                }
+                if (node.BindingKey is not null && node.StateStore?.TryGet(node.BindingKey, out var pickerValue) == true)
+                {
+                    var selectedValue = Convert.ToString(pickerValue);
+                    picker.SelectedItem = picker.Items.Cast<PreviewPickerOption>()
+                        .FirstOrDefault(option => string.Equals(
+                            Convert.ToString(option.Value), selectedValue, StringComparison.Ordinal));
+                }
+                if (picker.SelectedIndex < 0 && picker.Items.Count > 0) picker.SelectedIndex = 0;
+                picker.SelectionChanged += (_, _) =>
+                {
+                    if (node.BindingKey is not null && picker.SelectedItem is PreviewPickerOption selectedOption)
+                    {
+                        node.StateStore?.Set(node.BindingKey, selectedOption.Value);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    }
+                };
+                parent.Children.Add(picker);
+                break;
+
+            case "ColorPicker":
+                var colorPicker = new ComboBox
+                {
+                    MinWidth = 130,
+                    Padding = new Thickness(8, 5, 8, 5),
+                    Margin = new Thickness(0, 4, 0, 10),
+                    HorizontalAlignment = HorizontalAlignment.Stretch
+                };
+                var colorChoices = new Dictionary<string, string>
+                {
+                    ["Blue"] = "#007AFF", ["Red"] = "#FF3B30",
+                    ["Green"] = "#34C759", ["Purple"] = "#AF52DE",
+                    ["Orange"] = "#FF9500"
+                };
+                foreach (var choice in colorChoices.Keys) colorPicker.Items.Add(choice);
+                colorPicker.SelectedIndex = 0;
+                colorPicker.SelectionChanged += (_, _) =>
+                {
+                    if (node.BindingKey is not null && colorPicker.SelectedItem is string choice)
+                    {
+                        node.StateStore?.Set(node.BindingKey, colorChoices[choice]);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    }
+                };
+                parent.Children.Add(colorPicker);
+                break;
+
             case "DatePicker":
-                parent.Children.Add(new DatePicker { Margin = new Thickness(0, 5, 0, 10) });
+                if (!string.IsNullOrWhiteSpace(node.Text))
+                    AddText(node.Text, 13, FontWeights.SemiBold, "#252A32", parent);
+                var datePicker = new DatePicker { Margin = new Thickness(0, 5, 0, 10) };
+                if (node.BindingKey is not null &&
+                    node.StateStore?.TryGet(node.BindingKey, out var dateValue) == true &&
+                    DateTime.TryParse(Convert.ToString(dateValue), out var initialDate))
+                    datePicker.SelectedDate = initialDate;
+                datePicker.SelectedDateChanged += (_, _) =>
+                {
+                    if (node.BindingKey is not null && datePicker.SelectedDate is DateTime selectedDate)
+                    {
+                        node.StateStore?.Set(node.BindingKey, selectedDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                };
+                parent.Children.Add(datePicker);
                 break;
 
             case "Stepper":
-                parent.Children.Add(new TextBox { Text = "0   −   +", Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10) });
+                if (!string.IsNullOrWhiteSpace(node.Text))
+                    AddText(node.Text, 13, FontWeights.SemiBold, "#252A32", parent);
+                var stepperPanel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 5, 0, 10)
+                };
+                var stepperValue = 0d;
+                if (node.BindingKey is not null && node.StateStore?.TryGet(node.BindingKey, out var storedStepValue) == true)
+                    double.TryParse(Convert.ToString(storedStepValue, System.Globalization.CultureInfo.InvariantCulture),
+                        System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out stepperValue);
+                var stepperText = new TextBlock
+                {
+                    Text = stepperValue.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                    MinWidth = 42,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextAlignment = TextAlignment.Center,
+                    Foreground = Brush("#17191D")
+                };
+                var decrement = new Button { Content = "−", MinWidth = 34, Padding = new Thickness(8, 4, 8, 4) };
+                var increment = new Button { Content = "+", MinWidth = 34, Padding = new Thickness(8, 4, 8, 4) };
+                void ChangeStepper(double delta)
+                {
+                    var next = stepperValue + delta;
+                    if (node.MinimumValue is double minimum) next = Math.Max(next, minimum);
+                    if (node.MaximumValue is double maximum) next = Math.Min(next, maximum);
+                    if (node.BindingKey is not null)
+                        node.StateStore?.Set(node.BindingKey,
+                            Math.Abs(next % 1) < 0.000001 ? (object)(int)next : next);
+                    if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                }
+                decrement.Click += (_, _) => ChangeStepper(-1);
+                increment.Click += (_, _) => ChangeStepper(1);
+                stepperPanel.Children.Add(decrement);
+                stepperPanel.Children.Add(stepperText);
+                stepperPanel.Children.Add(increment);
+                parent.Children.Add(stepperPanel);
                 break;
 
             case "TextEditor":
-                parent.Children.Add(new TextBox { Text = node.Text, AcceptsReturn = true, MinHeight = 90, Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10), Background = Brushes.White, Foreground = Brush("#17191D") });
+                var textEditor = new TextBox
+                {
+                    Text = node.BindingKey is not null &&
+                        node.StateStore?.TryGet(node.BindingKey, out var editorValue) == true
+                            ? Convert.ToString(editorValue) ?? "" : node.Text,
+                    AcceptsReturn = true,
+                    MinHeight = 90,
+                    Padding = new Thickness(10),
+                    Margin = new Thickness(0, 5, 0, 10),
+                    Background = Brushes.White,
+                    Foreground = Brush("#17191D"),
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                };
+                if (node.BindingKey is not null)
+                {
+                    textEditor.TextChanged += (_, _) => node.StateStore?.Set(node.BindingKey, textEditor.Text);
+                    textEditor.LostFocus += (_, _) =>
+                    {
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                }
+                parent.Children.Add(textEditor);
                 break;
 
-            case "NavigationLink": case "Menu":
-                var navButton = new Button { Content = node.Text.Length > 0 ? node.Text : "Open", Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 4, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
+            case "NavigationLink":
+                object navigationLinkContent = node.Text.Length > 0 ? node.Text : "Open";
+                if (node.Children.Count > 1)
+                {
+                    var linkLabel = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    foreach (var labelChild in node.Children[1].Children)
+                        RenderElement(labelChild, linkLabel);
+                    SetTextForeground(linkLabel, Brush("#075DB5"));
+                    navigationLinkContent = linkLabel;
+                }
+                var navigationLink = new Button
+                {
+                    Content = navigationLinkContent,
+                    Padding = new Thickness(12, 9, 12, 9),
+                    Margin = new Thickness(0, 4, 0, 8),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Background = Brush("#E8F1FC"),
+                    Foreground = Brush("#075DB5")
+                };
+                navigationLink.Click += (_, _) =>
+                {
+                    if (node.NavigationContext is not null && node.Children.Count > 0)
+                    {
+                        node.NavigationContext.Navigate(node.Children[0]);
+                        RebuildPreviewFromCurrentRoot();
+                    }
+                };
+                parent.Children.Add(navigationLink);
+                break;
+
+            case "Menu":
+                var navButton = new Button { Content = node.Text.Length > 0 ? node.Text : "Menu", Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 4, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
                 parent.Children.Add(navButton);
                 break;
 
-            case "RoundedRectangle": case "Rectangle": case "Circle": case "Capsule":
+            case "RoundedRectangle": case "Rectangle": case "Circle": case "Ellipse":
+            case "Capsule": case "UnevenRoundedRectangle":
+                var shapeHeight = node.Height ?? 76;
+                var isEllipse = node.Type is "Circle" or "Ellipse";
                 parent.Children.Add(new Border
                 {
-                    Height = node.Height ?? 76,
+                    Width = node.Width ?? (isEllipse ? shapeHeight : double.NaN),
+                    Height = shapeHeight,
                     MinWidth = 40,
-                    CornerRadius = new CornerRadius(node.Type is "Circle" or "Capsule"
+                    CornerRadius = new CornerRadius(isEllipse || node.Type == "Capsule"
                         ? 100 : node.CornerRadius ?? 18),
-                    Background = Brush(node.BackgroundColor ?? "#DDE7F8"),
+                    Background = Brush(node.BackgroundColor ?? node.ForegroundColor ?? "#DDE7F8"),
+                    BorderBrush = node.StrokeColor is null ? Brushes.Transparent : Brush(node.StrokeColor),
+                    BorderThickness = new Thickness(node.StrokeColor is null ? 0 : node.StrokeWidth ?? 1),
                     Margin = new Thickness(0, 5, 0, 10)
                 });
                 break;
 
+            case "Path":
+                AddText("Path preview is limited to supported primitive shapes", 11, FontWeights.Normal, "#667085", parent);
+                break;
+
             case "Toggle": case "TextField": case "SecureField":
             case "Slider": case "ProgressView":
+                var toggleInitialValue = true;
+                if (node.BindingKey is not null && node.StateStore is not null &&
+                    node.StateStore.TryGet(node.BindingKey, out var toggleValue) && toggleValue is bool initialToggleValue)
+                    toggleInitialValue = initialToggleValue;
+
                 FrameworkElement control = node.Type switch
                 {
                     "Toggle" => new CheckBox
                     {
-                        Content = node.Text, IsChecked = true,
+                        Content = node.Text,
+                        IsChecked = toggleInitialValue,
                         Margin = new Thickness(0, 5, 0, 10), Foreground = Brush("#17191D")
                     },
                     "TextField" => new TextBox
                     {
-                        Text = node.Text, Padding = new Thickness(10),
+                        Text = "",
+                        ToolTip = node.Text,
+                        Padding = new Thickness(10),
                         Margin = new Thickness(0, 5, 0, 10),
                         Background = Brushes.White, Foreground = Brush("#17191D")
                     },
                     "SecureField" => new PasswordBox
                     {
+                        Password = node.BindingKey is not null &&
+                            node.StateStore?.TryGet(node.BindingKey, out var passwordValue) == true
+                                ? Convert.ToString(passwordValue) ?? "" : "",
                         Padding = new Thickness(10), Margin = new Thickness(0, 5, 0, 10)
                     },
                     "Slider" => new Slider
                     {
-                        Minimum = 0, Maximum = 100, Value = 45,
+                        Minimum = node.MinimumValue ?? 0,
+                        Maximum = node.MaximumValue ?? 1,
+                        Value = GetBoundNumericValue(node, 0.5),
                         Margin = new Thickness(0, 8, 0, 12)
                     },
                     _ => new ProgressBar
                     {
-                        Minimum = 0, Maximum = 100, Value = 65,
+                        Minimum = node.MinimumValue ?? 0,
+                        Maximum = node.MaximumValue ?? 1,
+                        Value = GetBoundNumericValue(node, 0.65),
                         Height = 5, Margin = new Thickness(0, 8, 0, 12)
                     }
                 };
-                parent.Children.Add(control);
+                if (control is Slider boundSlider && node.BindingKey is not null)
+                {
+                    boundSlider.ValueChanged += (_, args) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, args.NewValue);
+                    };
+                    boundSlider.PreviewMouseLeftButtonUp += (_, _) =>
+                    {
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                    boundSlider.KeyUp += (_, _) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, boundSlider.Value);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                }
+                if (control is CheckBox toggleControl && node.BindingKey is not null)
+                {
+                    toggleControl.Checked += (_, _) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, true);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                    toggleControl.Unchecked += (_, _) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, false);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                }
+                if (control is PasswordBox boundPasswordBox && node.BindingKey is not null)
+                {
+                    boundPasswordBox.PasswordChanged += (_, _) =>
+                        node.StateStore?.Set(node.BindingKey, boundPasswordBox.Password);
+                    boundPasswordBox.LostFocus += (_, _) =>
+                    {
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                }
+                if (control is TextBox boundTextBox && node.BindingKey is not null)
+                {
+                    boundTextBox.Text = node.StateStore?.TryGet(node.BindingKey, out var textValue) == true
+                        ? Convert.ToString(textValue) ?? "" : "";
+                    boundTextBox.LostFocus += (_, _) =>
+                    {
+                        node.StateStore?.Set(node.BindingKey, boundTextBox.Text);
+                        if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
+                    };
+                }
+                if (node.Type is "TextField" or "SecureField" or "Slider" or "ProgressView")
+                {
+                    var labeledControl = new StackPanel();
+                    if (!string.IsNullOrWhiteSpace(node.Text))
+                        AddText(node.Text, 13, FontWeights.Medium, "#252A32", labeledControl);
+                    labeledControl.Children.Add(control);
+                    parent.Children.Add(labeledControl);
+                }
+                else
+                {
+                    parent.Children.Add(control);
+                }
                 break;
 
             case "Label":
                 AddText(Glyph(node.SystemImage) + "  " + node.Text,
                     15, FontWeights.Medium, "#252A32", parent);
+                break;
+
+            case "CustomView":
+                var previousCustomValues = new Dictionary<string, (bool Exists, object? Value)>(StringComparer.Ordinal);
+                foreach (var argument in node.LocalState)
+                {
+                    object? previousValue = null;
+                    var existed = node.StateStore is not null &&
+                        node.StateStore.TryGet(argument.Key, out previousValue);
+                    previousCustomValues[argument.Key] = (existed, previousValue);
+                    node.StateStore?.Set(argument.Key, argument.Value);
+                }
+                foreach (var child in node.Children) RenderElement(child, parent);
+                foreach (var previous in previousCustomValues)
+                {
+                    if (previous.Value.Exists) node.StateStore?.Set(previous.Key, previous.Value.Value);
+                    else node.StateStore?.Remove(previous.Key);
+                }
+                break;
+
+            case "ForEach":
+                IReadOnlyList<object?> loopItems = node.InlineItems;
+                if (node.InlineItems.Count == 0 && node.RangeStart is int rangeStart &&
+                    node.RangeEndExclusive is int rangeEnd && rangeEnd > rangeStart)
+                    loopItems = Enumerable.Range(rangeStart, Math.Min(rangeEnd - rangeStart, 1000))
+                        .Cast<object?>().ToList();
+                else if (node.InlineItems.Count == 0 && node.CollectionKey is not null)
+                    node.StateStore?.TryGetCollection(node.CollectionKey, out loopItems);
+                object? previousItem = null;
+                var hadPreviousItem = node.StateStore is not null &&
+                    node.StateStore.TryGet(node.ItemVariable, out previousItem);
+                foreach (var item in loopItems)
+                {
+                    node.StateStore?.Set(node.ItemVariable, item);
+                    foreach (var child in node.Children) RenderElement(child, parent);
+                }
+                if (node.StateStore is not null)
+                {
+                    if (hadPreviousItem) node.StateStore.Set(node.ItemVariable, previousItem);
+                    else node.StateStore.Remove(node.ItemVariable);
+                }
+                break;
+
+            case "Conditional":
+                var conditionalStart = parent.Children.Count;
+                var branchIndex = node.StateStore?.EvaluateCondition(node.ConditionExpression) == true ? 0 : 1;
+                if (branchIndex < node.Children.Count)
+                    RenderElement(node.Children[branchIndex], parent);
+                ApplyPreviewAnimation(node, parent.Children.Cast<UIElement>().Skip(conditionalStart));
+                break;
+
+            case "EmptyView":
+                break;
+
+            case "AnyView": case "GeometryReader":
+            case "GridRow":
+            case "ViewThatFits": case "DisclosureGroup": case "GroupBox":
+            case "ControlGroup": case "LabeledContent":
+                var genericContainer = new StackPanel
+                {
+                    Orientation = node.Type is "GridRow" or "LazyHGrid"
+                        ? Orientation.Horizontal : Orientation.Vertical,
+                    Margin = new Thickness(0, 3, 0, 8)
+                };
+                if (node.BackgroundColor is not null)
+                    genericContainer.Background = Brush(node.BackgroundColor);
+                if (node.Padding is not null)
+                    genericContainer.Margin = new Thickness(node.Padding.Value);
+                parent.Children.Add(genericContainer);
+                foreach (var child in node.Children) RenderElement(child, genericContainer);
+                if (node.Type == "LabeledContent" && !string.IsNullOrWhiteSpace(node.Text))
+                    AddText(node.Text, 13, FontWeights.SemiBold, "#252A32", genericContainer);
+                break;
+
+            case "Grid":
+                var gridRows = new StackPanel();
+                parent.Children.Add(gridRows);
+                foreach (var child in node.Children) RenderElement(child, gridRows);
+                break;
+
+            case "LazyVGrid": case "LazyHGrid":
+                var grid = new UniformGrid
+                {
+                    Columns = node.Type == "LazyHGrid" ? 0 : Math.Max(1, node.GridItemCount == 0 ? 2 : node.GridItemCount),
+                    Rows = node.Type == "LazyHGrid" ? Math.Max(1, node.GridItemCount == 0 ? 2 : node.GridItemCount) : 0
+                };
+                parent.Children.Add(grid);
+                foreach (var child in node.Children) RenderElement(child, grid);
+                break;
+
+            case "Gauge":
+                parent.Children.Add(new ProgressBar
+                {
+                    Minimum = 0, Maximum = 100, Value = 65, Height = 8,
+                    Margin = new Thickness(0, 8, 0, 12)
+                });
+                break;
+
+            case "ContentUnavailableView":
+                AddText("▧  " + (node.Text.Length > 0 ? node.Text : "No Content"),
+                    18, FontWeights.SemiBold, "#667085", parent);
+                break;
+
+            case "ShareLink": case "EditButton": case "Link":
+                parent.Children.Add(new Button
+                {
+                    Content = node.Text.Length > 0 ? node.Text : node.Type,
+                    Padding = new Thickness(12, 8, 12, 8),
+                    Margin = new Thickness(0, 4, 0, 8)
+                });
                 break;
 
             default:
@@ -769,17 +1503,33 @@ struct ContentView: View {
         }
     }
 
+    private static void SetTextForeground(Panel panel, Brush foreground)
+    {
+        foreach (var child in panel.Children)
+        {
+            if (child is TextBlock textBlock)
+                textBlock.Foreground = foreground;
+            else if (child is Panel nestedPanel)
+                SetTextForeground(nestedPanel, foreground);
+            else if (child is Border border && border.Child is Panel borderPanel)
+                SetTextForeground(borderPanel, foreground);
+            else if (child is ContentControl contentControl && contentControl.Content is Panel contentPanel)
+                SetTextForeground(contentPanel, foreground);
+        }
+    }
+
     private void AddText(string value, double size, FontWeight weight, string color, Panel? parent = null)
     {
-        Brush foreground = _glassDepth > 0
-            ? new LinearGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromArgb(255, 255, 255, 255), 0),
-                new(Color.FromArgb(255, 100, 119, 151), 0.48),
-                new(Color.FromArgb(255, 255, 255, 255), 0.72),
-                new(Color.FromArgb(255, 45, 55, 72), 1)
-            }, 90)
-            : Brush(color);
+        if (_previewUsesDarkCanvas)
+        {
+            if (color.Equals("#17191D", StringComparison.OrdinalIgnoreCase)) color = "#F8FAFC";
+            else if (color.Equals("#6B7280", StringComparison.OrdinalIgnoreCase)) color = "#D0D5DD";
+        }
+
+        // The material panel is already bright and translucent. Use stable,
+        // high-contrast foreground text instead of reflective text gradients,
+        // which caused glyphs to disappear on some backgrounds.
+        Brush foreground = _glassDepth > 0 ? Brush("#26364A") : Brush(color);
 
         (parent ?? PreviewContent).Children.Add(new TextBlock
         {
@@ -789,13 +1539,15 @@ struct ContentView: View {
             Foreground = foreground,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 9),
-            Effect = new DropShadowEffect
-            {
-                Color = Color.FromArgb(45, 255, 255, 255),
-                BlurRadius = 1,
-                ShadowDepth = 0,
-                Opacity = 0.7
-            }
+            Effect = _glassDepth > 0
+                ? new DropShadowEffect
+                {
+                    Color = Color.FromArgb(35, 0, 18, 42),
+                    BlurRadius = 1,
+                    ShadowDepth = 0,
+                    Opacity = 0.22
+                }
+                : null
         });
     }
 

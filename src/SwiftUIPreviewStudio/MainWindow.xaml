@@ -229,7 +229,7 @@
     </Border>
     <Grid Grid.Row="2" Background="#171A20">
      <avalonedit:TextEditor x:Name="CodeEditor" ShowLineNumbers="True" LineNumbersForeground="#858B96"
-       FontFamily="Cascadia Code" FontSize="13" Foreground="#D8DEE9"
+       FontFamily="Cascadia Code" FontSize="13" Foreground="#D8DEE9" Background="#171A20"
        TextChanged="CodeEditor_TextChanged" Margin="12,8,0,0"/>
     </Grid>
     <Border Grid.Row="3" Background="#202329" BorderBrush="#343943" BorderThickness="0,1,0,0">
@@ -287,28 +287,28 @@
          <Grid.RowDefinitions>
           <RowDefinition Height="58"/>
           <RowDefinition Height="*"/>
-          <RowDefinition Height="58"/>
+          <RowDefinition x:Name="PreviewTabBarRow" Height="58"/>
           <RowDefinition Height="24"/>
          </Grid.RowDefinitions>
          <Grid Grid.Row="0" Panel.ZIndex="5">
-          <Border Background="#F5F5F7"/>
-          <TextBlock Text="9:41" FontSize="12" FontWeight="SemiBold" Foreground="#17191D"
+          <Border x:Name="StatusBarBackground" Background="#F5F5F7"/>
+          <TextBlock x:Name="StatusClock" Text="9:41" FontSize="12" FontWeight="SemiBold" Foreground="#17191D"
            VerticalAlignment="Center" HorizontalAlignment="Left" Margin="25,0,0,0"/>
           <Border Width="104" Height="30" CornerRadius="17" Background="#050607"
            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,7,0,0"/>
-          <TextBlock Text="●  ▰  ▰" FontSize="10" Foreground="#17191D"
+          <TextBlock x:Name="StatusIndicators" Text="●  ▰  ▰" FontSize="10" Foreground="#17191D"
            VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,24,0"/>
          </Grid>
-         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Background="#F5F5F7">
+         <ScrollViewer x:Name="PreviewScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" Background="#F5F5F7">
           <Grid>
            <StackPanel x:Name="PreviewContent" Margin="22,18"/>
            <Canvas x:Name="PreviewOverlay" IsHitTestVisible="False"/>
           </Grid>
          </ScrollViewer>
-         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4E6EB" BorderThickness="0,1,0,0">
+         <Border x:Name="PreviewTabBarContainer" Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4E6EB" BorderThickness="0,1,0,0">
           <UniformGrid x:Name="PreviewTabBar" Rows="1"/>
          </Border>
-         <Border Grid.Row="3" Background="#FFFFFF" HorizontalAlignment="Center"
+         <Border x:Name="HomeIndicatorContainer" Grid.Row="3" Background="#FFFFFF" HorizontalAlignment="Center"
           VerticalAlignment="Center" Width="108" Height="4" CornerRadius="3" Margin="0,0,0,5"/>
         </Grid>
        </Border>

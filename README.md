@@ -1,79 +1,81 @@
 # SwiftUI Preview Studio
 
-Windows 10/11向けのSwiftUI風コードエディター、擬似iPhoneプレビュー、iOSプロジェクトZIP出力ツールです。
+Windows 10/11向けのSwiftソースエディター、iPhone風プレビュー、SwiftUI互換サブセットの独自プレビューエンジンです。
 
-> これはApple公式のSwiftUIランタイムやiOS Simulatorではありません。対応する構文を独自パーサーで読み取り、WPFで近似表示します。
+> **重要:** Apple公式のSwiftUIランタイム、Xcode、iOS Simulator、Swiftコンパイラーではありません。Tree-sitterでSwiftファイル全体の構文を解析し、プレビュー対象のViewサブセットを独自のパーサーとWPFで描画します。任意のSwiftコードをコンパイル・実行するものではありません。
 
-## 現在実装済み
-- Xcode風の3ペインUI（Project Navigator / Swift Editor / Canvas）
-- 実フォルダーを開いてファイルツリーを表示
-- Swiftファイルの新規作成・選択・編集・保存・名前変更・削除
-- プロジェクト内フォルダーの新規作成・名前変更・削除（右クリックメニュー）
-- iPhone 17 Pro相当の大型プレビューキャンバス、Dynamic Island、ステータス領域、タブバー、ホームインジケーター
-- ウィンドウの利用可能領域に合わせた端末プレビューの自動拡大縮小
-- WPFコードエディターと擬似iPhoneフレーム
-- Lexer / Parser / UiNodeによる基本構文解析
-- TabViewのタブ名・SF Symbols名の読み取りとタブ切り替え
-- VStack / HStack / ZStack / ScrollView / NavigationStack / List / Form / Section / Lazy Stack
-- Text / Button / Label / Image(SF Symbols名) / Spacer / Divider / Shapes
-- Toggle / TextField / SecureField / Slider / ProgressView / Picker / DatePicker / Stepper / TextEditor
-- LinearGradient / RadialGradient / AngularGradient / AsyncImageのプレースホルダー
-- `.ultraThinMaterial`等を検出するLiquid Glass風の半透明レイヤー、縁のハイライト、文字の反射風グラデーション
-- プレビュー内Buttonのクリックイベント
-- SwiftUIソース、XcodeGen project.yml、README、macOS GitHub Actionsを含むZIP出力
-- GitHub ActionsによるWindows x64 self-contained EXEのビルド・成果物アップロード
+## 主な機能
 
-## 対応する構文
-```swift
-TabView {
-    VStack {
-        Text("ホーム")
-        Button("タップ") { }
-        Spacer()
-    }
-    .tabItem {
-        Label("ホーム", systemImage: "house")
-    }
-}
-```
+- Xcode風3ペインUI（Project Navigator / Swift Editor / Canvas）
+- AvalonEditベースのSwiftコード編集とシンタックスハイライト
+- 実フォルダーのプロジェクト読み込み、Swiftファイルの作成・保存・名前変更・削除
+- プロジェクトを開いた際に ContentView.swift を優先して開く
+- プロジェクト内の複数Swiftファイルをまとめて構文解析し、カスタムView宣言をプレビューに展開
+- 入力停止後に自動更新するデバウンス付きライブプレビュー
+- iPhone 17 Pro比率の端末フレーム、Dynamic Island、ステータスバー、タブバー、ホームインジケーター
+- TabViewのタブ切り替え
+- VStack / HStack / ZStack / ScrollView / NavigationStack / List / Form / Section / Lazy Stack / Grid系コンテナのプレビュー
+- Text / Button / Label / Image(SF Symbols) / Spacer / Divider / Shapes / Gradients / Form controls
+- .ultraThinMaterial等を使ったLiquid Glass風のWPFレイヤー表現
+- @Stateの基本値（文字列・数値・真偽値・静的配列）のプレビュー保持
+- $stateを使ったToggle / TextField / SecureField / TextEditor / Slider / Stepper / DatePicker / Pickerの基本Binding
+- Button("タイトル") { ... } と Button { ... } label: { ... } の2形式、およびクロージャー内の限定的な代入・加算・減算・.toggle()・配列append/remove
+- Text("Count: \(count)")のような状態値展開
+- 基本的なif / else条件表示、比較演算、&& / || / !
+- ForEachの静的配列・半開区間（0..<N）展開
+- カスタムViewのbody展開と単純な文字列・数値・真偽値引数
+- NavigationStack / NavigationLink(destination closure + label closure) の基本的な画面遷移・戻る操作
+- Pickerの選択値と.tagの基本対応、ColorPickerの簡易色選択
+- .ignoresSafeArea() を指定した背景のステータス領域・ホームインジケーター背面への描画
+- 文字サイズ・色・太字・斜体・配置・余白・幅・高さ・不透明度・角丸などのmodifier近似
+- .animation / .transitionを使う簡易フェードアニメーション
+- 元のSwiftファイルを保った複数ファイルZIP出力、Assets.xcassets / Resourcesのコピー
+- GitHub ActionsによるWindows x64 self-contained EXE発行、ネイティブSwift文法DLL同梱、スモークテスト、起動・スクリーンショット、ZIP成果物
 
-現在は次の構文を対象にしています。
-- `TabView { ... }`
-- `VStack { ... }` / `HStack { ... }`
-- `Text("...")`
-- `Button("...") { ... }`
-- `Spacer()`
-- `.tabItem { Label("...", systemImage: "...") }`
+## 対応範囲と制限
 
-任意のSwiftコードを実行するものではありません。これはSwiftUIの一部を解釈する独自プレビューエンジンです。AppleのSwiftUIランタイムと同一の描画ではなく、Liquid Glassの背面ぼかし・屈折・文字反射はWPF上の近似表現です。Swiftの状態管理、複雑なジェネリクス、ForEach、任意の式、実画像の取得、全modifierには未対応です。
+Swift全体の構文解析と、画面の意味を再現する処理は別レイヤーです。Tree-sitter層はSwiftファイル全体（型宣言、関数、ジェネリクス、async/await、マクロ等）の構文解析を行います。一方、画面描画は次の制限付きサブセットです。
+
+- 任意のSwift関数、クロージャー、ジェネリクス、独自Property Wrapperを実行しません。
+- @Stateは基本リテラルと静的配列を対象にした簡易ストアです。Swiftの型システム、Observation、複雑なBindingや環境値を再現しません。
+- Buttonのアクションは安全のため単純な代入・数値加減・toggle・限定的なコレクション操作のみを解釈します。
+- ForEachは基本配列と0..<Nを対象とし、任意のコレクション式・Identifiableモデル・複雑なkey pathには未対応です。
+- 条件式は単純な状態値、比較、論理演算、.isEmpty等の一部に限定します。switch、if-let、case pattern等の完全な評価は行いません。
+- Navigation、Animation、Grid、SF Symbols、MaterialはWPF上の近似です。UIKitレイアウトやApple純正SwiftUIの描画結果と完全一致しません。
+- AsyncImageは現状プレースホルダーです。実ネットワーク画像の取得や任意のSwiftUI View modifierには未対応です。
+- エクスポートは元のSwiftファイルを保持しますが、Windows上ではiOSアプリをビルド・署名しません。付属macOS workflowが作るIPAは未署名です。通常のiPhoneへインストールするには有効なApple証明書とProvisioning Profileが必要です。
 
 ## Windows版の取得
-GitHubの [Actions](https://github.com/Rihiii/SwiftUI-Preview-Studio-Project/actions) を開き、成功した **Windows Build** の実行を選び、Artifactsから `SwiftUI-Preview-Studio-Windows-x64` をダウンロードしてください。ZIPを展開し、EXEを起動します。
+
+GitHubの [Actions](https://github.com/Rihiii/SwiftUI-Preview-Studio-Project/actions) を開き、成功した **Windows Build** の実行から以下のArtifactsを取得します。
+
+- SwiftUI-Preview-Studio-Windows-x64
+- SwiftUI-Preview-Studio-Screenshot
+
+ZIPを展開し、SwiftUI Preview Studio.exeを起動してください。アプリとswift-tree-sitter-preview.dllは同じフォルダーに配置されます。
 
 ## 開発環境から起動
+
 - Windows 10 / 11 (x64)
 - .NET 10 SDK
 - Visual Studio 2026 または .NET CLI
 
-```powershell
+~~~powershell
 dotnet restore src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj
 dotnet run --project src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj
-```
+~~~
 
 ## ZIP出力とiOSビルド
-アプリ上部の「ZIPを書き出す」からXcodeGenプロジェクトを出力します。ZIP内のGitHub Actions workflowはmacOS runnerでiOS向けビルドを行い、unsigned IPAを成果物にします。
 
-**重要:** 出力されるIPAは未署名です。通常のiPhoneへインストールするには、有効なApple証明書とProvisioning Profileによる署名・再パッケージが別途必要です。Windows側でIPA生成やApple署名は行いません。
+アプリ上部のExport ZIPから元のSwiftファイルと対応アセットを保持したXcodeGenプロジェクトを出力します。付属のmacOS GitHub Actions workflowはXcodeGenでプロジェクトを生成し、unsigned IPAを成果物にします。
 
-## 未完了・次の開発段階
-- 実機Windows上での起動・操作テスト
-- iPhone 17 Proの実寸に基づく座標レイアウト計算、余白・配置modifier（継続改善）
-- WPFのBackdrop Blur相当を含む、より忠実な背景サンプリング・屈折表現
-- Swift構文の拡張（ForEach、状態管理、Binding、条件分岐、カスタムView）
-- パーサーの自動テストと行・列付き診断
-- 画像、状態、入力フォーム、ナビゲーション等の追加構文
-- 生成ZIPをmacOS runnerで実際にビルドする統合テスト
-- Apple署名を行う場合のSecrets設定と署名フロー
+**未署名IPAは通常のiPhoneにそのままインストールできません。** Appleの署名資格情報を設定する前提の作業はこのプロジェクトでは自動実行しません。
 
-## 複数AIレビュー
-Gemini / Grok / ChatGPTなどへ同じレビュー用プロンプトとテストケースを渡し、指摘を比較します。AIの指摘はそのまま採用せず、コード確認または再現テストで判断します。記録方法は `docs/DEVELOPMENT_PLAN.md` を参照してください。
+## 開発・検証
+
+- src/SwiftUIPreviewStudio.SmokeTests — Lexer / Parser / State / ViewBuilder / Navigation / ForEach / Export ZIPの自動スモークテスト
+- .github/workflows/windows-build.yml — Windows x64ビルド、テスト、EXE発行、ネイティブDLL同梱確認、アプリ起動・スクリーンショット、ZIP成果物
+- docs/DEVELOPMENT_PLAN.md — アーキテクチャ、対応範囲、完成判定
+- docs/TEST_MATRIX.md — 自動・手動の検証項目
+
+自動テストの成功は、Windows実機での操作性やApple純正SwiftUIとの完全互換を意味しません。実機での最終確認は別の検証段階として扱います。
