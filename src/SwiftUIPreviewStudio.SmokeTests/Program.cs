@@ -264,7 +264,7 @@ extension Array where Element: Identifiable {
 """;
 var completeSwiftAnalysis = SwiftSourceAnalyzer.Analyze(fullSwiftLanguageSample);
 Check(completeSwiftAnalysis.IsAvailable, "Tree-sitter Swift native grammar loads: " + (completeSwiftAnalysis.EngineError ?? "unknown error"));
-Check(completeSwiftAnalysis.IsValid, "full Swift source parses (property wrappers, protocols, generics, enums, actors, async, SwiftUI and macros)");
+Check(completeSwiftAnalysis.IsValid, "full Swift source parses (property wrappers, protocols, generics, enums, actors, async, SwiftUI and macros): " + string.Join(" | ", completeSwiftAnalysis.Diagnostics.Select(d => $"{d.Line}:{d.Column} {d.Message}")));
 Check(completeSwiftAnalysis.SyntaxNodeCount > 100, "complete Swift syntax tree is produced");
 
 var malformedSwiftAnalysis = SwiftSourceAnalyzer.Analyze("""
