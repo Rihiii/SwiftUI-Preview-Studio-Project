@@ -171,7 +171,6 @@ internal sealed class SwiftParser
         {
             if (Current.Kind != TokenKind.Identifier) break;
             var modifier = Advance().Value;
-
             if (modifier == "tabItem" && Match("{"))
             {
                 var label = FindLabelInBlock();
@@ -179,36 +178,66 @@ internal sealed class SwiftParser
                 node.IconName = label.SystemImage;
                 continue;
             }
-
             if (!Match("(")) continue;
-            int depth = 1;
+            var depth = 1;
+            var args = new List<Token>();
             while (!AtEnd && depth > 0)
             {
-                if (Is("(")) { depth++; Advance(); continue; }
-                if (Is(")")) { depth--; Advance(); continue; }
-
-                if (Current.Kind == TokenKind.Identifier)
-                {
-                    var value = Current.Value;
-                    if (value.Contains("Material", StringComparison.OrdinalIgnoreCase))
-                        node.IsGlass = true;
-                    if (value == "ultraThinMaterial" || value == "thinMaterial" ||
-                        value == "regularMaterial" || value == "thickMaterial" || value == "ultraThickMaterial")
-                        node.IsGlass = true;
-                    if (value == "size" && PeekToken(1).Value == ":" &&
-                        double.TryParse(PeekToken(2).Value, System.Globalization.NumberStyles.Any,
-                            System.Globalization.CultureInfo.InvariantCulture, out var size))
-                        node.FontSize = size;
-                }
-
-                if (modifier == "cornerRadius" && double.TryParse(Current.Value,
-                    System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var corner))
-                    node.CornerRadius = corner;
-
-                Advance();
+                if (Is("(")) { depth++; args.Add(Advance()); continue; }
+                if (Is(")")) { depth--; if (depth > 0) args.Add(Advance()); else Advance(); continue; }
+                args.Add(Advance());
             }
+            var ids = args.Where(t => t.Kind == TokenKind.Identifier).Select(t => t.Value).ToList();
+            var nums = args.Where(t => t.Kind == TokenKind.Number &&
+                double.TryParse(t.Value, System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture, out _))
+                .Select(t => double.Parse(t.Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+
+            if (modifier is "foregroundColor" or "foregroundStyle" or "tint")
+                node.ForegroundColor = ids.Select(MapColor).FirstOrDefault(x => x != null) ?? node.ForegroundColor;
+            if (modifier == "background")
+            {
+                node.BackgroundColor = ids.Select(MapColor).FirstOrDefault(x => x != null) ?? node.BackgroundColor;
+                if (ids.Any(v => v.Contains("Material", StringComparison.OrdinalIgnoreCase))) node.IsGlass = true;
+            }
+            if (modifier == "font")
+            {
+                if (nums.Count > 0) node.FontSize = nums[0];
+                else if (ids.Contains("largeTitle")) node.FontSize = 34;
+                else if (ids.Contains("title")) node.FontSize = 28;
+                else if (ids.Contains("title2")) node.FontSize = 22;
+                else if (ids.Contains("title3")) node.FontSize = 20;
+                else if (ids.Contains("headline")) node.FontSize = 17;
+                else if (ids.Contains("subheadline")) node.FontSize = 15;
+                else if (ids.Contains("caption")) node.FontSize = 12;
+                else if (ids.Contains("footnote")) node.FontSize = 13;
+            }
+            if (modifier == "cornerRadius" && nums.Count > 0) node.CornerRadius = nums[0];
+            if (modifier == "padding" && nums.Count > 0) node.Padding = nums[0];
+            if (modifier == "opacity" && nums.Count > 0) node.Opacity = Math.Clamp(nums[0], 0, 1);
+            if (modifier == "frame")
+            {
+                for (var i = 0; i + 2 < args.Count; i++)
+                {
+                    if (args[i].Value == "width" && args[i + 1].Value == ":" &&
+                        double.TryParse(args[i + 2].Value, out var width)) node.Width = width;
+                    if (args[i].Value == "height" && args[i + 1].Value == ":" &&
+                        double.TryParse(args[i + 2].Value, out var height)) node.Height = height;
+                }
+            }
+            if (modifier == "lineLimit" && nums.Count > 0) node.LineLimit = (int)nums[0];
         }
     }
+
+    private static string? MapColor(string name) => name switch
+    {
+        "red" => "#FF3B30", "orange" => "#FF9500", "yellow" => "#FFCC00",
+        "green" => "#34C759", "mint" => "#00C7BE", "teal" => "#30B0C7",
+        "cyan" => "#32ADE6", "blue" => "#007AFF", "indigo" => "#5856D6",
+        "purple" => "#AF52DE", "pink" => "#FF2D55", "brown" => "#A2845E",
+        "gray" or "grey" => "#8E8E93", "black" => "#000000", "white" => "#FFFFFF",
+        "primary" => "#17191D", "secondary" => "#6B7280", _ => null
+    };
 
     private UiNode FindLabelInBlock()
     {
