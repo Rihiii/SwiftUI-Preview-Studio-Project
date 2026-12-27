@@ -32,6 +32,7 @@ internal sealed class SwiftParser
     private readonly Dictionary<string, int> _customViewBodies = new(StringComparer.Ordinal);
     private readonly HashSet<string> _expandingCustomViews = new(StringComparer.Ordinal);
     private int _index;
+    private PreviewNavigationContext? _activeNavigationContext;
 
     public SwiftParser(string source)
     {
@@ -198,7 +199,14 @@ internal sealed class SwiftParser
         var type = Expect(TokenKind.Identifier).Value;
         var isCustomView = !Supported.Contains(type) && _customViewBodies.ContainsKey(type);
         if (!Supported.Contains(type) && !isCustomView) throw Error($"未対応のViewです: {type}");
-        var node = new UiNode { Type = type, StateStore = _stateStore };
+        var previousNavigationContext = _activeNavigationContext;
+        if (type == "NavigationStack") _activeNavigationContext = new PreviewNavigationContext();
+        var node = new UiNode
+        {
+            Type = type,
+            StateStore = _stateStore,
+            NavigationContext = _activeNavigationContext
+        };
 
         if (Match("("))
         {
@@ -237,11 +245,28 @@ internal sealed class SwiftParser
             }
             else if (Containers.Contains(type)) ParseChildrenInto(node);
             else if (type == "Button") node.ActionStatements.AddRange(ReadActionStatements());
+            else if (type == "NavigationLink")
+            {
+                var destination = ParseNavigationDestination();
+                if (destination is not null) node.Children.Add(destination);
+            }
             else SkipBalancedBlock();
         }
 
         ParseModifiers(node);
+        if (type == "NavigationStack") _activeNavigationContext = previousNavigationContext;
         return node;
+    }
+
+    private UiNode? ParseNavigationDestination()
+    {
+        while (!AtEnd && !Is("}"))
+        {
+            if (Current.Kind == TokenKind.Identifier && IsKnownViewType(Current.Value))
+                return ParseView();
+            Advance();
+        }
+        return null;
     }
 
     private void ReadArguments(UiNode node)
