@@ -51,6 +51,28 @@ internal sealed class SwiftParser
             var name = _tokens[cursor + 1].Value;
             if (_tokens[cursor + 2].Value != "=") continue;
             var literal = _tokens[cursor + 3];
+            if (literal.Value == "[")
+            {
+                var values = new List<object?>();
+                for (var itemIndex = cursor + 4; itemIndex < _tokens.Count && _tokens[itemIndex].Value != "]"; itemIndex++)
+                {
+                    var item = _tokens[itemIndex];
+                    if (item.Value == "," || item.Value == ".") continue;
+                    object? itemValue = item.Kind switch
+                    {
+                        TokenKind.String => item.Value,
+                        TokenKind.Number when int.TryParse(item.Value, out var integer) => integer,
+                        TokenKind.Number when double.TryParse(item.Value, System.Globalization.NumberStyles.Any,
+                            System.Globalization.CultureInfo.InvariantCulture, out var real) => real,
+                        TokenKind.Identifier when item.Value == "true" => true,
+                        TokenKind.Identifier when item.Value == "false" => false,
+                        _ => null
+                    };
+                    if (itemValue is not null) values.Add(itemValue);
+                }
+                _stateStore.Set(name, values);
+                continue;
+            }
             object? value = literal.Kind switch
             {
                 TokenKind.String => literal.Value,
@@ -146,7 +168,15 @@ internal sealed class SwiftParser
 
         if (Match("{"))
         {
-            if (Containers.Contains(type)) ParseChildrenInto(node);
+            if (type == "ForEach")
+            {
+                if (Current.Kind == TokenKind.Identifier && Current.Value != "in")
+                    node.ItemVariable = Advance().Value;
+                while (!AtEnd && !Is("in") && !Is("}")) Advance();
+                if (Match("in")) ParseChildrenInto(node);
+                else throw Error("ForEach closure must declare an item variable followed by 'in'.");
+            }
+            else if (Containers.Contains(type)) ParseChildrenInto(node);
             else if (type == "Button") node.ActionStatements.AddRange(ReadActionStatements());
             else SkipBalancedBlock();
         }
@@ -174,6 +204,45 @@ internal sealed class SwiftParser
             {
                 Advance();
                 node.BindingKey = Advance().Value;
+                continue;
+            }
+            if (depth == 1 && node.Type == "ForEach" && node.CollectionKey is null &&
+                Current.Kind == TokenKind.Identifier && Current.Value != "id")
+            {
+                node.CollectionKey = Advance().Value;
+                continue;
+            }
+            if (depth == 1 && node.Type == "ForEach" && Is("["))
+            {
+                Advance();
+                while (!AtEnd && !Is("]"))
+                {
+                    var item = Advance();
+                    object? value = item.Kind switch
+                    {
+                        TokenKind.String => item.Value,
+                        TokenKind.Number when int.TryParse(item.Value, out var integer) => integer,
+                        TokenKind.Number when double.TryParse(item.Value, System.Globalization.NumberStyles.Any,
+                            System.Globalization.CultureInfo.InvariantCulture, out var real) => real,
+                        _ => null
+                    };
+                    if (value is not null) node.InlineItems.Add(value);
+                }
+                Match("]");
+                continue;
+            }
+            if (depth == 1 && node.Type == "Text" && !gotPrimaryString &&
+                Current.Kind == TokenKind.Identifier && PeekToken(1).Value != ":")
+            {
+                var expressionStart = Current.Position;
+                var lastPosition = expressionStart;
+                while (!AtEnd && !Is(",") && !Is(")"))
+                {
+                    lastPosition = Current.Position + Current.Value.Length;
+                    Advance();
+                }
+                node.Text = _source[expressionStart..Math.Min(lastPosition, _source.Length)].Trim();
+                gotPrimaryString = true;
                 continue;
             }
             if (Current.Kind == TokenKind.Identifier && Current.Value is "systemName" or "systemImage")
