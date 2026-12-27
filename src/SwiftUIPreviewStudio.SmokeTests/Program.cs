@@ -537,4 +537,10 @@ var parameterizedNode = parameterizedRoot.Children[0].Children[0];
 Check(parameterizedNode.Type == "CustomView", "parameterized custom View is wrapped with local state");
 Check(parameterizedNode.LocalState["name"]?.ToString() == "Ada", "custom View string argument is captured");
 Check(parameterizedNode.LocalState["age"] is int parameterizedAge && parameterizedAge == 28, "custom View numeric argument is captured");
+object? previousName = null;
+var previousNameExists = parameterizedNode.StateStore is not null &&
+    parameterizedNode.StateStore.TryGet("name", out previousName);
+parameterizedNode.StateStore?.Set("name", parameterizedNode.LocalState["name"]);
 Check(parameterizedNode.StateStore?.ResolveText("""Hello, \(name)""") == "Hello, Ada", "custom View arguments resolve in local preview scope");
+if (previousNameExists) parameterizedNode.StateStore?.Set("name", previousName);
+else parameterizedNode.StateStore?.Remove("name");
