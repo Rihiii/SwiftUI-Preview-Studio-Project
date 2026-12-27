@@ -639,7 +639,7 @@ internal sealed class SwiftParser
             {
                 parent.Children.Add(ParseConditional());
             }
-            else if (Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value))
+            else if (Current.Kind == TokenKind.Identifier && IsKnownViewType(Current.Value))
             {
                 parent.Children.Add(ParseView());
             }
