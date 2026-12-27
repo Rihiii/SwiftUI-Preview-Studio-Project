@@ -134,7 +134,8 @@ Check(advancedStack.Type == "VStack", "advanced ViewBuilder root parsed");
 Check(advancedStack.Children.Count == 4, "nested if/else and ForEach content preserved");
 Check(advancedStack.Children[0].Text == "Welcome", "if branch view parsed");
 Check(advancedStack.Children[1].Text == "Sign in", "else branch view parsed");
-Check(advancedStack.Children[2].Type == "HStack", "ForEach item container parsed");
+Check(advancedStack.Children[2].Type == "ForEach", "ForEach container parsed");
+Check(advancedStack.Children[2].Children[0].Type == "HStack", "ForEach item view parsed");
 Check(advancedStack.Children[3].Text.Contains("Multiline"), "multiline Swift string parsed");
 
 var extendedComponentsSample = """
