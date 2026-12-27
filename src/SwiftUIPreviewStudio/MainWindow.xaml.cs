@@ -11,6 +11,11 @@ using System.Windows.Threading;
 
 namespace SwiftUIPreviewStudio;
 
+internal sealed record PreviewPickerOption(string Label, object? Value)
+{
+    public override string ToString() => Label;
+}
+
 public partial class MainWindow : Window
 {
     private bool _isUpdating;
@@ -952,19 +957,21 @@ struct ContentView: View {
                 foreach (var option in node.Children)
                 {
                     if (option.Type == "Text" && !string.IsNullOrWhiteSpace(option.Text))
-                        picker.Items.Add(option.Text);
+                        picker.Items.Add(new PreviewPickerOption(option.Text, option.TagValue ?? option.Text));
                 }
                 if (node.BindingKey is not null && node.StateStore?.TryGet(node.BindingKey, out var pickerValue) == true)
                 {
                     var selectedValue = Convert.ToString(pickerValue);
-                    if (picker.Items.Contains(selectedValue)) picker.SelectedItem = selectedValue;
+                    picker.SelectedItem = picker.Items.Cast<PreviewPickerOption>()
+                        .FirstOrDefault(option => string.Equals(
+                            Convert.ToString(option.Value), selectedValue, StringComparison.Ordinal));
                 }
                 if (picker.SelectedIndex < 0 && picker.Items.Count > 0) picker.SelectedIndex = 0;
                 picker.SelectionChanged += (_, _) =>
                 {
-                    if (node.BindingKey is not null && picker.SelectedItem is not null)
+                    if (node.BindingKey is not null && picker.SelectedItem is PreviewPickerOption selectedOption)
                     {
-                        node.StateStore?.Set(node.BindingKey, picker.SelectedItem.ToString());
+                        node.StateStore?.Set(node.BindingKey, selectedOption.Value);
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                     }
                 };
