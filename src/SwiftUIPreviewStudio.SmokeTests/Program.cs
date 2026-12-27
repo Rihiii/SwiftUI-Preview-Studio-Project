@@ -511,9 +511,10 @@ Check(foreachNode.StateStore?.Execute(new[] { "entries.remove(at: 1)" }) == true
 Check(foreachNode.StateStore is not null && foreachNode.StateStore.TryGetCollection("entries", out var reducedValues) && reducedValues.Count == 3, "removed collection item no longer appears in ForEach");
 
 previewState.Set("items", new List<object?> { "One" });
-Check(previewState.EvaluateCondition("count >= 2 && enabled == false"), "state conditions support comparison and logical AND");
+Check(previewState.EvaluateCondition("count >= 2 && enabled == true"), "state conditions support comparison and logical AND");
 Check(previewState.EvaluateCondition("count == 2 || enabled"), "state conditions support logical OR");
-Check(previewState.EvaluateCondition("!enabled"), "state conditions support logical NOT");
+previewState.Set("disabled", false);
+Check(previewState.EvaluateCondition("!disabled"), "state conditions support logical NOT");
 Check(previewState.EvaluateCondition("items.count == 1"), "state conditions can read collection count");
 Check(!previewState.EvaluateCondition("items.isEmpty"), "state conditions can evaluate collection isEmpty");
 
