@@ -682,3 +682,19 @@ Check(parsedPicker.Type == "Picker" && parsedPicker.BindingKey == "selection", "
 Check(parsedPicker.Text == "Sort", "Picker title text is parsed");
 Check(parsedPicker.Children.Count == 3 && parsedPicker.Children[2].Text == "Saved", "Picker option labels are parsed");
 Check(parsedPicker.Children[1].TagValue == "popular", "Picker option tag values are retained for state binding");
+
+
+var sliderSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var amount = 0.25
+    var body: some View {
+        Slider(value: $amount, in: 0...1)
+    }
+}
+""";
+var sliderRoot = new SwiftParser(sliderSample).Parse();
+var sliderNode = sliderRoot.Children[0].Children[0];
+Check(sliderNode.Type == "Slider" && sliderNode.BindingKey == "amount", "Slider state binding is parsed");
+Check(sliderNode.MinimumValue == 0 && sliderNode.MaximumValue == 1, "Slider range bounds are parsed");
+Check(sliderNode.StateStore?.TryGet("amount", out var sliderInitial) == true && Convert.ToDouble(sliderInitial) == 0.25, "Slider initial state value is loaded");
