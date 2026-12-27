@@ -746,14 +746,17 @@ struct ContentView: View {
 
             case "Toggle": case "TextField": case "SecureField":
             case "Slider": case "ProgressView":
+                var toggleInitialValue = true;
+                if (node.BindingKey is not null && node.StateStore is not null &&
+                    node.StateStore.TryGet(node.BindingKey, out var toggleValue) && toggleValue is bool initialToggleValue)
+                    toggleInitialValue = initialToggleValue;
+
                 FrameworkElement control = node.Type switch
                 {
                     "Toggle" => new CheckBox
                     {
                         Content = node.Text,
-                        IsChecked = node.BindingKey is not null &&
-                            node.StateStore?.TryGet(node.BindingKey, out var toggleValue) == true
-                                ? toggleValue as bool? ?? false : true,
+                        IsChecked = toggleInitialValue,
                         Margin = new Thickness(0, 5, 0, 10), Foreground = Brush("#17191D")
                     },
                     "TextField" => new TextBox
