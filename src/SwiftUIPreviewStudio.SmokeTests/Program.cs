@@ -657,3 +657,27 @@ Check(visualGridNode.GridItemCount == 2, "LazyVGrid records its GridItem column 
 Check(visualShapeNode.BackgroundColor == "#007AFF", "Shape fill color is parsed");
 Check(visualShapeNode.StrokeColor == "#FF3B30" && visualShapeNode.StrokeWidth == 2, "Shape stroke color and line width are parsed");
 Check(visualGradientNode.GradientColors.SequenceEqual(new[] { "#5856D6", "#000000" }), "Gradient color stops are parsed in source order");
+
+
+var pickerSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var selection = "Recent"
+    var body: some View {
+        Form {
+            Picker("Sort", selection: $selection) {
+                Text("Recent")
+                Text("Popular")
+                Text("Saved")
+            }
+        }
+    }
+}
+""";
+var pickerRoot = new SwiftParser(pickerSample).Parse();
+var pickerNode = pickerRoot.Children[0].Children[0];
+Check(pickerNode.Type == "Form", "Picker form root is parsed");
+var parsedPicker = pickerNode.Children[0];
+Check(parsedPicker.Type == "Picker" && parsedPicker.BindingKey == "selection", "Picker selection binding is parsed");
+Check(parsedPicker.Text == "Sort", "Picker title text is parsed");
+Check(parsedPicker.Children.Count == 3 && parsedPicker.Children[2].Text == "Saved", "Picker option labels are parsed");
