@@ -53,6 +53,6 @@
     <Rule color="SwiftFunction">\b[A-Za-z_][A-Za-z0-9_]*(?=\s*\()</Rule>
     <Rule color="SwiftProperty">\.[A-Za-z_][A-Za-z0-9_]*</Rule>
     <Rule color="SwiftOperator">[-+*/%=!&lt;&gt;|&amp;^~?]+</Rule>
-    <Rule color="SwiftPunctuation">[{}()[\].,:;]</Rule>
+    <Rule color="SwiftPunctuation">[\{\}\(\)\[\]\.,:;]</Rule>
   </RuleSet>
 </SyntaxDefinition>
