@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using ICSharpCode.AvalonEdit;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -52,11 +53,22 @@ struct ContentView: View {
     public MainWindow()
     {
         InitializeComponent();
+
+        try
+        {
+            SwiftLanguageHighlighting.Apply(CodeEditor);
+        }
+        catch (Exception ex)
+        {
+            // A missing optional highlighting resource must not prevent the IDE from opening.
+            StatusText.Text = "Swift highlighting could not be loaded: " + ex.Message;
+        }
+
         CodeEditor.Text = SampleCode;
         RefreshPreview();
     }
 
-    private void CodeEditor_TextChanged(object sender, TextChangedEventArgs e)
+    private void CodeEditor_TextChanged(object? sender, EventArgs e)
     {
         if (!_isUpdating && IsLoaded)
             StatusText.Text = "変更あり — Previewで再描画できます";
@@ -313,7 +325,7 @@ struct ContentView: View {
         try
         {
             if (File.Exists(path)) File.Delete(path); else Directory.Delete(path, true);
-            if (_currentFile == path) { _currentFile = null; CodeEditor.Clear(); EditorFileName.Text = "ファイル未選択"; }
+            if (_currentFile == path) { _currentFile = null; CodeEditor.Text = string.Empty; EditorFileName.Text = "ファイル未選択"; }
             ReloadProjectTree();
             StatusText.Text = "削除しました: " + path;
         }
