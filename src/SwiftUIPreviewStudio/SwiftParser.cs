@@ -661,6 +661,7 @@ internal sealed class SwiftParser
         {
             if (Current.Kind != TokenKind.Identifier) break;
             var modifier = Advance().Value;
+            if (modifier == "ignoresSafeArea") node.IgnoresSafeArea = true;
             if (modifier == "bold") node.IsBold = true;
             if (modifier == "italic") node.IsItalic = true;
             if (modifier == "tabItem" && Match("{"))
