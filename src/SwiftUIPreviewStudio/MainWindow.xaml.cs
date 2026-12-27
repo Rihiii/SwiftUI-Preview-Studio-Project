@@ -72,7 +72,9 @@ struct ContentView: View {
         _swiftAnalysisTimer.Tick += (_, _) =>
         {
             _swiftAnalysisTimer.Stop();
-            AnalyzeCurrentSwiftSource();
+            // Debounced live preview: once the user pauses typing, analyze the
+            // complete Swift file and refresh the canvas from the latest source.
+            RefreshPreview();
         };
 
         CodeEditor.Text = SampleCode;
