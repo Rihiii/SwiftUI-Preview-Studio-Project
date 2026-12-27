@@ -5,7 +5,14 @@ internal sealed class UiNode
     public string Type { get; init; } = "VStack";
     public string Text { get; set; } = string.Empty;
     public string IconName { get; set; } = string.Empty;
+    public string SystemImage { get; set; } = string.Empty;
     public string TabTitle { get; set; } = string.Empty;
+    public string? ForegroundColor { get; set; }
+    public string? BackgroundColor { get; set; }
+    public double? FontSize { get; set; }
+    public double? CornerRadius { get; set; }
+    public double? Height { get; set; }
+    public bool IsGlass { get; set; }
     public List<UiNode> Children { get; } = new();
     public bool IsTabView => Type == "TabView";
 }

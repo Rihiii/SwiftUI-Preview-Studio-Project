@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SyntaxDefinition name="Swift" extensions=".swift" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <!-- Xcode Default (Dark)-inspired palette: pink keywords, coral strings, slate comments, gold numbers and cyan types. -->
+  <Color name="SwiftPlain" foreground="#EFEFEF" />
+  <Color name="SwiftKeyword" foreground="#FC5FA3" fontWeight="bold" />
+  <Color name="SwiftType" foreground="#5DD8FF" />
+  <Color name="SwiftString" foreground="#FC6A5D" />
+  <Color name="SwiftNumber" foreground="#D0BF69" />
+  <Color name="SwiftComment" foreground="#6C7986" fontStyle="italic" />
+  <Color name="SwiftAttribute" foreground="#BF8555" />
+  <Color name="SwiftFunction" foreground="#41A1C0" />
+  <Color name="SwiftProperty" foreground="#EFEFEF" />
+  <Color name="SwiftDirective" foreground="#FC5FA3" />
+  <Color name="SwiftOperator" foreground="#EFEFEF" />
+  <Color name="SwiftPunctuation" foreground="#EFEFEF" />
+
+  <RuleSet ignoreCase="false">
+    <!-- Longest string delimiters must be tested before ordinary quotes. -->
+    <Span color="SwiftComment" begin="/\*" end="\*/" multiline="true" />
+    <Span color="SwiftComment" begin="//" />
+
+    <Span color="SwiftString" begin="#+&quot;&quot;&quot;" end="&quot;&quot;&quot;#+" multiline="true" />
+    <Span color="SwiftString" begin="#+&quot;" end="&quot;#+" />
+    <Span color="SwiftString" begin="&quot;&quot;&quot;" end="&quot;&quot;&quot;" multiline="true" />
+    <Span color="SwiftString" begin="&quot;" end="&quot;" />
+
+    <Rule color="SwiftDirective">\#(if|elseif|else|endif|available|unavailable|selector|keyPath|file|line|function|column|warning|error|sourceLocation)\b</Rule>
+    <Rule color="SwiftAttribute">@[A-Za-z_][A-Za-z0-9_]*</Rule>
+    <Rule color="SwiftNumber">\b(0[xX][0-9A-Fa-f_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(\.[0-9_]+)?([eE][+-]?[0-9_]+)?)\b</Rule>
+
+    <Keywords color="SwiftKeyword">
+      <Word>associatedtype</Word><Word>class</Word><Word>deinit</Word><Word>enum</Word><Word>extension</Word>
+      <Word>fileprivate</Word><Word>func</Word><Word>import</Word><Word>init</Word><Word>inout</Word>
+      <Word>internal</Word><Word>let</Word><Word>open</Word><Word>private</Word><Word>protocol</Word>
+      <Word>public</Word><Word>rethrows</Word><Word>static</Word><Word>struct</Word><Word>subscript</Word>
+      <Word>typealias</Word><Word>var</Word><Word>break</Word><Word>case</Word><Word>continue</Word>
+      <Word>default</Word><Word>defer</Word><Word>do</Word><Word>else</Word><Word>fallthrough</Word>
+      <Word>for</Word><Word>guard</Word><Word>if</Word><Word>in</Word><Word>repeat</Word><Word>return</Word>
+      <Word>switch</Word><Word>where</Word><Word>while</Word><Word>as</Word><Word>Any</Word><Word>catch</Word>
+      <Word>false</Word><Word>is</Word><Word>nil</Word><Word>self</Word><Word>Self</Word><Word>super</Word>
+      <Word>throw</Word><Word>throws</Word><Word>true</Word><Word>try</Word><Word>_</Word>
+      <Word>async</Word><Word>await</Word><Word>actor</Word><Word>nonisolated</Word><Word>isolated</Word>
+      <Word>some</Word><Word>any</Word><Word>consume</Word><Word>copy</Word><Word>borrowing</Word>
+      <Word>consuming</Word><Word>each</Word><Word>package</Word><Word>distributed</Word><Word>macro</Word>
+      <Word>sending</Word><Word>weak</Word><Word>unowned</Word><Word>mutating</Word><Word>override</Word>
+      <Word>final</Word><Word>convenience</Word><Word>required</Word><Word>optional</Word><Word>indirect</Word>
+      <Word>lazy</Word><Word>dynamic</Word><Word>didSet</Word><Word>willSet</Word><Word>get</Word>
+      <Word>set</Word><Word>willSet</Word><Word>didSet</Word><Word>fallthrough</Word><Word>yield</Word>
+    </Keywords>
+
+    <!-- Standard-library and SwiftUI type names are colored by their leading capital. -->
+    <Rule color="SwiftType">\b[A-Z][A-Za-z0-9_]*\b</Rule>
+    <Rule color="SwiftFunction">\b[A-Za-z_][A-Za-z0-9_]*(?=\s*\()</Rule>
+    <Rule color="SwiftProperty">\.[A-Za-z_][A-Za-z0-9_]*</Rule>
+    <Rule color="SwiftOperator">[-+*/%=!&lt;&gt;|&amp;^~?]+</Rule>
+    <Rule color="SwiftPunctuation">[\{\}\(\)\[\]\.,:;]</Rule>
+  </RuleSet>
+</SyntaxDefinition>

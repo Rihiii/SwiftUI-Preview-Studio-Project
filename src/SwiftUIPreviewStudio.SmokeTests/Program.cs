@@ -58,4 +58,239 @@ try { _ = new SwiftParser(string.Empty).Parse(); }
 catch (FormatException) { emptyRejected = true; }
 Check(emptyRejected, "empty source rejected safely");
 
+
+var glassSample = """
+ZStack {
+    VStack {
+        Image(systemName: "sparkles")
+        Text("Liquid Glass")
+    }
+    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+}
+""";
+var glassRoot = new SwiftParser(glassSample).Parse();
+var glassStack = glassRoot.Children[0].Children[0];
+Check(glassStack.Type == "VStack", "ZStack and VStack parsed");
+Check(glassStack.IsGlass, "ultraThinMaterial modifier detected");
+Check(glassStack.Children[0].Type == "Image", "SF Symbols Image parsed");
+Check(glassStack.Children[0].SystemImage == "sparkles", "Image systemName parsed");
+
+var controlsSample = """
+NavigationStack {
+    List {
+        Section {
+            Toggle("通知", isOn: .constant(true))
+            TextField("名前", text: .constant(""))
+            Slider(value: .constant(0.5))
+            ProgressView()
+        }
+    }
+}
+""";
+var controlsRoot = new SwiftParser(controlsSample).Parse();
+var navigation = controlsRoot.Children[0];
+Check(navigation.Type == "NavigationStack", "NavigationStack parsed");
+Check(navigation.Children[0].Type == "List", "List parsed");
+Check(navigation.Children[0].Children[0].Children.Count == 4, "common form controls parsed");
+
+
+var glassSwift = SwiftCodeGenerator.Generate(glassRoot);
+Check(glassSwift.Contains(".background(.ultraThinMaterial"), "glass material modifier exported");
+
+var gradientSample = """
+ZStack {
+    LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
+    Text("Title").font(.system(size: 42))
+}
+""";
+var gradientRoot = new SwiftParser(gradientSample).Parse();
+Check(gradientRoot.Children[0].Children[0].Type == "LinearGradient", "LinearGradient parsed");
+Check(gradientRoot.Children[0].Children[1].FontSize == 42, "system font size modifier parsed");
+Check(SwiftCodeGenerator.Generate(gradientRoot).Contains("LinearGradient(colors:"), "gradient exported to Swift");
+
+
+var advancedBuilderSample = """"
+VStack {
+    if isSignedIn {
+        Text("Welcome")
+    } else {
+        Text("Sign in")
+    }
+    ForEach(items) { item in
+        HStack {
+            Image(systemName: "star.fill")
+            Text(item.title)
+        }
+    }
+    Text("""
+        Multiline
+        Swift string
+        """)
+}
+"""";
+var advancedBuilderRoot = new SwiftParser(advancedBuilderSample).Parse();
+var advancedStack = advancedBuilderRoot.Children[0];
+Check(advancedStack.Type == "VStack", "advanced ViewBuilder root parsed");
+Check(advancedStack.Children.Count == 4, "nested if/else and ForEach content preserved");
+Check(advancedStack.Children[0].Text == "Welcome", "if branch view parsed");
+Check(advancedStack.Children[1].Text == "Sign in", "else branch view parsed");
+Check(advancedStack.Children[2].Type == "ForEach", "ForEach container parsed");
+Check(advancedStack.Children[2].Children[0].Type == "HStack", "ForEach item view parsed");
+Check(advancedStack.Children[3].Text.Contains("Multiline"), "multiline Swift string parsed");
+
+var extendedComponentsSample = """
+NavigationStack {
+    GeometryReader { proxy in
+        ScrollView {
+            LazyVGrid(columns: columns) {
+                ForEach(items) { item in
+                    ContentUnavailableView("No Items", systemImage: "tray")
+                }
+            }
+        }
+    }
+}
+""";
+var extendedComponentsRoot = new SwiftParser(extendedComponentsSample).Parse();
+Check(extendedComponentsRoot.Children[0].Type == "NavigationStack", "NavigationStack root parsed");
+Check(extendedComponentsRoot.Children[0].Children[0].Type == "GeometryReader", "GeometryReader parsed");
+Check(extendedComponentsRoot.Children[0].Children[0].Children[0].Type == "ScrollView", "ScrollView parsed");
+
+Check(SwiftLanguageHighlighting.LoadDefinition().Name == "Swift", "Swift Xcode-style syntax definition loads");
+
+
+var fullSwiftLanguageSample = """
+import Foundation
+import SwiftUI
+
+@propertyWrapper
+struct Clamped<Value: Comparable> {
+    private var value: Value
+    private let range: ClosedRange<Value>
+
+    init(wrappedValue: Value, _ range: ClosedRange<Value>) {
+        self.range = range
+        self.value = min(max(wrappedValue, range.lowerBound), range.upperBound)
+    }
+
+    var wrappedValue: Value {
+        get { value }
+        set { value = min(max(newValue, range.lowerBound), range.upperBound) }
+    }
+}
+
+protocol Reloadable {
+    associatedtype Item
+    func reload() async throws -> [Item]
+}
+
+enum LoadState<Value> {
+    case idle
+    case loading
+    case loaded(Value)
+    case failed(any Error)
+}
+
+actor ItemStore {
+    private var values: [String] = []
+
+    func append(_ value: String) async {
+        values.append(value)
+    }
+
+    func snapshot() -> [String] {
+        values
+    }
+}
+
+@MainActor
+struct FullLanguageSample: View {
+    @State private var title = "Swift"
+    @State private var state: LoadState<[String]> = .idle
+    @Clamped(0...100) private var progress = 40
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if case .loaded(let values) = state {
+                    ForEach(values, id: \.self) { value in
+                        Text(value)
+                    }
+                } else {
+                    Text(title)
+                }
+
+                switch state {
+                case .idle:
+                    Text("Idle")
+                case .loading:
+                    ProgressView()
+                case .loaded(let values) where !values.isEmpty:
+                    Text("Loaded: \(values.count)")
+                case .loaded:
+                    ContentUnavailableView("Empty", systemImage: "tray")
+                case .failed(let error):
+                    Text(error.localizedDescription)
+                }
+            }
+            .task {
+                if #available(iOS 17, *) {
+                    title = "Modern Swift"
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Reload") { Task { await reload() } }
+                }
+            }
+        }
+    }
+
+    private func reload() async {
+        state = .loading
+        let store = ItemStore()
+        await store.append("One")
+        state = .loaded(await store.snapshot())
+    }
+}
+
+extension Array where Element: Identifiable {
+    var identifiedItems: [Element] { self }
+}
+
+#Preview {
+    FullLanguageSample()
+}
+""";
+var completeSwiftAnalysis = SwiftSourceAnalyzer.Analyze(fullSwiftLanguageSample);
+Check(completeSwiftAnalysis.IsAvailable, "Tree-sitter Swift native grammar loads: " + (completeSwiftAnalysis.EngineError ?? "unknown error"));
+Check(completeSwiftAnalysis.IsValid, "full Swift source parses (property wrappers, protocols, generics, enums, actors, async, SwiftUI and macros): " + string.Join(" | ", completeSwiftAnalysis.Diagnostics.Select(d => $"{d.Line}:{d.Column} {d.Message}")));
+Check(completeSwiftAnalysis.SyntaxNodeCount > 100, "complete Swift syntax tree is produced");
+
+var malformedSwiftAnalysis = SwiftSourceAnalyzer.Analyze("""
+struct BrokenView: View {
+    var body: some View {
+        VStack {
+            Text("missing closing braces")
+        }
+}
+""");
+Check(malformedSwiftAnalysis.IsAvailable, "Swift parser remains available after a malformed file");
+Check(!malformedSwiftAnalysis.IsValid, "whole-file Swift parser reports missing closing braces");
+Check(malformedSwiftAnalysis.Diagnostics.Count > 0, "Swift syntax diagnostics include source positions");
+
+var plainSwiftFile = SwiftSourceAnalyzer.Analyze("""
+import Foundation
+
+struct Person {
+    let name: String
+    let age: Int
+}
+
+func greet(_ person: Person) async -> String {
+    "Hello, \(person.name)"
+}
+""");
+Check(plainSwiftFile.IsAvailable && plainSwiftFile.IsValid, "non-SwiftUI Swift source also parses");
+
 Console.WriteLine("All parser/generator smoke tests passed.");

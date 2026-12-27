@@ -2,9 +2,13 @@ name: Windows Build
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - feature/xcode-layout-ios-material
+      - feature/swift-language-editor-foundation
   pull_request:
-    branches: [ main ]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -16,22 +20,57 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Configure MSVC for native Swift grammar
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build ABI-compatible Swift grammar DLL
+        shell: pwsh
+        run: ./scripts/build-swift-tree-sitter.ps1
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
       - name: Restore
         run: dotnet restore src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj
+
       - name: Build
         run: dotnet build src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --no-restore
+
       - name: Run parser and Swift generator smoke tests
         run: dotnet run --project src/SwiftUIPreviewStudio.SmokeTests/SwiftUIPreviewStudio.SmokeTests.csproj --configuration Release
-      - name: Publish self-contained Windows x64 executable
-        run: dotnet publish src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/publish
-      - name: Upload EXE artifact
+
+      - name: Publish self-contained Windows x64 application folder
+        run: dotnet publish src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/publish
+
+      - name: Verify native Swift parser is beside the EXE
+        shell: pwsh
+        run: |
+          $required = @(
+            "artifacts/publish/SwiftUI Preview Studio.exe",
+            "artifacts/publish/swift-tree-sitter-preview.dll"
+          )
+          foreach ($path in $required) {
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Required published file is missing: $path"
+            }
+          }
+          Write-Host "Swift grammar DLL and executable are both present in the publish root."
+
+      - name: Create ZIP package
+        shell: pwsh
+        run: Compress-Archive -Path artifacts/publish/* -DestinationPath artifacts/SwiftUI-Preview-Studio-Windows-x64.zip -Force
+
+      - name: Upload Windows application folder and ZIP
         uses: actions/upload-artifact@v4
         with:
           name: SwiftUI-Preview-Studio-Windows-x64
-          path: artifacts/publish/
+          path: |
+            artifacts/publish/
+            artifacts/SwiftUI-Preview-Studio-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14

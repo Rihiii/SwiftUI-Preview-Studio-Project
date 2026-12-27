@@ -5,10 +5,20 @@ Windows 10/11向けのSwiftUI風コードエディター、擬似iPhoneプレビ
 > これはApple公式のSwiftUIランタイムやiOS Simulatorではありません。対応する構文を独自パーサーで読み取り、WPFで近似表示します。
 
 ## 現在実装済み
+- Xcode風の3ペインUI（Project Navigator / Swift Editor / Canvas）
+- 実フォルダーを開いてファイルツリーを表示
+- Swiftファイルの新規作成・選択・編集・保存・名前変更・削除
+- プロジェクト内フォルダーの新規作成・名前変更・削除（右クリックメニュー）
+- iPhone 17 Pro相当の大型プレビューキャンバス、Dynamic Island、ステータス領域、タブバー、ホームインジケーター
+- ウィンドウの利用可能領域に合わせた端末プレビューの自動拡大縮小
 - WPFコードエディターと擬似iPhoneフレーム
 - Lexer / Parser / UiNodeによる基本構文解析
 - TabViewのタブ名・SF Symbols名の読み取りとタブ切り替え
-- VStack / HStack / Text / Button / Spacer の基本描画
+- VStack / HStack / ZStack / ScrollView / NavigationStack / List / Form / Section / Lazy Stack
+- Text / Button / Label / Image(SF Symbols名) / Spacer / Divider / Shapes
+- Toggle / TextField / SecureField / Slider / ProgressView / Picker / DatePicker / Stepper / TextEditor
+- LinearGradient / RadialGradient / AngularGradient / AsyncImageのプレースホルダー
+- `.ultraThinMaterial`等を検出するLiquid Glass風の半透明レイヤー、縁のハイライト、文字の反射風グラデーション
 - プレビュー内Buttonのクリックイベント
 - SwiftUIソース、XcodeGen project.yml、README、macOS GitHub Actionsを含むZIP出力
 - GitHub ActionsによるWindows x64 self-contained EXEのビルド・成果物アップロード
@@ -35,7 +45,7 @@ TabView {
 - `Spacer()`
 - `.tabItem { Label("...", systemImage: "...") }`
 
-任意のSwiftコードを実行するものではありません。未対応のView、複雑なmodifier、状態管理、画像、フォーム、ナビゲーションなどはまだ対象外です。
+任意のSwiftコードを実行するものではありません。これはSwiftUIの一部を解釈する独自プレビューエンジンです。AppleのSwiftUIランタイムと同一の描画ではなく、Liquid Glassの背面ぼかし・屈折・文字反射はWPF上の近似表現です。Swiftの状態管理、複雑なジェネリクス、ForEach、任意の式、実画像の取得、全modifierには未対応です。
 
 ## Windows版の取得
 GitHubの [Actions](https://github.com/Rihiii/SwiftUI-Preview-Studio-Project/actions) を開き、成功した **Windows Build** の実行を選び、Artifactsから `SwiftUI-Preview-Studio-Windows-x64` をダウンロードしてください。ZIPを展開し、EXEを起動します。
@@ -57,7 +67,9 @@ dotnet run --project src/SwiftUIPreviewStudio/SwiftUIPreviewStudio.csproj
 
 ## 未完了・次の開発段階
 - 実機Windows上での起動・操作テスト
-- 390 × 844 pt基準の座標レイアウト計算、余白・配置modifier
+- iPhone 17 Proの実寸に基づく座標レイアウト計算、余白・配置modifier（継続改善）
+- WPFのBackdrop Blur相当を含む、より忠実な背景サンプリング・屈折表現
+- Swift構文の拡張（ForEach、状態管理、Binding、条件分岐、カスタムView）
 - パーサーの自動テストと行・列付き診断
 - 画像、状態、入力フォーム、ナビゲーション等の追加構文
 - 生成ZIPをmacOS runnerで実際にビルドする統合テスト
