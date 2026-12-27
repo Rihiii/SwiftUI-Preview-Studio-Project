@@ -327,6 +327,16 @@ internal sealed class SwiftParser
             {
                 var destination = ParseNavigationDestination();
                 if (destination is not null) node.Children.Add(destination);
+                if (Match("label"))
+                {
+                    Match(":");
+                    if (Match("{"))
+                    {
+                        var labelNode = new UiNode { Type = "VStack", StateStore = _stateStore };
+                        ParseChildrenInto(labelNode);
+                        node.Children.Add(labelNode);
+                    }
+                }
             }
             else SkipBalancedBlock();
         }
