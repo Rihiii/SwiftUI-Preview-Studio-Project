@@ -8,5 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\SwiftUIPreviewStudio\SwiftUIPreviewStudio.csproj" />
+    <Content Include="..\\SwiftUIPreviewStudio\\native\\win-x64\\swift-tree-sitter-preview.dll"
+             Link="swift-tree-sitter-preview.dll"
+             CopyToOutputDirectory="PreserveNewest"
+             Condition="Exists('..\\SwiftUIPreviewStudio\\native\\win-x64\\swift-tree-sitter-preview.dll')" />
   </ItemGroup>
 </Project>
