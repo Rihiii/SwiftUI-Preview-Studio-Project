@@ -7,7 +7,6 @@ on:
       - feature/xcode-layout-ios-material
       - feature/swift-language-editor-foundation
       - feature/windows-app-screenshot-artifact
-      - feature/swiftui-preview-coverage
   pull_request:
     branches:
       - main
@@ -65,7 +64,6 @@ jobs:
 
       - name: Launch app and capture screenshot
         shell: pwsh
-        continue-on-error: true
         run: ./scripts/capture-windows-app-screenshot.ps1
 
       - name: Create ZIP package
