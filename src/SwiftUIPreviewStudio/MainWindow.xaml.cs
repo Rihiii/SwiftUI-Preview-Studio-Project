@@ -93,45 +93,61 @@ struct ContentView: View {
         _swiftAnalysisTimer.Start();
     }
 
-    private string BuildPreviewSource()
+    private static bool IsPathWithinProject(string root, string? path)
     {
-        if (string.IsNullOrWhiteSpace(_projectRoot) || !Directory.Exists(_projectRoot) ||
-            string.IsNullOrWhiteSpace(_currentFile) ||
-            !_currentFile.StartsWith(_projectRoot, StringComparison.OrdinalIgnoreCase))
-        {
-            _previewSourceFileCount = 1;
-            return CodeEditor.Text ?? string.Empty;
-        }
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var relative = Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(path));
+        return !Path.IsPathRooted(relative) && relative != ".." &&
+            !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
 
+    private static List<string> EnumerateProjectSwiftFiles(string root, int maximumFiles = 500)
+    {
         var excludedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            ".git", ".build", ".swiftpm", "Pods", "Carthage", "DerivedData", "node_modules"
+            ".git", ".build", ".swiftpm", "Pods", "Carthage", "DerivedData",
+            "node_modules", ".vs", "bin", "obj", "build"
         };
-        var directories = new Stack<string>();
+        var pending = new Stack<string>();
         var files = new List<string>();
-        directories.Push(_projectRoot);
+        pending.Push(root);
 
-        while (directories.Count > 0 && files.Count < 500)
+        while (pending.Count > 0 && files.Count < maximumFiles)
         {
-            var directory = directories.Pop();
+            var directory = pending.Pop();
             try
             {
                 foreach (var file in Directory.EnumerateFiles(directory, "*.swift", SearchOption.TopDirectoryOnly))
+                {
                     files.Add(file);
+                    if (files.Count >= maximumFiles) break;
+                }
 
-                foreach (var child in Directory.EnumerateDirectories(directory))
+                foreach (var child in Directory.EnumerateDirectories(directory, "*", SearchOption.TopDirectoryOnly))
                 {
                     if (!excludedFolders.Contains(Path.GetFileName(child)))
-                        directories.Push(child);
+                        pending.Push(child);
                 }
             }
             catch (UnauthorizedAccessException) { }
             catch (IOException) { }
         }
 
-        files = files.Distinct(StringComparer.OrdinalIgnoreCase)
+        return files.Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(file => file, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    private string BuildPreviewSource()
+    {
+        if (string.IsNullOrWhiteSpace(_projectRoot) || !Directory.Exists(_projectRoot) ||
+            !IsPathWithinProject(_projectRoot, _currentFile))
+        {
+            _previewSourceFileCount = 1;
+            return CodeEditor.Text ?? string.Empty;
+        }
+
+        var files = EnumerateProjectSwiftFiles(_projectRoot);
         if (files.Count == 0)
         {
             _previewSourceFileCount = 1;
@@ -297,7 +313,7 @@ struct ContentView: View {
         ProjectTree.Items.Add(root);
         AddDirectory(root, dialog.FolderName, 0);
         _currentFile = null;
-        var primarySwiftFile = Directory.EnumerateFiles(dialog.FolderName, "*.swift", SearchOption.AllDirectories)
+        var primarySwiftFile = EnumerateProjectSwiftFiles(dialog.FolderName)
             .OrderBy(file => Path.GetFileName(file).Equals("ContentView.swift", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenBy(file => file, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault();
