@@ -34,7 +34,7 @@ internal sealed class PreviewStateStore
     {
         var condition = (expression ?? string.Empty).Trim();
         if (condition.StartsWith("!")) return !EvaluateCondition(condition[1..]);
-        var comparison = Regex.Match(condition, @"^(?<name>[\\p{L}_][\\p{L}\\p{N}_]*)\\s*(?<op>==|!=|>=|<=|>|<)\\s*(?<literal>true|false|-?\\d+(?:\\.\\d+)?|\\"[^\\"]*\\")$");
+        var comparison = Regex.Match(condition, @"^(?<name>[\p{L}_][\p{L}\p{N}_]*)\s*(?<op>==|!=|>=|<=|>|<)\s*(?<literal>true|false|-?\d+(?:\.\d+)?|""[^""]*"")$");
         if (comparison.Success && _values.TryGetValue(comparison.Groups["name"].Value, out var current))
         {
             var literal = comparison.Groups["literal"].Value;
