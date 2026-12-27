@@ -467,8 +467,9 @@ struct ContentView: View {
 }
 """;
 var navigationRoot = new SwiftParser(navigationSample).Parse();
-var navigationStackNode = navigationRoot.Children[0].Children[0];
-var navigationLinkNode = navigationStackNode.Children[0].Children[1];
+var navigationStackNode = navigationRoot.Children[0];
+var navigationContent = navigationStackNode.Children[0];
+var navigationLinkNode = navigationContent.Children[1];
 Check(navigationStackNode.Type == "NavigationStack", "NavigationStack node is preserved");
 Check(navigationLinkNode.Type == "NavigationLink", "NavigationLink node is parsed");
 Check(navigationLinkNode.Children.Count == 1 && navigationLinkNode.Children[0].Children[0].Text == "Detail screen", "NavigationLink destination expands custom View");
