@@ -767,6 +767,51 @@ struct ContentView: View {
                     15, FontWeights.Medium, "#252A32", parent);
                 break;
 
+            case "EmptyView":
+                break;
+
+            case "AnyView": case "ForEach": case "GeometryReader":
+            case "Grid": case "GridRow": case "LazyVGrid": case "LazyHGrid":
+            case "ViewThatFits": case "DisclosureGroup": case "GroupBox":
+            case "ControlGroup": case "LabeledContent":
+                var genericContainer = new StackPanel
+                {
+                    Orientation = node.Type is "GridRow" or "LazyHGrid"
+                        ? Orientation.Horizontal : Orientation.Vertical,
+                    Margin = new Thickness(0, 3, 0, 8)
+                };
+                if (node.BackgroundColor is not null)
+                    genericContainer.Background = Brush(node.BackgroundColor);
+                if (node.Padding is not null)
+                    genericContainer.Margin = new Thickness(node.Padding.Value);
+                parent.Children.Add(genericContainer);
+                foreach (var child in node.Children) RenderElement(child, genericContainer);
+                if (node.Type == "LabeledContent" && !string.IsNullOrWhiteSpace(node.Text))
+                    AddText(node.Text, 13, FontWeights.SemiBold, "#252A32", genericContainer);
+                break;
+
+            case "Gauge":
+                parent.Children.Add(new ProgressBar
+                {
+                    Minimum = 0, Maximum = 100, Value = 65, Height = 8,
+                    Margin = new Thickness(0, 8, 0, 12)
+                });
+                break;
+
+            case "ContentUnavailableView":
+                AddText("▧  " + (node.Text.Length > 0 ? node.Text : "No Content"),
+                    18, FontWeights.SemiBold, "#667085", parent);
+                break;
+
+            case "ShareLink": case "EditButton": case "Link":
+                parent.Children.Add(new Button
+                {
+                    Content = node.Text.Length > 0 ? node.Text : node.Type,
+                    Padding = new Thickness(12, 8, 12, 8),
+                    Margin = new Thickness(0, 4, 0, 8)
+                });
+                break;
+
             default:
                 if (node.Children.Count > 0)
                     foreach (var child in node.Children) RenderElement(child, parent);
