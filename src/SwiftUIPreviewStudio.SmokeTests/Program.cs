@@ -372,3 +372,26 @@ Check(statefulStack.Children[3].ActionStatements.Count == 2, "Button action stat
 Check(statefulStack.StateStore?.Execute(statefulStack.Children[3].ActionStatements) == true, "Button action mutates preview state");
 Check(statefulStack.StateStore?.ResolveText("Count: \(count)") == "Count: 1", "button action updates interpolated state text");
 Check(statefulStack.StateStore?.TryGet("enabled", out var statefulEnabled) == true && statefulEnabled is true, "button action toggles bound state");
+
+
+var conditionalSwiftSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var enabled = true
+    var body: some View {
+        VStack {
+            if enabled {
+                Text("Enabled")
+            } else {
+                Text("Disabled")
+            }
+        }
+    }
+}
+""";
+var conditionalRoot = new SwiftParser(conditionalSwiftSample).Parse();
+var conditionalNode = conditionalRoot.Children[0].Children[0];
+Check(conditionalNode.Type == "Conditional", "if/else is preserved as a conditional preview node");
+Check(conditionalNode.StateStore?.EvaluateCondition(conditionalNode.ConditionExpression) == true, "boolean conditional evaluates true branch");
+Check(conditionalNode.StateStore?.Execute(new[] { "enabled.toggle()" }) == true, "conditional state can be changed by preview action");
+Check(conditionalNode.StateStore?.EvaluateCondition(conditionalNode.ConditionExpression) == false, "boolean conditional evaluates false branch after state change");
