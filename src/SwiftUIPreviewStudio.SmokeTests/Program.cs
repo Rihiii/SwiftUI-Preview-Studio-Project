@@ -478,3 +478,22 @@ navigationLinkNode.NavigationContext?.Navigate(navigationLinkNode.Children[0]);
 Check(navigationStackNode.NavigationContext?.Current is not null, "navigation context pushes destination");
 navigationStackNode.NavigationContext?.GoBack();
 Check(navigationStackNode.NavigationContext?.Current is null, "navigation context returns to root");
+
+
+var styledSample = """
+VStack(spacing: 12) {
+    Text("Animated heading")
+        .font(.title)
+        .bold()
+        .italic()
+        .multilineTextAlignment(.center)
+        .padding()
+        .animation(.easeInOut(duration: 0.3), value: title)
+}
+""";
+var styledRoot = new SwiftParser(styledSample).Parse();
+var styledText = styledRoot.Children[0].Children[0];
+Check(styledText.IsBold && styledText.IsItalic, "bold and italic text modifiers are parsed");
+Check(styledText.TextAlignment == "center", "multiline text alignment is parsed");
+Check(styledText.Padding == 16, "empty padding modifier uses SwiftUI default spacing");
+Check(styledText.AnimationDurationMs == 300, "animation duration is parsed in milliseconds");
