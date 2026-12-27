@@ -29,6 +29,10 @@ internal sealed class UiNode
     public List<object?> InlineItems { get; } = new();
     public int? RangeStart { get; set; }
     public int? RangeEndExclusive { get; set; }
+    public int GridItemCount { get; set; }
+    public List<string> GradientColors { get; } = new();
+    public string? StrokeColor { get; set; }
+    public double? StrokeWidth { get; set; }
     public Dictionary<string, object?> LocalState { get; } = new(StringComparer.Ordinal);
     public PreviewNavigationContext? NavigationContext { get; set; }
     public List<string> ActionStatements { get; } = new();
