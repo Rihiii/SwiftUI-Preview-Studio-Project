@@ -108,4 +108,51 @@ Check(gradientRoot.Children[0].Children[0].Type == "LinearGradient", "LinearGrad
 Check(gradientRoot.Children[0].Children[1].FontSize == 42, "system font size modifier parsed");
 Check(SwiftCodeGenerator.Generate(gradientRoot).Contains("LinearGradient(colors:"), "gradient exported to Swift");
 
+
+var advancedBuilderSample = """
+VStack {
+    if isSignedIn {
+        Text("Welcome")
+    } else {
+        Text("Sign in")
+    }
+    ForEach(items) { item in
+        HStack {
+            Image(systemName: "star.fill")
+            Text(item.title)
+        }
+    }
+    Text("""
+        Multiline
+        Swift string
+        """)
+}
+""";
+var advancedBuilderRoot = new SwiftParser(advancedBuilderSample).Parse();
+var advancedStack = advancedBuilderRoot.Children[0];
+Check(advancedStack.Type == "VStack", "advanced ViewBuilder root parsed");
+Check(advancedStack.Children.Count == 4, "nested if/else and ForEach content preserved");
+Check(advancedStack.Children[0].Text == "Welcome", "if branch view parsed");
+Check(advancedStack.Children[1].Text == "Sign in", "else branch view parsed");
+Check(advancedStack.Children[2].Type == "HStack", "ForEach item container parsed");
+Check(advancedStack.Children[3].Text.Contains("Multiline"), "multiline Swift string parsed");
+
+var extendedComponentsSample = """
+NavigationStack {
+    GeometryReader { proxy in
+        ScrollView {
+            LazyVGrid(columns: columns) {
+                ForEach(items) { item in
+                    ContentUnavailableView("No Items", systemImage: "tray")
+                }
+            }
+        }
+    }
+}
+""";
+var extendedComponentsRoot = new SwiftParser(extendedComponentsSample).Parse();
+Check(extendedComponentsRoot.Children[0].Type == "NavigationStack", "NavigationStack root parsed");
+Check(extendedComponentsRoot.Children[0].Children[0].Type == "GeometryReader", "GeometryReader parsed");
+Check(extendedComponentsRoot.Children[0].Children[0].Children[0].Type == "ScrollView", "ScrollView parsed");
+
 Console.WriteLine("All parser/generator smoke tests passed.");
