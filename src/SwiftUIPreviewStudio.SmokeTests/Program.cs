@@ -156,4 +156,6 @@ Check(extendedComponentsRoot.Children[0].Type == "NavigationStack", "NavigationS
 Check(extendedComponentsRoot.Children[0].Children[0].Type == "GeometryReader", "GeometryReader parsed");
 Check(extendedComponentsRoot.Children[0].Children[0].Children[0].Type == "ScrollView", "ScrollView parsed");
 
+Check(SwiftLanguageHighlighting.LoadDefinition().Name == "Swift", "Swift Xcode-style syntax definition loads");
+
 Console.WriteLine("All parser/generator smoke tests passed.");
