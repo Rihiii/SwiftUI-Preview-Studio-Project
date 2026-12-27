@@ -229,8 +229,17 @@ internal sealed class SwiftParser
             var expanded = ParseView();
             _index = callerIndex;
             _expandingCustomViews.Remove(type);
-            ParseModifiers(expanded);
-            return expanded;
+            var customWrapper = new UiNode
+            {
+                Type = "CustomView",
+                StateStore = _stateStore,
+                NavigationContext = _activeNavigationContext
+            };
+            foreach (var argument in node.LocalState)
+                customWrapper.LocalState[argument.Key] = argument.Value;
+            customWrapper.Children.Add(expanded);
+            ParseModifiers(customWrapper);
+            return customWrapper;
         }
 
         if (Match("{"))
@@ -293,6 +302,26 @@ internal sealed class SwiftParser
             {
                 Advance();
                 node.BindingKey = Advance().Value;
+                continue;
+            }
+            if (depth == 1 && !Supported.Contains(node.Type) &&
+                Current.Kind == TokenKind.Identifier && PeekToken(1).Value == ":")
+            {
+                var argumentName = Advance().Value;
+                Advance();
+                if (Current.Kind == TokenKind.String)
+                    node.LocalState[argumentName] = Advance().Value;
+                else if (Current.Kind == TokenKind.Number &&
+                    double.TryParse(Current.Value, System.Globalization.NumberStyles.Any,
+                        System.Globalization.CultureInfo.InvariantCulture, out var argumentNumber))
+                {
+                    node.LocalState[argumentName] = int.TryParse(Current.Value, out var argumentInteger)
+                        ? (object)argumentInteger : argumentNumber;
+                    Advance();
+                }
+                else if (Current.Value is "true" or "false")
+                    node.LocalState[argumentName] = Advance().Value == "true";
+                gotPrimaryString = true;
                 continue;
             }
             if (depth == 1 && node.Type == "ForEach" && node.CollectionKey is null &&
