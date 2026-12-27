@@ -34,6 +34,8 @@ internal sealed class UiNode
     public List<string> GradientColors { get; } = new();
     public string? StrokeColor { get; set; }
     public double? StrokeWidth { get; set; }
+    public double? MinimumValue { get; set; }
+    public double? MaximumValue { get; set; }
     public Dictionary<string, object?> LocalState { get; } = new(StringComparer.Ordinal);
     public PreviewNavigationContext? NavigationContext { get; set; }
     public List<string> ActionStatements { get; } = new();
