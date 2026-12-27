@@ -616,7 +616,41 @@ struct ContentView: View {
             return;
         }
 
+        var beforeCount = parent.Children.Count;
         RenderElementCore(node, parent);
+        var rendered = parent.Children.Cast<UIElement>().Skip(beforeCount).ToList();
+        if (rendered.Count == 0) return;
+
+        var needsLayoutWrapper = node.BackgroundColor is not null || node.Padding is not null ||
+            node.Width is not null || node.Height is not null || node.Opacity is not null ||
+            node.CornerRadius is not null;
+        if (!needsLayoutWrapper) return;
+
+        foreach (var element in rendered) parent.Children.Remove(element);
+        UIElement content;
+        if (rendered.Count == 1)
+        {
+            content = rendered[0];
+        }
+        else
+        {
+            var contentStack = new StackPanel();
+            foreach (var element in rendered) contentStack.Children.Add(element);
+            content = contentStack;
+        }
+
+        var wrapper = new Border
+        {
+            Child = content,
+            Background = node.BackgroundColor is null ? null : Brush(node.BackgroundColor),
+            Padding = new Thickness(node.Padding ?? 0),
+            CornerRadius = new CornerRadius(node.CornerRadius ?? 0),
+            Width = node.Width ?? double.NaN,
+            Height = node.Height ?? double.NaN,
+            Opacity = node.Opacity ?? 1,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        parent.Children.Add(wrapper);
     }
 
     private void RenderElementCore(UiNode node, Panel parent)
@@ -683,15 +717,27 @@ struct ContentView: View {
             case "ScrollView": case "NavigationStack": case "NavigationSplitView":
             case "List": case "Form": case "Section": case "Group":
             case "LazyVStack": case "LazyHStack":
-                var stack = new StackPanel
-                {
-                    Orientation = node.Type is "HStack" or "LazyHStack" or "GridRow" or "LazyHGrid"
-                        ? Orientation.Horizontal : Orientation.Vertical,
-                    Margin = new Thickness(0, 0, 0, node.Spacing ?? 10)
-                };
+                var orientation = node.Type is "HStack" or "LazyHStack" or "GridRow" or "LazyHGrid"
+                    ? Orientation.Horizontal : Orientation.Vertical;
+                var stack = new StackPanel { Orientation = orientation };
                 parent.Children.Add(stack);
-                foreach (var child in node.Children) RenderElement(child, stack);
-                if (node.Padding is not null) stack.Margin = new Thickness(node.Padding.Value);
+                var renderedChildren = new List<FrameworkElement>();
+                foreach (var child in node.Children)
+                {
+                    var childStart = stack.Children.Count;
+                    RenderElement(child, stack);
+                    renderedChildren.AddRange(stack.Children.Cast<UIElement>()
+                        .Skip(childStart).OfType<FrameworkElement>());
+                }
+                var spacing = node.Spacing ?? 8;
+                for (var childIndex = 0; childIndex < renderedChildren.Count - 1; childIndex++)
+                {
+                    var element = renderedChildren[childIndex];
+                    var margin = element.Margin;
+                    element.Margin = orientation == Orientation.Vertical
+                        ? new Thickness(margin.Left, margin.Top, margin.Right, margin.Bottom + spacing)
+                        : new Thickness(margin.Left, margin.Top, margin.Right + spacing, margin.Bottom);
+                }
                 break;
 
             case "LinearGradient": case "RadialGradient": case "AngularGradient":
