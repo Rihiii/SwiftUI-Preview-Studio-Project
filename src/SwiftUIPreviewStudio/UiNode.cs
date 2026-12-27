@@ -12,6 +12,11 @@ internal sealed class UiNode
     public double? FontSize { get; set; }
     public double? CornerRadius { get; set; }
     public double? Height { get; set; }
+    public double? Width { get; set; }
+    public double? Spacing { get; set; }
+    public double? Padding { get; set; }
+    public double? Opacity { get; set; }
+    public int? LineLimit { get; set; }
     public bool IsGlass { get; set; }
     public List<UiNode> Children { get; } = new();
     public bool IsTabView => Type == "TabView";
