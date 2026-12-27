@@ -728,3 +728,29 @@ Check(buttonBuilderStack.Children[0].Children[0].Type == "Label", "closure-first
 Check(buttonBuilderStack.Children[1].Type == "Button", "action: and label: Button initializer is parsed");
 Check(buttonBuilderStack.Children[1].ActionStatements.Count == 1, "action: closure body is captured inside Button initializer");
 Check(buttonBuilderStack.Children[1].Children[0].Text == "Add two", "label: closure content is parsed inside Button initializer");
+
+
+var boundControlsSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var secret = "initial"
+    @State private var notes = "Draft"
+    @State private var progress = 0.4
+    var body: some View {
+        Form {
+            SecureField("Password", text: $secret)
+            TextEditor(text: $notes)
+            ProgressView(value: progress, total: 1)
+            Slider(value: $progress, in: 0...1)
+            DatePicker("Date", selection: $selectedDate)
+        }
+    }
+}
+""";
+var boundControlsRoot = new SwiftParser(boundControlsSample).Parse();
+var boundControls = boundControlsRoot.Children[0].Children[0].Children;
+Check(boundControls[0].Type == "SecureField" && boundControls[0].BindingKey == "secret", "SecureField binding is parsed");
+Check(boundControls[1].Type == "TextEditor" && boundControls[1].BindingKey == "notes", "TextEditor binding is parsed");
+Check(boundControls[2].Type == "ProgressView" && boundControls[2].BindingKey == "progress", "ProgressView state key is parsed");
+Check(boundControls[3].Type == "Slider" && boundControls[3].BindingKey == "progress", "Slider state key is parsed");
+Check(boundControls[4].Type == "DatePicker" && boundControls[4].BindingKey == "selectedDate", "DatePicker binding is parsed");
