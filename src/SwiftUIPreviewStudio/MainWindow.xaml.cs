@@ -236,6 +236,8 @@ struct ContentView: View {
         var analysis = AnalyzeCurrentSwiftSource();
         PreviewContent.Children.Clear();
         PreviewTabBar.Children.Clear();
+        PreviewTabBarRow.Height = new GridLength(0);
+        PreviewTabBarContainer.Visibility = Visibility.Collapsed;
 
         if (!analysis.IsAvailable)
         {
