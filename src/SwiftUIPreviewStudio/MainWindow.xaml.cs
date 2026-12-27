@@ -1046,7 +1046,11 @@ struct ContentView: View {
 
             case "ForEach":
                 IReadOnlyList<object?> loopItems = node.InlineItems;
-                if (node.InlineItems.Count == 0 && node.CollectionKey is not null)
+                if (node.InlineItems.Count == 0 && node.RangeStart is int rangeStart &&
+                    node.RangeEndExclusive is int rangeEnd && rangeEnd > rangeStart)
+                    loopItems = Enumerable.Range(rangeStart, Math.Min(rangeEnd - rangeStart, 1000))
+                        .Cast<object?>().ToList();
+                else if (node.InlineItems.Count == 0 && node.CollectionKey is not null)
                     node.StateStore?.TryGetCollection(node.CollectionKey, out loopItems);
                 object? previousItem = null;
                 var hadPreviousItem = node.StateStore is not null &&
@@ -1064,9 +1068,11 @@ struct ContentView: View {
                 break;
 
             case "Conditional":
+                var conditionalStart = parent.Children.Count;
                 var branchIndex = node.StateStore?.EvaluateCondition(node.ConditionExpression) == true ? 0 : 1;
                 if (branchIndex < node.Children.Count)
                     RenderElement(node.Children[branchIndex], parent);
+                ApplyPreviewAnimation(node, parent.Children.Cast<UIElement>().Skip(conditionalStart));
                 break;
 
             case "EmptyView":
