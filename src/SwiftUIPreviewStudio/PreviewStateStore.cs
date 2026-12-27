@@ -9,7 +9,7 @@ namespace SwiftUIPreviewStudio;
 /// </summary>
 internal sealed class PreviewStateStore
 {
-    private static readonly Regex Interpolation = new(@"\\\((?<name>[\p{L}_][\p{L}\p{N}_]*)\)", RegexOptions.Compiled);
+    private static readonly Regex Interpolation = new(@"\\\((?<name>[\p{L}_][\p{L}\p{N}_]*(?:\.[\p{L}_][\p{L}\p{N}_]*)*)\)", RegexOptions.Compiled);
     private readonly Dictionary<string, object?> _values = new(StringComparer.Ordinal);
 
     public IReadOnlyDictionary<string, object?> Values => _values;
@@ -21,11 +21,41 @@ internal sealed class PreviewStateStore
 
     public bool TryGet(string name, out object? value) => _values.TryGetValue(name, out value);
 
+    public bool TryGetCollection(string name, out IReadOnlyList<object?> values)
+    {
+        if (_values.TryGetValue(name, out var value) && value is IEnumerable<object?> items)
+        {
+            values = items.ToList();
+            return true;
+        }
+        values = Array.Empty<object?>();
+        return false;
+    }
+
+    public void Remove(string name) => _values.Remove(name);
+
+    private bool TryResolveExpression(string expression, out object? value)
+    {
+        var parts = expression.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0 || !_values.TryGetValue(parts[0], out value)) return false;
+        for (var i = 1; i < parts.Length; i++)
+        {
+            if (value is IReadOnlyDictionary<string, object?> readOnly && readOnly.TryGetValue(parts[i], out var next))
+                value = next;
+            else if (value is IDictionary<string, object?> dictionary && dictionary.TryGetValue(parts[i], out next))
+                value = next;
+            else { value = null; return false; }
+        }
+        return true;
+    }
+
     public string ResolveText(string? template)
     {
         if (string.IsNullOrEmpty(template)) return string.Empty;
+        if (TryResolveExpression(template.Trim(), out var direct))
+            return Convert.ToString(direct, CultureInfo.InvariantCulture) ?? "";
         return Interpolation.Replace(template, match =>
-            _values.TryGetValue(match.Groups["name"].Value, out var value)
+            TryResolveExpression(match.Groups["name"].Value, out var value)
                 ? Convert.ToString(value, CultureInfo.InvariantCulture) ?? ""
                 : match.Value);
     }
@@ -42,7 +72,7 @@ internal sealed class PreviewStateStore
             {
                 "true" => true,
                 "false" => false,
-                _ when literal.StartsWith("\\\"") => literal[1..^1],
+                _ when literal.StartsWith("\"") => literal[1..^1],
                 _ when double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) => number,
                 _ => literal
             };
