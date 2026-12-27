@@ -29,6 +29,8 @@ internal sealed class SwiftParser
     private readonly string _source;
     private readonly List<Token> _tokens;
     private readonly PreviewStateStore _stateStore = new();
+    private readonly Dictionary<string, int> _customViewBodies = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expandingCustomViews = new(StringComparer.Ordinal);
     private int _index;
 
     public SwiftParser(string source)
@@ -36,6 +38,7 @@ internal sealed class SwiftParser
         _source = source ?? string.Empty;
         _tokens = new SwiftLexer(_source).Tokenize();
         ParseStateDeclarations();
+        IndexCustomViews();
     }
 
     private void ParseStateDeclarations()
@@ -86,6 +89,41 @@ internal sealed class SwiftParser
             if (value is not null) _stateStore.Set(name, value);
         }
     }
+
+    private void IndexCustomViews()
+    {
+        for (var i = 0; i + 2 < _tokens.Count; i++)
+        {
+            if (_tokens[i].Value != "struct" || _tokens[i + 1].Kind != TokenKind.Identifier) continue;
+
+            var name = _tokens[i + 1].Value;
+            var headerEnd = i + 2;
+            while (headerEnd < _tokens.Count && _tokens[headerEnd].Value != "{" &&
+                   _tokens[headerEnd].Kind != TokenKind.End)
+                headerEnd++;
+            if (headerEnd >= _tokens.Count || !_tokens.Skip(i + 2).Take(headerEnd - i - 2)
+                    .Any(token => token.Value == "View"))
+                continue;
+
+            var depth = 1;
+            for (var j = headerEnd + 1; j + 5 < _tokens.Count && depth > 0; j++)
+            {
+                if (_tokens[j].Value == "var" && _tokens[j + 1].Value == "body" &&
+                    _tokens[j + 2].Value == ":" && _tokens[j + 3].Value == "some" &&
+                    _tokens[j + 4].Value == "View" && _tokens[j + 5].Value == "{")
+                {
+                    _customViewBodies[name] = j + 6;
+                    break;
+                }
+
+                if (_tokens[j].Value == "{") depth++;
+                else if (_tokens[j].Value == "}") depth--;
+            }
+        }
+    }
+
+    private bool IsKnownViewType(string name)
+        => Supported.Contains(name) || _customViewBodies.ContainsKey(name);
 
     private List<string> ReadActionStatements()
     {
@@ -139,7 +177,7 @@ internal sealed class SwiftParser
             if (bodyCandidates.Count > 0) _index = bodyCandidates[^1];
         }
         while (Current.Kind != TokenKind.End &&
-               !(Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value)))
+               !(Current.Kind == TokenKind.Identifier && IsKnownViewType(Current.Value)))
             _index++;
         if (Current.Kind == TokenKind.End)
             throw Error("対応しているSwiftUI Viewが見つかりません。Text / VStack / ZStack / TabViewなどを使用してください。");
@@ -158,12 +196,33 @@ internal sealed class SwiftParser
     private UiNode ParseView()
     {
         var type = Expect(TokenKind.Identifier).Value;
-        if (!Supported.Contains(type)) throw Error($"未対応のViewです: {type}");
+        var isCustomView = !Supported.Contains(type) && _customViewBodies.ContainsKey(type);
+        if (!Supported.Contains(type) && !isCustomView) throw Error($"未対応のViewです: {type}");
         var node = new UiNode { Type = type, StateStore = _stateStore };
 
         if (Match("("))
         {
             ReadArguments(node);
+        }
+
+        if (isCustomView)
+        {
+            if (!_expandingCustomViews.Add(type))
+                throw Error($"カスタムViewの再帰参照を検出しました: {type}");
+            var callerIndex = _index;
+            _index = _customViewBodies[type];
+            while (Current.Kind != TokenKind.End && !IsKnownViewType(Current.Value)) Advance();
+            if (Current.Kind == TokenKind.End)
+            {
+                _index = callerIndex;
+                _expandingCustomViews.Remove(type);
+                throw Error($"カスタムViewのbodyを読み取れません: {type}");
+            }
+            var expanded = ParseView();
+            _index = callerIndex;
+            _expandingCustomViews.Remove(type);
+            ParseModifiers(expanded);
+            return expanded;
         }
 
         if (Match("{"))
@@ -309,7 +368,7 @@ internal sealed class SwiftParser
             {
                 parent.Children.Add(ParseConditional());
             }
-            else if (Current.Kind == TokenKind.Identifier && Supported.Contains(Current.Value))
+            else if (Current.Kind == TokenKind.Identifier && IsKnownViewType(Current.Value))
             {
                 parent.Children.Add(ParseView());
             }
