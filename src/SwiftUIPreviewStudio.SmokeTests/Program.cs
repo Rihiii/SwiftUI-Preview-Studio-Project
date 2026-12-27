@@ -698,3 +698,33 @@ var sliderNode = sliderRoot.Children[0].Children[0];
 Check(sliderNode.Type == "Slider" && sliderNode.BindingKey == "amount", "Slider state binding is parsed");
 Check(sliderNode.MinimumValue == 0 && sliderNode.MaximumValue == 1, "Slider range bounds are parsed");
 Check(sliderNode.StateStore?.TryGet("amount", out var sliderInitial) == true && Convert.ToDouble(sliderInitial) == 0.25, "Slider initial state value is loaded");
+
+
+var buttonBuilderSample = """
+import SwiftUI
+struct ContentView: View {
+    @State private var count = 0
+    var body: some View {
+        VStack {
+            Button {
+                count += 1
+            } label: {
+                Label("Add one", systemImage: "plus")
+            }
+            Button(action: {
+                count += 2
+            }, label: {
+                Text("Add two")
+            })
+        }
+    }
+}
+""";
+var buttonBuilderRoot = new SwiftParser(buttonBuilderSample).Parse();
+var buttonBuilderStack = buttonBuilderRoot.Children[0];
+Check(buttonBuilderStack.Children[0].Type == "Button", "closure-first Button syntax is parsed");
+Check(buttonBuilderStack.Children[0].ActionStatements.Count == 1, "closure-first Button action is captured");
+Check(buttonBuilderStack.Children[0].Children[0].Type == "Label", "closure-first Button label view is parsed");
+Check(buttonBuilderStack.Children[1].Type == "Button", "action: and label: Button initializer is parsed");
+Check(buttonBuilderStack.Children[1].ActionStatements.Count == 1, "action: closure body is captured inside Button initializer");
+Check(buttonBuilderStack.Children[1].Children[0].Text == "Add two", "label: closure content is parsed inside Button initializer");
