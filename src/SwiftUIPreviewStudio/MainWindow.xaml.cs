@@ -631,8 +631,8 @@ struct ContentView: View {
                     Padding = new Thickness(18, 11, 18, 11),
                     Margin = new Thickness(0, 5, 0, 9),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Background = Brush("#087AFF"),
-                    Foreground = Brushes.White,
+                    Background = Brush(node.BackgroundColor ?? "#087AFF"),
+                    Foreground = Brush(node.ForegroundColor ?? "#FFFFFF"),
                     BorderThickness = new Thickness(0),
                     FontSize = 14,
                     Cursor = System.Windows.Input.Cursors.Hand
@@ -670,12 +670,13 @@ struct ContentView: View {
             case "LazyVStack": case "LazyHStack":
                 var stack = new StackPanel
                 {
-                    Orientation = node.Type is "HStack" or "LazyHStack"
+                    Orientation = node.Type is "HStack" or "LazyHStack" or "GridRow" or "LazyHGrid"
                         ? Orientation.Horizontal : Orientation.Vertical,
-                    Margin = new Thickness(0, 0, 0, 10)
+                    Margin = new Thickness(0, 0, 0, node.Spacing ?? 10)
                 };
                 parent.Children.Add(stack);
                 foreach (var child in node.Children) RenderElement(child, stack);
+                if (node.Padding is not null) stack.Margin = new Thickness(node.Padding.Value);
                 break;
 
             case "LinearGradient": case "RadialGradient": case "AngularGradient":
