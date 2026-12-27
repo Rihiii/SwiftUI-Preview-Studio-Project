@@ -774,3 +774,29 @@ Check(boundControls[1].Type == "TextEditor" && boundControls[1].BindingKey == "n
 Check(boundControls[2].Type == "ProgressView" && boundControls[2].BindingKey == "progress", "ProgressView state key is parsed");
 Check(boundControls[3].Type == "Slider" && boundControls[3].BindingKey == "progress", "Slider state key is parsed");
 Check(boundControls[4].Type == "DatePicker" && boundControls[4].BindingKey == "selectedDate", "DatePicker binding is parsed");
+
+
+var navigationLabelSample = """
+import SwiftUI
+struct DetailView: View {
+    var body: some View { Text("Destination") }
+}
+struct ContentView: View {
+    var body: some View {
+        NavigationStack {
+            NavigationLink {
+                DetailView()
+            } label: {
+                Label("Open detail", systemImage: "arrow.right")
+            }
+        }
+    }
+}
+""";
+var navigationLabelRoot = new SwiftParser(navigationLabelSample).Parse();
+var navigationLabelStack = navigationLabelRoot.Children[0].Children[0];
+var navigationLabelNode = navigationLabelStack.Children[0];
+Check(navigationLabelNode.Type == "NavigationLink", "closure-based NavigationLink node is parsed");
+Check(navigationLabelNode.Children.Count == 2, "NavigationLink keeps destination and label as separate nodes");
+Check(navigationLabelNode.Children[0].Type == "CustomView", "NavigationLink destination custom View is expanded");
+Check(navigationLabelNode.Children[1].Children[0].Type == "Label", "NavigationLink label ViewBuilder is parsed");
