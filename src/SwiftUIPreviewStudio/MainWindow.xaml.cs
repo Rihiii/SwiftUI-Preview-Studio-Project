@@ -28,6 +28,8 @@ public partial class MainWindow : Window
     private SwiftSourceAnalysisResult? _lastSwiftAnalysis;
     private string? _lastAnalyzedSource;
     private int _previewSourceFileCount = 1;
+    private readonly List<UiNode> _safeAreaBackgroundNodes = new();
+    private bool _phoneBackgroundIsDark;
     private bool _previewUsesDarkCanvas;
 
     private const string SampleCode = """
@@ -622,6 +624,7 @@ struct ContentView: View {
         {
             PreviewTabBarRow.Height = new GridLength(0);
             PreviewTabBarContainer.Visibility = Visibility.Collapsed;
+            ConfigureSafeAreaBackground(root);
             RenderChildren(root);
             return;
         }
@@ -646,7 +649,9 @@ struct ContentView: View {
                 }));
         }
 
-        RenderChildren(root.Children[Math.Clamp(_selectedTab, 0, root.Children.Count - 1)]);
+        var selectedContent = root.Children[Math.Clamp(_selectedTab, 0, root.Children.Count - 1)];
+        ConfigureSafeAreaBackground(selectedContent);
+        RenderChildren(selectedContent);
     }
 
     private static Button CreateTabButton(string icon, string title, bool selected, Action onClick)
@@ -683,6 +688,79 @@ struct ContentView: View {
         // Render the root container itself so its spacing, padding, background
         // and other modifiers are applied instead of flattening away its layout.
         RenderElement(node, PreviewContent);
+    }
+
+    private UiNode? FindSafeAreaBackground(UiNode node)
+    {
+        if (node.Type == "Conditional")
+        {
+            var branch = node.StateStore?.EvaluateCondition(node.ConditionExpression) == true ? 0 : 1;
+            return branch < node.Children.Count ? FindSafeAreaBackground(node.Children[branch]) : null;
+        }
+
+        if (node.IgnoresSafeArea &&
+            (node.Type is "LinearGradient" or "RadialGradient" or "AngularGradient" or "Color" ||
+             node.BackgroundColor is not null))
+            return node;
+
+        foreach (var child in node.Children)
+        {
+            var found = FindSafeAreaBackground(child);
+            if (found is not null) return found;
+        }
+        return null;
+    }
+
+    private static bool IsDarkColor(string value)
+    {
+        try
+        {
+            var color = (Color)ColorConverter.ConvertFromString(value);
+            var luminance = 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B;
+            return luminance < 150;
+        }
+        catch { return true; }
+    }
+
+    private void ConfigureSafeAreaBackground(UiNode contentRoot)
+    {
+        _safeAreaBackgroundNodes.Clear();
+        var background = FindSafeAreaBackground(contentRoot);
+        if (background is null)
+        {
+            PhoneScreenClip.Background = Brush("#F5F5F7");
+            StatusBarBackground.Background = Brush("#F5F5F7");
+            PreviewScrollViewer.Background = Brush("#F5F5F7");
+            HomeIndicatorContainer.Background = Brushes.White;
+            StatusClock.Foreground = Brush("#17191D");
+            StatusIndicators.Foreground = Brush("#17191D");
+            HomeIndicatorContainer.BorderBrush = Brushes.Transparent;
+            return;
+        }
+
+        _safeAreaBackgroundNodes.Add(background);
+        Brush fullScreenBrush = background.Type switch
+        {
+            "LinearGradient" or "RadialGradient" or "AngularGradient" => CreateGradientBrush(background),
+            "Color" => Brush(background.ForegroundColor ?? background.BackgroundColor ?? "#2874C8"),
+            _ when background.BackgroundColor is not null => Brush(background.BackgroundColor),
+            _ => Brush("#2874C8")
+        };
+        PhoneScreenClip.Background = fullScreenBrush;
+        StatusBarBackground.Background = Brushes.Transparent;
+        PreviewScrollViewer.Background = Brushes.Transparent;
+        HomeIndicatorContainer.Background = Brushes.Transparent;
+
+        _phoneBackgroundIsDark = background.Type is "LinearGradient" or "RadialGradient" or "AngularGradient"
+            ? background.GradientColors.Count == 0 || background.GradientColors.Any(IsDarkColor)
+            : background.Type == "Color"
+                ? IsDarkColor(background.ForegroundColor ?? background.BackgroundColor ?? "#2874C8")
+                : IsDarkColor(background.BackgroundColor ?? "#2874C8");
+        var statusForeground = _phoneBackgroundIsDark ? Brushes.White : Brush("#17191D");
+        StatusClock.Foreground = statusForeground;
+        StatusIndicators.Foreground = statusForeground;
+        HomeIndicatorContainer.BorderBrush = Brushes.Transparent;
+        HomeIndicatorContainer.Child = null;
     }
 
     private static bool ContainsDarkGradient(UiNode node)
@@ -733,6 +811,8 @@ struct ContentView: View {
 
     private void RenderElement(UiNode node, Panel parent)
     {
+        if (_safeAreaBackgroundNodes.Contains(node)) return;
+
         if (node.IsGlass)
         {
             var glass = new Border
