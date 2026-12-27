@@ -294,7 +294,21 @@ struct ContentView: View {
         };
         ProjectTree.Items.Add(root);
         AddDirectory(root, dialog.FolderName, 0);
-        StatusText.Text = "Project opened: " + dialog.FolderName;
+        _currentFile = null;
+        var primarySwiftFile = Directory.EnumerateFiles(dialog.FolderName, "*.swift", SearchOption.AllDirectories)
+            .OrderBy(file => Path.GetFileName(file).Equals("ContentView.swift", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(file => file, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+        if (primarySwiftFile is not null)
+        {
+            OpenCreatedFile(primarySwiftFile);
+            StatusText.Text = $"Project opened · {Path.GetFileName(primarySwiftFile)} · all Swift files are available to preview";
+        }
+        else
+        {
+            CodeEditor.Text = string.Empty;
+            StatusText.Text = "Project opened · No .swift source files found";
+        }
     }
 
     private void AddDirectory(TreeViewItem parent, string path, int depth)
