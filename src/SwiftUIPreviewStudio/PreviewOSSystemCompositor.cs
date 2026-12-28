@@ -11,26 +11,10 @@ namespace SwiftUIPreviewStudio;
 internal sealed class PreviewOSSystemCompositor
 {
     internal const double TabBarHeight = 58;
-    public void DrawHomeScreen(DrawingContext dc, double width, double height)
+    public void DrawHomeScreen(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
     {
         var bounds = new Rect(0, 0, width, height);
-        var background = new LinearGradientBrush(
-            Color.FromRgb(20, 34, 66),
-            Color.FromRgb(66, 74, 138),
-            72);
-        dc.DrawRectangle(background, null, bounds);
-
-        var glow = new RadialGradientBrush
-        {
-            Center = new Point(0.78, 0.12),
-            GradientOrigin = new Point(0.78, 0.12),
-            RadiusX = 0.82,
-            RadiusY = 0.56,
-            MappingMode = BrushMappingMode.RelativeToBoundingBox
-        };
-        glow.GradientStops.Add(new GradientStop(Color.FromArgb(145, 95, 177, 255), 0));
-        glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 95, 177, 255), 1));
-        dc.DrawRectangle(glow, null, bounds);
+        PreviewOSLiquidGlass.DrawWallpaper(dc, bounds);
 
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
         var date = DateTime.Now.ToString("M月d日 dddd", CultureInfo.CurrentCulture);
@@ -41,12 +25,7 @@ internal sealed class PreviewOSSystemCompositor
             Colors.White, 46 * scale, false, TextAlignment.Left);
 
         var widget = new Rect(16 * scale, 178 * scale, width - 32 * scale, 91 * scale);
-        var widgetBrush = new LinearGradientBrush(
-            Color.FromArgb(205, 255, 255, 255),
-            Color.FromArgb(90, 210, 224, 255), 35);
-        dc.DrawRoundedRectangle(widgetBrush,
-            new Pen(new SolidColorBrush(Color.FromArgb(90, 255, 255, 255)), 1),
-            widget, 20 * scale, 20 * scale);
+        PreviewOSLiquidGlass.DrawPanel(dc, widget, 20 * scale, 1.15);
         DrawText(dc, "PREVIEWOS", new Rect(widget.X + 15 * scale, widget.Y + 11 * scale,
             widget.Width - 30 * scale, 16 * scale), Color.FromRgb(49, 62, 92),
             9 * scale, true, TextAlignment.Left);
@@ -58,17 +37,29 @@ internal sealed class PreviewOSSystemCompositor
                 widget.Width - 30 * scale, 17 * scale),
             Color.FromRgb(62, 75, 104), 9 * scale, false, TextAlignment.Left);
 
-        var icons = new (string Title, string Glyph, Color Color)[]
-        {
-            ("Preview", "P", Color.FromRgb(0, 122, 255)),
-            ("Calendar", "28", Color.FromRgb(255, 255, 255)),
-            ("Photos", "✿", Color.FromRgb(255, 255, 255)),
-            ("Settings", "⚙", Color.FromRgb(115, 125, 145)),
-            ("Safari", "◉", Color.FromRgb(45, 150, 245)),
-            ("Files", "▤", Color.FromRgb(74, 165, 245)),
-            ("Music", "♫", Color.FromRgb(238, 78, 112)),
-            ("Camera", "◉", Color.FromRgb(58, 64, 75))
-        };
+        var icons = runtime.HomeScreenPage == 0
+            ? new (string Title, string Glyph, Color Color)[]
+            {
+                ("Preview", "P", Color.FromRgb(0, 122, 255)),
+                ("Calendar", "28", Color.FromRgb(255, 255, 255)),
+                ("Photos", "✿", Color.FromRgb(255, 255, 255)),
+                ("Settings", "⚙", Color.FromRgb(115, 125, 145)),
+                ("Safari", "◉", Color.FromRgb(45, 150, 245)),
+                ("Files", "▤", Color.FromRgb(74, 165, 245)),
+                ("Music", "♫", Color.FromRgb(238, 78, 112)),
+                ("Camera", "◉", Color.FromRgb(58, 64, 75))
+            }
+            : new (string Title, string Glyph, Color Color)[]
+            {
+                ("Clock", "◷", Color.FromRgb(35, 40, 50)),
+                ("Calculator", "＋", Color.FromRgb(75, 82, 96)),
+                ("Notes", "▤", Color.FromRgb(255, 205, 66)),
+                ("Music", "♫", Color.FromRgb(238, 78, 112)),
+                ("Safari", "◉", Color.FromRgb(45, 150, 245)),
+                ("Files", "▤", Color.FromRgb(74, 165, 245)),
+                ("Photos", "✿", Color.FromRgb(255, 255, 255)),
+                ("Settings", "⚙", Color.FromRgb(115, 125, 145))
+            };
         var tile = 52 * scale;
         var columnGap = Math.Max(12 * scale, (width - 4 * tile - 42 * scale) / 3);
         var firstX = 21 * scale;
@@ -86,11 +77,14 @@ internal sealed class PreviewOSSystemCompositor
                 TextAlignment.Center);
         }
 
+        var pageDots = new Rect(width / 2 - 16 * scale, height - 126 * scale, 32 * scale, 8 * scale);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(runtime.HomeScreenPage == 0 ? (byte)255 : (byte)90, 255, 255, 255)),
+            null, new Point(pageDots.X + 7 * scale, pageDots.Y + 4 * scale), 3 * scale, 3 * scale);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(runtime.HomeScreenPage == 1 ? (byte)255 : (byte)90, 255, 255, 255)),
+            null, new Point(pageDots.X + 23 * scale, pageDots.Y + 4 * scale), 3 * scale, 3 * scale);
+
         var dock = new Rect(12 * scale, height - 102 * scale, width - 24 * scale, 69 * scale);
-        dc.DrawRoundedRectangle(
-            new SolidColorBrush(Color.FromArgb(104, 238, 244, 255)),
-            new Pen(new SolidColorBrush(Color.FromArgb(82, 255, 255, 255)), 1),
-            dock, 23 * scale, 23 * scale);
+        PreviewOSLiquidGlass.DrawPanel(dc, dock, 23 * scale, 1.25);
 
         var dockIcons = new (string Glyph, Color Color)[]
         {
@@ -124,9 +118,7 @@ internal sealed class PreviewOSSystemCompositor
         var panelBrush = new LinearGradientBrush(
             Color.FromArgb(232, 47, 58, 79),
             Color.FromArgb(224, 27, 37, 58), 90);
-        dc.DrawRoundedRectangle(panelBrush,
-            new Pen(new SolidColorBrush(Color.FromArgb(100, 255, 255, 255)), 1),
-            panel, 28 * scale, 28 * scale);
+        PreviewOSLiquidGlass.DrawPanel(dc, panel, 28 * scale, 1.4);
 
         DrawText(dc, "Control Center", new Rect(panel.X + 19 * scale,
             panel.Y + 45 * scale, panel.Width - 38 * scale, 24 * scale),
@@ -202,14 +194,28 @@ internal sealed class PreviewOSSystemCompositor
             new Rect(statusRight - 57 * scale, 13 * scale, 18 * scale, 19 * scale),
             foreground, 13 * scale, true, TextAlignment.Center);
 
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(5, 6, 8)), null,
-            new Rect((width - 112 * scale) / 2, 7 * scale, 112 * scale, 31 * scale),
-            17 * scale, 17 * scale);
-        // Subtle sensor/camera glint on the Dynamic Island.
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(150, 30, 38, 55)), null,
-            new Point(width / 2 + 43 * scale, 22.5 * scale), 5 * scale, 5 * scale);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(80, 94, 113, 148)), null,
-            new Point(width / 2 + 43 * scale, 22.5 * scale), 2.2 * scale, 2.2 * scale);
+        var islandWidth = runtime.DynamicIslandExpanded ? 196 * scale : 112 * scale;
+        var islandHeight = runtime.DynamicIslandExpanded ? 42 * scale : 31 * scale;
+        var island = new Rect((width - islandWidth) / 2, 6 * scale, islandWidth, islandHeight);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(248, 3, 5, 10)),
+            new Pen(new SolidColorBrush(Color.FromArgb(80, 210, 225, 255)), 0.8 * scale),
+            island, islandHeight / 2, islandHeight / 2);
+        if (runtime.DynamicIslandExpanded)
+        {
+            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(54, 190, 139)), null,
+                new Point(island.X + 22 * scale, island.Y + island.Height / 2), 5 * scale, 5 * scale);
+            DrawText(dc, runtime.ActiveSystemAppName == "Music" ? "再生中 • PreviewOS" : "PreviewOS",
+                new Rect(island.X + 38 * scale, island.Y + 4 * scale,
+                    island.Width - 50 * scale, island.Height - 8 * scale),
+                Colors.White, 10 * scale, true, TextAlignment.Left);
+        }
+        else
+        {
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(150, 30, 38, 55)), null,
+                new Point(width / 2 + 43 * scale, 22.5 * scale), 5 * scale, 5 * scale);
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(80, 94, 113, 148)), null,
+                new Point(width / 2 + 43 * scale, 22.5 * scale), 2.2 * scale, 2.2 * scale);
+        }
 
         if (runtime.DisplayMode == PreviewOSDisplayMode.App &&
             runtime.Root?.Type == "TabView" && runtime.Root.Children.Count > 0)
@@ -262,19 +268,7 @@ internal sealed class PreviewOSSystemCompositor
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
         var wallpaper = new LinearGradientBrush(
             Color.FromRgb(20, 42, 82), Color.FromRgb(88, 73, 145), 78);
-        dc.DrawRectangle(wallpaper, null, new Rect(0, 0, width, height));
-
-        var glow = new RadialGradientBrush
-        {
-            Center = new Point(0.72, 0.24),
-            GradientOrigin = new Point(0.72, 0.24),
-            RadiusX = 0.8,
-            RadiusY = 0.55,
-            MappingMode = BrushMappingMode.RelativeToBoundingBox
-        };
-        glow.GradientStops.Add(new GradientStop(Color.FromArgb(135, 111, 173, 255), 0));
-        glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 111, 173, 255), 1));
-        dc.DrawRectangle(glow, null, new Rect(0, 0, width, height));
+        PreviewOSLiquidGlass.DrawWallpaper(dc, new Rect(0, 0, width, height), lockScreen: true);
 
         DrawText(dc, "PreviewOS", new Rect(18 * scale, 92 * scale,
             width - 36 * scale, 20 * scale), Color.FromArgb(224, 255, 255, 255),
@@ -287,10 +281,7 @@ internal sealed class PreviewOSSystemCompositor
             Colors.White, 15 * scale, true, TextAlignment.Center);
 
         var notification = new Rect(16 * scale, 326 * scale, width - 32 * scale, 95 * scale);
-        dc.DrawRoundedRectangle(
-            new SolidColorBrush(Color.FromArgb(78, 255, 255, 255)),
-            new Pen(new SolidColorBrush(Color.FromArgb(82, 255, 255, 255)), 1),
-            notification, 20 * scale, 20 * scale);
+        PreviewOSLiquidGlass.DrawPanel(dc, notification, 20 * scale, 1.15);
         DrawText(dc, "◈  PreviewOS", new Rect(notification.X + 15 * scale,
             notification.Y + 10 * scale, notification.Width - 30 * scale, 18 * scale),
             Colors.White, 11 * scale, true, TextAlignment.Left);
@@ -899,18 +890,33 @@ internal sealed class PreviewOSSystemCompositor
         return true;
     }
 
-    public static bool TryHitHomeSystemApp(double normalizedX, double normalizedY, out string appName)
+    public static bool TryHitHomeSystemApp(double normalizedX, double normalizedY, out string appName) =>
+        TryHitHomeSystemApp(normalizedX, normalizedY, 0, out appName);
+
+    public static bool TryHitHomeSystemApp(double normalizedX, double normalizedY, int page, out string appName)
     {
         appName = string.Empty;
         if (normalizedY is >= 0.30 and <= 0.42)
         {
-            if (normalizedX is >= 0.24 and < 0.49) appName = "Calendar";
+            if (page == 1)
+                appName = normalizedX switch
+                {
+                    < 0.25 => "Clock", < 0.50 => "Calculator",
+                    < 0.75 => "Notes", _ => "Music"
+                };
+            else if (normalizedX is >= 0.24 and < 0.49) appName = "Calendar";
             else if (normalizedX is >= 0.49 and < 0.74) appName = "Photos";
             else if (normalizedX >= 0.74) appName = "Settings";
         }
         else if (normalizedY is > 0.42 and <= 0.57)
         {
-            if (normalizedX is < 0.24) appName = "Safari";
+            if (page == 1)
+                appName = normalizedX switch
+                {
+                    < 0.25 => "Safari", < 0.50 => "Files",
+                    < 0.75 => "Photos", _ => "Settings"
+                };
+            else if (normalizedX is < 0.24) appName = "Safari";
             else if (normalizedX is >= 0.24 and < 0.49) appName = "Files";
             else if (normalizedX is >= 0.49 and < 0.74) appName = "Music";
             else appName = "Camera";
@@ -948,10 +954,7 @@ internal sealed class PreviewOSSystemCompositor
     private static void DrawNotificationCard(
         DrawingContext dc, Rect rect, string title, string body, string time)
     {
-        dc.DrawRoundedRectangle(
-            new SolidColorBrush(Color.FromArgb(44, 255, 255, 255)),
-            new Pen(new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)), 1),
-            rect, 18, 18);
+        PreviewOSLiquidGlass.DrawPanel(dc, rect, 18, 0.9);
         DrawText(dc, title, new Rect(rect.X + 14, rect.Y + 12,
             rect.Width - 70, 20), Colors.White, 12, true, TextAlignment.Left);
         DrawText(dc, time, new Rect(rect.Right - 62, rect.Y + 12,
@@ -1000,9 +1003,10 @@ internal sealed class PreviewOSSystemCompositor
             rect, 13 * scale, 13 * scale);
         DrawText(dc, glyph, rect, Colors.White,
             glyph.Length > 1 ? 17 * scale : 26 * scale, true, TextAlignment.Center);
+        PreviewOSLiquidGlass.DrawIconHighlight(dc, rect, 13 * scale);
         if (highlighted)
             dc.DrawRoundedRectangle(null,
-                new Pen(new SolidColorBrush(Color.FromArgb(125, 255, 255, 255)), 1),
+                new Pen(new SolidColorBrush(Color.FromArgb(160, 255, 255, 255)), 1.2 * scale),
                 new Rect(rect.X - 2 * scale, rect.Y - 2 * scale,
                     rect.Width + 4 * scale, rect.Height + 4 * scale), 15 * scale, 15 * scale);
     }
@@ -1014,6 +1018,7 @@ internal sealed class PreviewOSSystemCompositor
             ? Color.FromArgb(235, 0, 122, 255)
             : Color.FromArgb(150, 100, 111, 132);
         dc.DrawRoundedRectangle(new SolidColorBrush(fill), null, rect, 18 * scale, 18 * scale);
+        PreviewOSLiquidGlass.DrawIconHighlight(dc, rect, 18 * scale);
         DrawText(dc, glyph, new Rect(rect.X + 13 * scale, rect.Y + 10 * scale,
             32 * scale, 32 * scale), Colors.White, 22 * scale, true, TextAlignment.Center);
         DrawText(dc, title, new Rect(rect.X + 13 * scale, rect.Bottom - 25 * scale,
@@ -1024,8 +1029,7 @@ internal sealed class PreviewOSSystemCompositor
     private static void DrawSliderTile(
         DrawingContext dc, Rect rect, string title, double value, double scale, string glyph)
     {
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(125, 104, 116, 138)),
-            null, rect, 17 * scale, 17 * scale);
+        PreviewOSLiquidGlass.DrawPanel(dc, rect, 17 * scale, 0.95);
         DrawText(dc, glyph, new Rect(rect.X + 12 * scale, rect.Y + 8 * scale,
             25 * scale, 28 * scale), Colors.White, 18 * scale, true, TextAlignment.Center);
         DrawText(dc, title, new Rect(rect.X + 46 * scale, rect.Y + 8 * scale,
