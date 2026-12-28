@@ -19,6 +19,10 @@ This document separates automated smoke coverage from manual acceptance. Expecte
 | A-11 | Navigation | NavigationStack, NavigationLink destination and back history are handled |
 | A-12 | Animation | Common animation duration and conditional transition modifiers are captured |
 | A-13 | Export | ZIP contains original Swift files, updated editor content, app entry point, XcodeGen workflow and asset catalogs |
+| A-14 | Notification Center | Top-left edge swipe opens the panel; upward swipe and tap route back to the foreground app |
+| A-15 | Lock Screen | Settings action locks the preview device; tap / upward swipe unlocks to the active preview app |
+| A-16 | App Switcher | Long bottom-edge swipe opens the app card; tapping the card restores Preview |
+| A-17 | System apps | Home-screen icons resolve to Settings / Calendar / Photos / Safari / Files / Music / Camera; Settings actions route to Lock / Home / Preview |
 
 ## Manual Windows acceptance
 
@@ -34,6 +38,10 @@ This document separates automated smoke coverage from manual acceptance. Expecte
 | W-08 | Use nested stacks, shapes, gradients and glass styles | Layout remains inside the rounded phone viewport and text is readable |
 | W-09 | Save a file and reopen it | Latest source is retained |
 | W-10 | Export a project ZIP | Original source and assets are preserved and latest editor contents are included |
+| W-11 | Swipe down from upper-left edge | Notification Center is drawn on the same PreviewOS surface; swipe up dismisses it |
+| W-12 | Swipe up slowly from bottom edge | App Switcher appears; tap the preview card to return |
+| W-13 | Open Settings from Home | Settings surface appears; Lock Device shows Lock Screen; tap unlocks |
+| W-14 | Use system surfaces | No detached WPF overlay or separate window is created; all surfaces remain inside device clipping bounds |
 
 ## Exported iOS project acceptance
 
