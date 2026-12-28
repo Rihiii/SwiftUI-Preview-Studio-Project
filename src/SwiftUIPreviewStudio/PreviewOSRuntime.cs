@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.IO;
+using System.Text.Json;
 
 namespace SwiftUIPreviewStudio;
 
@@ -65,10 +67,16 @@ internal sealed class PreviewOSRuntime
     private readonly PreviewOSLayoutEngine _layoutEngine = new();
     private readonly PreviewOSAppLifecycle _appLifecycle = new();
     private readonly PreviewOSSystemAppState _systemApps = new();
+    private readonly string _settingsPath;
+    private static readonly JsonSerializerOptions SettingsJsonOptions = new() { WriteIndented = true };
 
-    public PreviewOSRuntime(PreviewOSDeviceProfile device)
+    public PreviewOSRuntime(PreviewOSDeviceProfile device, string? settingsPath = null)
     {
         Device = device ?? throw new ArgumentNullException(nameof(device));
+        _settingsPath = settingsPath ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SwiftUI Preview Studio", "PreviewOS", "settings.json");
+        LoadSystemSettings();
         Input = new PreviewOSInputRouter();
         Input.Routed += OnInputRouted;
     }
@@ -95,6 +103,53 @@ internal sealed class PreviewOSRuntime
     public PreviewOSAppSession? ForegroundApp => _appLifecycle.Foreground;
     public PreviewOSSystemAppState SystemApps => _systemApps;
     public IReadOnlyList<PreviewOSRuntimeEvent> Events => _events;
+
+    private sealed record PersistedSystemSettings(
+        bool WifiEnabled, bool BluetoothEnabled, bool AirplaneModeEnabled, bool FocusEnabled,
+        bool FlashlightEnabled, bool NotificationsEnabled, double Brightness, double Volume);
+
+    private void LoadSystemSettings()
+    {
+        try
+        {
+            if (!File.Exists(_settingsPath)) return;
+            var saved = JsonSerializer.Deserialize<PersistedSystemSettings>(
+                File.ReadAllText(_settingsPath), SettingsJsonOptions);
+            if (saved is null) return;
+            WifiEnabled = saved.WifiEnabled;
+            BluetoothEnabled = saved.BluetoothEnabled;
+            AirplaneModeEnabled = saved.AirplaneModeEnabled;
+            FocusEnabled = saved.FocusEnabled;
+            FlashlightEnabled = saved.FlashlightEnabled;
+            NotificationsEnabled = saved.NotificationsEnabled;
+            Brightness = Math.Clamp(saved.Brightness, 0.05, 1);
+            Volume = Math.Clamp(saved.Volume, 0, 1);
+            if (AirplaneModeEnabled) WifiEnabled = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // A corrupt or unavailable preference file must never prevent the preview from starting.
+        }
+    }
+
+    private void SaveSystemSettings()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(_settingsPath);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            var saved = new PersistedSystemSettings(WifiEnabled, BluetoothEnabled,
+                AirplaneModeEnabled, FocusEnabled, FlashlightEnabled, NotificationsEnabled,
+                Brightness, Volume);
+            var temporary = _settingsPath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(saved, SettingsJsonOptions));
+            File.Move(temporary, _settingsPath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AddEvent("settings.persistence.failed", "Could not save PreviewOS preferences", Revision);
+        }
+    }
 
     public event Action<PreviewOSRuntimeStatus>? StatusChanged;
     public event Action? SceneInvalidated;
@@ -515,6 +570,7 @@ internal sealed class PreviewOSRuntime
                     break;
             }
             Revision++;
+            SaveSystemSettings();
             AddEvent("system.setting.changed", $"Control Center: {control}", Revision);
             AddEvent("settings.synced", $"System setting synchronized: {control}", Revision);
             SceneInvalidated?.Invoke();
@@ -529,6 +585,7 @@ internal sealed class PreviewOSRuntime
             return;
 
         Revision++;
+        SaveSystemSettings();
         AddEvent("system.media.changed", "Brightness or volume changed", Revision);
         SceneInvalidated?.Invoke();
     }
@@ -547,6 +604,7 @@ internal sealed class PreviewOSRuntime
         {
             Brightness = Math.Clamp((x - 0.18) / 0.64, 0.05, 1);
             Revision++;
+            SaveSystemSettings();
             AddEvent("settings.changed", "Brightness changed from Settings", Revision);
             AddEvent("system.setting.changed", "Brightness synchronized with Control Center", Revision);
             SceneInvalidated?.Invoke();
@@ -555,6 +613,7 @@ internal sealed class PreviewOSRuntime
         {
             FocusEnabled = !FocusEnabled;
             Revision++;
+            SaveSystemSettings();
             AddEvent("settings.changed", "Display preview option toggled", Revision);
             SceneInvalidated?.Invoke();
         }
@@ -607,6 +666,7 @@ internal sealed class PreviewOSRuntime
         }
 
         Revision++;
+        SaveSystemSettings();
         AddEvent("settings.changed", $"Settings row changed: {setting}", Revision);
         SceneInvalidated?.Invoke();
     }
