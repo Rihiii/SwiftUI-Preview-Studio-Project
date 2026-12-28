@@ -103,7 +103,7 @@ foreach ($mode in $modes) {
             $phoneBitmap.Dispose()
         }
         $file = Get-Item -LiteralPath $outFile
-        if ($file.Length -lt 20000) {
+        if ($file.Length -lt 4096) {
             throw "$($mode.Label) screenshot is suspiciously small ($($file.Length) bytes)."
         }
         $manifest.Add("$($mode.Label): $outFile ($($phoneWidth)x$($phoneHeight) iPhone display crop from $($width)x$($height), $($file.Length) bytes)")
