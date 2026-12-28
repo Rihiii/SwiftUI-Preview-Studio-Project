@@ -7,6 +7,12 @@ static void Check(bool condition, string message)
     Console.WriteLine("PASS: " + message);
 }
 
+// Each simulated device gets isolated preferences. The dedicated persistence
+// test below intentionally shares one explicit path across runtime restarts.
+static PreviewOSRuntime CreateIsolatedPreviewOSRuntime() =>
+    new(PreviewOSDeviceProfile.IPhone17Pro, Path.Combine(
+        Path.GetTempPath(), "PreviewOS-Smoke-" + Guid.NewGuid().ToString("N"), "settings.json"));
+
 var sample = """
 TabView {
     VStack {
@@ -678,7 +684,7 @@ struct ContentView: View {
 var previewOSRoot = new SwiftParser(previewOSSource).Parse();
 var previewOSStack = previewOSRoot.Children[0];
 
-var sessionRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var sessionRuntime = CreateIsolatedPreviewOSRuntime();
 sessionRuntime.LoadScene(previewOSRoot);
 sessionRuntime.Start();
 Check(sessionRuntime.LaunchSystemApp("Settings"), "PreviewOS launches a Settings app session");
@@ -708,7 +714,7 @@ Check(sessionRuntime.DisplayMode == PreviewOSDisplayMode.HomeScreen,
       "return home changes the visible surface to the home screen");
 
 // The HTML reference uses an upward card swipe as a real app-kill gesture.
-var swipeKillRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var swipeKillRuntime = CreateIsolatedPreviewOSRuntime();
 swipeKillRuntime.LoadScene(previewOSRoot);
 swipeKillRuntime.Start();
 swipeKillRuntime.LaunchSystemApp("Settings");
@@ -727,7 +733,7 @@ Check(swipeKillRuntime.DisplayMode == PreviewOSDisplayMode.AppSwitcher,
     "App Switcher remains open after dismissing an app card");
 
 // Stateful built-in PreviewOS app interactions.
-var appStateRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var appStateRuntime = CreateIsolatedPreviewOSRuntime();
 appStateRuntime.LoadScene(previewOSRoot);
 appStateRuntime.Start();
 Check(appStateRuntime.ShowHomeScreen(), "PreviewOS opens its Home screen");
@@ -994,7 +1000,7 @@ Check(stepperNode.MinimumValue == 1 && stepperNode.MaximumValue == 5, "Stepper l
 
 
 var previewOSButton = previewOSStack.Children.Single(node => node.Type == "Button");
-var previewOS = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var previewOS = CreateIsolatedPreviewOSRuntime();
 Check(previewOS.State == PreviewOSRuntimeState.Stopped, "PreviewOS starts in stopped lifecycle state");
 Check(previewOS.Device.Name == "iPhone 17 Pro" && previewOS.Device.Scale == 3, "PreviewOS device profile is available");
 previewOS.LoadScene(previewOSRoot);
@@ -1038,7 +1044,7 @@ Check(previewOSInput.PointerCancel(99, previewOSInputStart) == false, "PreviewOS
 
 
 // PreviewOS system shell: home navigation, app foregrounding and Control Center.
-var previewOSSystem = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var previewOSSystem = CreateIsolatedPreviewOSRuntime();
 previewOSSystem.LoadScene(previewOSRoot);
 previewOSSystem.Start();
 var systemInputTime = DateTimeOffset.Parse("2026-12-28T09:10:00+09:00");
@@ -1196,7 +1202,7 @@ Check(previewOSSystem.WifiEnabled && !previewOSSystem.AirplaneModeEnabled,
 
 // Advanced PreviewOS system surfaces: notification flow, app switcher,
 // home-screen app launch, system Settings and lock/unlock lifecycle.
-var advancedSystemRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var advancedSystemRuntime = CreateIsolatedPreviewOSRuntime();
 advancedSystemRuntime.LoadScene(previewOSRoot);
 advancedSystemRuntime.Start();
 var advancedSystemTime = DateTimeOffset.Parse("2026-12-28T10:00:00+09:00");
@@ -1357,7 +1363,7 @@ var secondTab = new UiNode { Type = "VStack", TabTitle = "Settings" };
 secondTab.Children.Add(new UiNode { Type = "Text", Text = "Settings content" });
 previewOSTabRoot.Children.Add(firstTab);
 previewOSTabRoot.Children.Add(secondTab);
-var previewOSTabRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var previewOSTabRuntime = CreateIsolatedPreviewOSRuntime();
 previewOSTabRuntime.LoadScene(previewOSTabRoot);
 previewOSTabRuntime.Start();
 Check(previewOSTabRuntime.LastLayout?.Root.Source == firstTab, "PreviewOS lays out the initially selected TabView screen");
