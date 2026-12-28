@@ -86,7 +86,7 @@ public sealed class PreviewOSSurface : FrameworkElement
                 break;
 
             case PreviewOSDisplayMode.LockScreen:
-                _systemCompositor.DrawLockScreen(drawingContext, ActualWidth, ActualHeight);
+                _systemCompositor.DrawLockScreen(drawingContext, ActualWidth, ActualHeight, _runtime!);
                 break;
 
             case PreviewOSDisplayMode.NotificationCenter:
