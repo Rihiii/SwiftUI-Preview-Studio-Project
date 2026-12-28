@@ -23,7 +23,6 @@ public partial class MainWindow : Window
     private UiNode? _currentRoot;
     private string? _currentFile;
     private string? _projectRoot;
-    private int _selectedTab;
     private int _glassDepth;
     private readonly DispatcherTimer _swiftAnalysisTimer = new();
     private SwiftSourceAnalysisResult? _lastSwiftAnalysis;
@@ -338,7 +337,6 @@ struct ContentView: View {
         {
             _currentRoot = new SwiftParser(_lastAnalyzedSource ?? CodeEditor.Text).Parse();
             _previewUsesDarkCanvas = ContainsDarkGradient(_currentRoot);
-            _selectedTab = 0;
             _previewRuntime.LoadScene(_currentRoot);
             _previewRuntime.Start();
             var layout = _previewRuntime.RefreshLayout();
