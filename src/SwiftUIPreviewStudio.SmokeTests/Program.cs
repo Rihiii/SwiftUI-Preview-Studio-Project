@@ -1090,6 +1090,26 @@ Check(previewOSSystem.Input.PointerUp(35, 0.50 * 402, 0.06 * 874, wifiDetailStar
     "Wi-Fi detail back tap ends");
 Check(previewOSSystem.ControlCenterDetail is null,
     "Wi-Fi detail back navigation restores the Control Center overview");
+var bluetoothDetailStart = wifiDetailStart.AddSeconds(3);
+Check(previewOSSystem.Input.PointerDown(36, 0.75 * 402, 0.145 * 874, 402, 874, bluetoothDetailStart),
+    "Control Center begins a long press on the Bluetooth tile");
+Check(previewOSSystem.Input.PointerUp(36, 0.75 * 402, 0.145 * 874, bluetoothDetailStart.AddMilliseconds(720)),
+    "Control Center completes a long press on the Bluetooth tile");
+Check(previewOSSystem.ControlCenterDetail == "bluetooth",
+    "Long-pressing Bluetooth opens its dedicated detail surface");
+var bluetoothDetailState = previewOSSystem.BluetoothEnabled;
+Check(previewOSSystem.Input.PointerDown(37, 0.50 * 402, 0.40 * 874, 402, 874, bluetoothDetailStart.AddSeconds(1)),
+    "Bluetooth detail action tap begins");
+Check(previewOSSystem.Input.PointerUp(37, 0.50 * 402, 0.40 * 874, bluetoothDetailStart.AddSeconds(1).AddMilliseconds(80)),
+    "Bluetooth detail action tap ends");
+Check(previewOSSystem.BluetoothEnabled != bluetoothDetailState,
+    "Bluetooth detail action updates the shared simulated device state");
+Check(previewOSSystem.Input.PointerDown(38, 0.50 * 402, 0.06 * 874, 402, 874, bluetoothDetailStart.AddSeconds(2)),
+    "Bluetooth detail back tap begins");
+Check(previewOSSystem.Input.PointerUp(38, 0.50 * 402, 0.06 * 874, bluetoothDetailStart.AddSeconds(2).AddMilliseconds(80)),
+    "Bluetooth detail back tap ends");
+Check(previewOSSystem.ControlCenterDetail is null,
+    "Bluetooth detail back navigation restores the Control Center overview");
 var initialBrightness = previewOSSystem.Brightness;
 Check(previewOSSystem.Input.PointerDown(25, 0.32 * 402, 0.55 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
     "PreviewOS accepts a brightness slider tap");
