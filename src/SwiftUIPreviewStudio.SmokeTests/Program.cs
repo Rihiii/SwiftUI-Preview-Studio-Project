@@ -968,3 +968,52 @@ var previewOSNavigationLayout = new PreviewOSLayoutEngine().Layout(
     previewOSNavigation, PreviewOSDeviceProfile.IPhone17Pro);
 Check(previewOSNavigationLayout.Root.Children[0].Source == previewOSNavigationDestination,
     "PreviewOS lays out the active navigation destination");
+
+
+static IEnumerable<PreviewOSLayoutNode> EnumeratePreviewOSNodes(PreviewOSLayoutNode node)
+{
+    yield return node;
+    foreach (var child in node.Children)
+        foreach (var nested in EnumeratePreviewOSNodes(child))
+            yield return nested;
+}
+
+var previewOSTextSample = """
+ZStack {
+    LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
+        .ignoresSafeArea()
+    VStack(spacing: 18) {
+        Image(systemName: "sparkles")
+            .font(.system(size: 42))
+        Text("Hello, iPhone 17 Pro")
+            .font(.title.bold())
+        Text("SwiftUI Preview Studio")
+            .foregroundStyle(.secondary)
+        HStack {
+            Image(systemName: "waveform")
+            Text("Liquid Glass")
+        }
+        .padding()
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+        Button("Get Started") { }
+    }
+    .padding()
+}
+""";
+var previewOSTextRoot = new SwiftParser(previewOSTextSample).Parse();
+var previewOSTextLayout = new PreviewOSLayoutEngine().Layout(
+    previewOSTextRoot, PreviewOSDeviceProfile.IPhone17Pro);
+var previewOSTextNodes = EnumeratePreviewOSNodes(previewOSTextLayout.Root).ToArray();
+var previewOSTextViews = previewOSTextNodes.Where(item => item.Source.Type == "Text").ToArray();
+Check(previewOSTextViews.Any(item => item.Source.Text == "Hello, iPhone 17 Pro"),
+    "PreviewOS parser preserves the sample title text");
+Check(previewOSTextViews.Any(item => item.Source.Text == "SwiftUI Preview Studio"),
+    "PreviewOS parser preserves the sample subtitle text");
+Check(previewOSTextViews.Any(item => item.Source.Text == "Liquid Glass"),
+    "PreviewOS parser preserves glass-card text");
+foreach (var item in previewOSTextViews)
+    Console.WriteLine($"PREVIEWOS_TEXT_FRAME: '{item.Source.Text}' {item.Frame.X:0.0},{item.Frame.Y:0.0} {item.Frame.Width:0.0}x{item.Frame.Height:0.0}");
+Check(previewOSTextViews.All(item => item.Frame.Width > 0 && item.Frame.Height > 0),
+    "PreviewOS gives all visible text nodes non-zero layout frames");
+Check(previewOSTextViews.All(item => item.Frame.Y >= 0 && item.Frame.Y < 874),
+    "PreviewOS places text nodes inside the device logical screen");
