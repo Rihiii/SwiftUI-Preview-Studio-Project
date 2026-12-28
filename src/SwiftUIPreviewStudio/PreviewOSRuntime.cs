@@ -64,6 +64,7 @@ internal sealed class PreviewOSRuntime
     private readonly List<PreviewOSRuntimeEvent> _events = new();
     private readonly PreviewOSLayoutEngine _layoutEngine = new();
     private readonly PreviewOSAppLifecycle _appLifecycle = new();
+    private readonly PreviewOSSystemAppState _systemApps = new();
 
     public PreviewOSRuntime(PreviewOSDeviceProfile device)
     {
@@ -92,6 +93,7 @@ internal sealed class PreviewOSRuntime
     public PreviewOSInputRouter Input { get; }
     public IReadOnlyList<PreviewOSAppSession> AppSessions => _appLifecycle.Sessions;
     public PreviewOSAppSession? ForegroundApp => _appLifecycle.Foreground;
+    public PreviewOSSystemAppState SystemApps => _systemApps;
     public IReadOnlyList<PreviewOSRuntimeEvent> Events => _events;
 
     public event Action<PreviewOSRuntimeStatus>? StatusChanged;
@@ -364,6 +366,73 @@ internal sealed class PreviewOSRuntime
         return true;
     }
 
+    public bool HandleSystemAppTap(double normalizedX, double normalizedY)
+    {
+        if (State != PreviewOSRuntimeState.Running || DisplayMode != PreviewOSDisplayMode.SystemApp)
+            return false;
+        var changed = false;
+        switch (ActiveSystemAppName)
+        {
+            case "Calculator":
+            {
+                if (normalizedY is < 0.25 or > 0.80 || normalizedX is < 0.08 or > 0.92) return false;
+                var column = Math.Clamp((int)((normalizedX - 0.08) / 0.21), 0, 3);
+                var row = Math.Clamp((int)((normalizedY - 0.28) / 0.115), 0, 3);
+                var key = new[,] {
+                    { "AC", "+/-", "%", "÷" },
+                    { "7", "8", "9", "×" },
+                    { "4", "5", "6", "−" },
+                    { "1", "2", "3", "+" }
+                }[row, column];
+                if (normalizedY >= 0.74) key = column < 2 ? "0" : column == 2 ? "." : "=";
+                changed = _systemApps.PressCalculator(key);
+                break;
+            }
+            case "Clock":
+                if (normalizedY is >= 0.35 and <= 0.49) { _systemApps.ToggleStopwatch(); changed = true; }
+                else if (normalizedY is >= 0.50 and <= 0.62) { _systemApps.ResetStopwatch(); changed = true; }
+                break;
+            case "Notes":
+                if (normalizedY is >= 0.14 and <= 0.24) { _systemApps.AddNote(); changed = true; }
+                break;
+            case "Music":
+                if (normalizedY is >= 0.34 and <= 0.55) { _systemApps.ToggleMusic(); changed = true; }
+                break;
+        }
+        if (changed)
+        {
+            Revision++;
+            AddEvent("system.app.interaction", $"Interacted with {ActiveSystemAppName}", Revision);
+            SceneInvalidated?.Invoke();
+        }
+        return changed;
+    }
+
+    public bool AppendNoteText(string text)
+    {
+        if (DisplayMode != PreviewOSDisplayMode.SystemApp || ActiveSystemAppName != "Notes" ||
+            string.IsNullOrEmpty(text)) return false;
+        _systemApps.UpdateSelectedNote(_systemApps.SelectedNoteTitle, _systemApps.SelectedNoteBody + text);
+        Revision++;
+        AddEvent("notes.edited", "Note text entered", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool HandleNoteKey(string key)
+    {
+        if (DisplayMode != PreviewOSDisplayMode.SystemApp || ActiveSystemAppName != "Notes") return false;
+        var body = _systemApps.SelectedNoteBody;
+        if (key == "Back" && body.Length > 0) body = body[..^1];
+        else if (key == "Enter") body += Environment.NewLine;
+        else return false;
+        _systemApps.UpdateSelectedNote(_systemApps.SelectedNoteTitle, body);
+        Revision++;
+        AddEvent("notes.edited", "Note text edited", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
     private void ToggleControlCenterSetting(double x, double y)
     {
         if (PreviewOSSystemCompositor.TryHitControlCenterToggle(x, y, out var control))
@@ -544,6 +613,8 @@ internal sealed class PreviewOSRuntime
         {
             if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
                 ReturnHome();
+            else if (isTap && ActiveSystemAppName != "Settings")
+                HandleSystemAppTap(input.NormalizedX, input.NormalizedY);
             else if (isTap && ActiveSystemAppName == "Settings" &&
                      PreviewOSSystemCompositor.TryHitSettingsRow(input.NormalizedY, out var setting))
             {
