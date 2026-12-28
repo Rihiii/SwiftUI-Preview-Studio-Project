@@ -37,29 +37,23 @@ internal sealed class PreviewOSSystemCompositor
                 widget.Width - 30 * scale, 17 * scale),
             Color.FromRgb(62, 75, 104), 9 * scale, false, TextAlignment.Left);
 
-        var icons = runtime.HomeScreenPage == 0
-            ? new (string Title, string Glyph, Color Color)[]
-            {
-                ("Preview", "P", Color.FromRgb(0, 122, 255)),
-                ("Calendar", "28", Color.FromRgb(255, 255, 255)),
-                ("Photos", "✿", Color.FromRgb(255, 255, 255)),
-                ("Settings", "⚙", Color.FromRgb(115, 125, 145)),
-                ("Safari", "◉", Color.FromRgb(45, 150, 245)),
-                ("Files", "▤", Color.FromRgb(74, 165, 245)),
-                ("Music", "♫", Color.FromRgb(238, 78, 112)),
-                ("Camera", "◉", Color.FromRgb(58, 64, 75))
-            }
-            : new (string Title, string Glyph, Color Color)[]
-            {
-                ("Clock", "◷", Color.FromRgb(35, 40, 50)),
-                ("Calculator", "＋", Color.FromRgb(75, 82, 96)),
-                ("Notes", "▤", Color.FromRgb(255, 205, 66)),
-                ("Music", "♫", Color.FromRgb(238, 78, 112)),
-                ("Safari", "◉", Color.FromRgb(45, 150, 245)),
-                ("Files", "▤", Color.FromRgb(74, 165, 245)),
-                ("Photos", "✿", Color.FromRgb(255, 255, 255)),
-                ("Settings", "⚙", Color.FromRgb(115, 125, 145))
-            };
+        var iconStyles = new Dictionary<string, (string Glyph, Color Color)>
+        {
+            ["Preview"] = ("P", Color.FromRgb(0, 122, 255)),
+            ["Calendar"] = ("28", Color.FromRgb(255, 255, 255)),
+            ["Photos"] = ("✿", Color.FromRgb(255, 255, 255)),
+            ["Settings"] = ("⚙", Color.FromRgb(115, 125, 145)),
+            ["Safari"] = ("◉", Color.FromRgb(45, 150, 245)),
+            ["Files"] = ("▤", Color.FromRgb(74, 165, 245)),
+            ["Music"] = ("♫", Color.FromRgb(238, 78, 112)),
+            ["Camera"] = ("◉", Color.FromRgb(58, 64, 75)),
+            ["Clock"] = ("◷", Color.FromRgb(35, 40, 50)),
+            ["Calculator"] = ("＋", Color.FromRgb(75, 82, 96)),
+            ["Notes"] = ("▤", Color.FromRgb(255, 205, 66))
+        };
+        var icons = runtime.CurrentHomeScreenApps
+            .Select(name => (Title: name, Glyph: iconStyles[name].Glyph, Color: iconStyles[name].Color))
+            .ToArray();
         var tile = 52 * scale;
         var columnGap = Math.Max(12 * scale, (width - 4 * tile - 42 * scale) / 3);
         var firstX = 21 * scale;
@@ -71,11 +65,22 @@ internal sealed class PreviewOSSystemCompositor
             var x = firstX + column * (tile + columnGap);
             var y = firstY + row * 98 * scale;
             DrawAppIcon(dc, new Rect(x, y, tile, tile), icons[i].Glyph, icons[i].Color, scale,
-                i == 0);
+                i == runtime.HomeScreenSelectedSlot && runtime.HomeScreenEditing);
+            if (runtime.HomeScreenEditing)
+            {
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 69, 58)), null,
+                    new Point(x + 3 * scale, y + 3 * scale), 8 * scale, 8 * scale);
+                DrawText(dc, "−", new Rect(x - 3 * scale, y - 5 * scale, 12 * scale, 15 * scale),
+                    Colors.White, 10 * scale, true, TextAlignment.Center);
+            }
             DrawText(dc, icons[i].Title, new Rect(x - 9 * scale, y + tile + 4 * scale,
                 tile + 18 * scale, 16 * scale), Colors.White, 9.5 * scale, false,
                 TextAlignment.Center);
         }
+
+        if (runtime.HomeScreenEditing)
+            DrawText(dc, "ホーム画面を編集", new Rect(20 * scale, height - 151 * scale,
+                width - 40 * scale, 18 * scale), Colors.White, 10 * scale, true, TextAlignment.Center);
 
         var pageDots = new Rect(width / 2 - 16 * scale, height - 126 * scale, 32 * scale, 8 * scale);
         dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(runtime.HomeScreenPage == 0 ? (byte)255 : (byte)90, 255, 255, 255)),
@@ -887,6 +892,16 @@ internal sealed class PreviewOSSystemCompositor
         else if (normalizedY is > 0.25 and <= 0.35) action = "home";
         else if (normalizedY is > 0.35 and <= 0.48) action = "preview";
         else return false;
+        return true;
+    }
+
+    public static bool TryHitHomeScreenSlot(double normalizedX, double normalizedY, out int slot)
+    {
+        slot = -1;
+        if (normalizedY is < 0.30 or > 0.57) return false;
+        var row = normalizedY < 0.445 ? 0 : 1;
+        var column = Math.Clamp((int)(normalizedX * 4), 0, 3);
+        slot = row * 4 + column;
         return true;
     }
 
