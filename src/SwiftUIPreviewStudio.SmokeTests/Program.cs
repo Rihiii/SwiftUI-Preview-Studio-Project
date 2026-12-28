@@ -1096,10 +1096,10 @@ Check(advancedSystemRuntime.Input.PointerUp(42, 0.5 * 402, 0.56 * 874,
 Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.AppSwitcher,
     "long bottom-edge swipe opens the App Switcher surface");
 
-Check(advancedSystemRuntime.Input.PointerDown(43, 0.5 * 402, 0.48 * 874,
+Check(advancedSystemRuntime.Input.PointerDown(43, 0.5 * 402, 0.20 * 874,
         402, 874, advancedSystemTime.AddSeconds(3)),
     "PreviewOS accepts a tap on the App Switcher app card");
-Check(advancedSystemRuntime.Input.PointerUp(43, 0.5 * 402, 0.48 * 874,
+Check(advancedSystemRuntime.Input.PointerUp(43, 0.5 * 402, 0.20 * 874,
         advancedSystemTime.AddMilliseconds(3110)),
     "PreviewOS completes a tap on the App Switcher app card");
 Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.App,
