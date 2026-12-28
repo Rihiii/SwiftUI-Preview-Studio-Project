@@ -58,7 +58,7 @@ public sealed class PreviewOSSurface : FrameworkElement
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.BeginInvoke(OnRuntimeSceneInvalidated);
+            Dispatcher.BeginInvoke(new Action(OnRuntimeSceneInvalidated));
             return;
         }
 
