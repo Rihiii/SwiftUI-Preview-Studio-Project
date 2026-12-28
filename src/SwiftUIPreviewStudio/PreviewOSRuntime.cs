@@ -101,6 +101,10 @@ internal sealed class PreviewOSRuntime
     ];
     public IReadOnlyList<string> CurrentHomeScreenApps => _homePages[HomeScreenPage];
     public bool DynamicIslandExpanded { get; private set; }
+    public bool MusicPlaying { get; private set; } = true;
+    public int MusicTrackIndex { get; private set; }
+    private static readonly string[] MusicTracks = ["Midnight City", "Afterglow", "Blue Horizon"];
+    public string CurrentMusicTrack => MusicTracks[MusicTrackIndex];
     public string ActiveSystemAppName { get; private set; } = "Settings";
     public double Brightness { get; private set; } = 0.82;
     public double Volume { get; private set; } = 0.65;
@@ -344,6 +348,47 @@ internal sealed class PreviewOSRuntime
             DynamicIslandExpanded ? "Dynamic Island expanded" : "Dynamic Island collapsed", Revision);
         SceneInvalidated?.Invoke();
         return true;
+    }
+
+    public bool ToggleMusicPlayback()
+    {
+        if (State != PreviewOSRuntimeState.Running) return false;
+        MusicPlaying = !MusicPlaying;
+        Revision++;
+        AddEvent("media.playback.changed", MusicPlaying ? "Music playback started" : "Music playback paused", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool ChangeMusicTrack(int delta)
+    {
+        if (State != PreviewOSRuntimeState.Running || delta == 0) return false;
+        MusicTrackIndex = (MusicTrackIndex + Math.Sign(delta) + MusicTracks.Length) % MusicTracks.Length;
+        MusicPlaying = true;
+        Revision++;
+        AddEvent("media.track.changed", $"Now playing {CurrentMusicTrack}", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    private void HandleDynamicIslandTap(double x, double y)
+    {
+        if (!DynamicIslandExpanded)
+        {
+            ToggleDynamicIsland();
+            return;
+        }
+
+        if (y is >= 0.10 and <= 0.18)
+        {
+            if (x < 0.44) ChangeMusicTrack(-1);
+            else if (x > 0.56) ChangeMusicTrack(1);
+            else ToggleMusicPlayback();
+        }
+        else
+        {
+            ToggleDynamicIsland();
+        }
     }
 
     public bool LaunchPreview()
@@ -840,9 +885,9 @@ internal sealed class PreviewOSRuntime
 
         if (DisplayMode == PreviewOSDisplayMode.App)
         {
-            if (isTap && input.NormalizedY <= 0.06 &&
-                input.NormalizedX is >= 0.34 and <= 0.66)
-                ToggleDynamicIsland();
+            if (isTap && input.NormalizedY <= (DynamicIslandExpanded ? 0.19 : 0.06) &&
+                input.NormalizedX is >= 0.05 and <= 0.95)
+                HandleDynamicIslandTap(input.NormalizedX, input.NormalizedY);
             else if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
             {
                 if (input.Duration >= TimeSpan.FromMilliseconds(500))
@@ -869,9 +914,9 @@ internal sealed class PreviewOSRuntime
         }
         else if (DisplayMode == PreviewOSDisplayMode.HomeScreen)
         {
-            if (isTap && input.NormalizedY <= 0.06 &&
-                input.NormalizedX is >= 0.34 and <= 0.66)
-                ToggleDynamicIsland();
+            if (isTap && input.NormalizedY <= (DynamicIslandExpanded ? 0.19 : 0.06) &&
+                input.NormalizedX is >= 0.05 and <= 0.95)
+                HandleDynamicIslandTap(input.NormalizedX, input.NormalizedY);
             else if (HomeScreenEditing && isSwipe && input.NormalizedY is >= 0.30 and <= 0.57)
             {
                 var from = HomeScreenSelectedSlot;
