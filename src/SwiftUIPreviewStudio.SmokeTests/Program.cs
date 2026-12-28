@@ -711,11 +711,21 @@ Check(sessionRuntime.DisplayMode == PreviewOSDisplayMode.HomeScreen,
 var appStateRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
 appStateRuntime.LoadScene(previewOSRoot);
 appStateRuntime.Start();
+Check(appStateRuntime.ShowHomeScreen(), "PreviewOS opens its Home screen");
+Check(appStateRuntime.ChangeHomeScreenPage(1) && appStateRuntime.HomeScreenPage == 1,
+    "Home screen supports a second app page");
+Check(PreviewOSSystemCompositor.TryHitHomeSystemApp(0.12, 0.35, 1, out var pageOneApp) &&
+      pageOneApp == "Clock", "second Home page hit testing launches the Clock icon");
+Check(appStateRuntime.ToggleDynamicIsland() && appStateRuntime.DynamicIslandExpanded,
+    "Dynamic Island expands from its interactive runtime state");
+Check(appStateRuntime.ToggleDynamicIsland() && !appStateRuntime.DynamicIslandExpanded,
+    "Dynamic Island collapses back to its compact state");
 Check(appStateRuntime.LaunchSystemApp("Calculator"), "Calculator opens as a system app");
-Check(appStateRuntime.HandleSystemAppTap(0.18, 0.395), "Calculator accepts a 7 key tap");
-Check(appStateRuntime.HandleSystemAppTap(0.82, 0.625), "Calculator accepts an addition key tap");
-Check(appStateRuntime.HandleSystemAppTap(0.39, 0.51), "Calculator accepts a 5 key tap");
-Check(appStateRuntime.HandleSystemAppTap(0.60, 0.74), "Calculator accepts equals");
+Check(appStateRuntime.HandleSystemAppTap(0.18, 0.437), "Calculator accepts a 7 key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.85, 0.615), "Calculator accepts an addition key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.39, 0.526), "Calculator accepts a 5 key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.62, 0.705), "Calculator accepts equals");
+Console.WriteLine($"PREVIEWOS_CALCULATOR_RESULT: {appStateRuntime.SystemApps.CalculatorDisplay}");
 Check(appStateRuntime.SystemApps.CalculatorDisplay == "12",
     "Calculator evaluates 7 + 5 and retains the result");
 Check(appStateRuntime.LaunchSystemApp("Clock"), "Clock opens as a system app");
