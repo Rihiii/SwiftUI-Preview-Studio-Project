@@ -75,3 +75,16 @@ The four app surfaces have dedicated renderers and pointer input is routed to th
 - The preferences path can be injected by smoke tests so automated validation never reads or writes the developer's real settings.
 - The Clock stopwatch surface refreshes while the stopwatch is running and stops its refresh timer when the Clock is no longer the active foreground surface.
 - These are PreviewOS-local settings and simulated controls; they do not change the host computer's Wi-Fi, Bluetooth, camera, or audio devices.
+
+
+## iOS 26-inspired visual and interaction layer
+
+This implementation batch upgrades the visual foundation rather than presenting the earlier flat panels as finished iOS reproduction:
+
+- A reusable WPF Liquid Glass drawing layer adds multi-stop translucent surfaces, edge highlights, top sheen, layered glow and a multi-orb wallpaper composition. It is an original approximation; it is not Apple's private Liquid Glass renderer and does not claim physically accurate refraction or real backdrop blur.
+- Home and Lock screens share a richer wallpaper compositor. Widgets, Dock, notification cards, Control Center panels, sliders and app icons now use the same glass visual primitives.
+- Home has two swipe-selectable pages with page indicators and page-aware app hit testing. The second page includes Clock, Calculator, Notes and Music.
+- Dynamic Island can expand/collapse from a tap and reflects the active PreviewOS app in its expanded state.
+- Calculator hit testing now follows the actual rendered key rectangles. Smoke test taps use key-center coordinates rather than approximate row thresholds.
+
+The implementation remains a native Windows drawing/runtime environment. It does not run Apple's iOS 26 binaries, use Apple's private system assets, or provide full UIKit/SwiftUI compatibility. The purpose is to reproduce the user-visible interaction language and system composition with an independently implemented PreviewOS.
