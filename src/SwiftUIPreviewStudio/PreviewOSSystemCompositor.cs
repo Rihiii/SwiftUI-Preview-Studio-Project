@@ -10,6 +10,7 @@ namespace SwiftUIPreviewStudio;
 /// </summary>
 internal sealed class PreviewOSSystemCompositor
 {
+    internal const double TabBarHeight = 58;
     public void DrawHomeScreen(DrawingContext dc, double width, double height)
     {
         var bounds = new Rect(0, 0, width, height);
@@ -128,17 +129,17 @@ internal sealed class PreviewOSSystemCompositor
             panel, 28 * scale, 28 * scale);
 
         DrawText(dc, "Control Center", new Rect(panel.X + 19 * scale,
-            panel.Y + 17 * scale, panel.Width - 38 * scale, 24 * scale),
+            panel.Y + 45 * scale, panel.Width - 38 * scale, 24 * scale),
             Colors.White, 18 * scale, true, TextAlignment.Left);
         DrawText(dc, "PreviewOS system controls", new Rect(panel.X + 19 * scale,
-            panel.Y + 43 * scale, panel.Width - 38 * scale, 18 * scale),
+            panel.Y + 71 * scale, panel.Width - 38 * scale, 18 * scale),
             Color.FromRgb(190, 199, 216), 10 * scale, false, TextAlignment.Left);
 
         var gap = 10 * scale;
         var tileWidth = (panel.Width - 3 * gap - 38 * scale) / 2;
         var tileHeight = 75 * scale;
         var startX = panel.X + 19 * scale;
-        var startY = panel.Y + 75 * scale;
+        var startY = panel.Y + 97 * scale;
         DrawToggleTile(dc, new Rect(startX, startY, tileWidth, tileHeight),
             "Wi-Fi", "◉", runtime.WifiEnabled, scale);
         DrawToggleTile(dc, new Rect(startX + tileWidth + gap, startY, tileWidth, tileHeight),
@@ -200,7 +201,7 @@ internal sealed class PreviewOSSystemCompositor
     {
         var tabs = runtime.Root!.Children;
         var bottomInset = runtime.Device.SafeArea.Bottom * scale;
-        var barHeight = 58 * scale;
+        var barHeight = TabBarHeight * scale;
         var bar = new Rect(0, height - bottomInset - barHeight, width, barHeight);
         dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(238, 250, 250, 252)), null, bar);
         dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(45, 40, 45, 55)), 1),
@@ -269,8 +270,9 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, glyph, rect, Colors.White,
             glyph.Length > 1 ? 17 * scale : 26 * scale, true, TextAlignment.Center);
         if (highlighted)
-            dc.DrawRoundedRectangle(new Pen(new SolidColorBrush(Color.FromArgb(125, 255, 255, 255)), 1),
-                null, new Rect(rect.X - 2 * scale, rect.Y - 2 * scale,
+            dc.DrawRoundedRectangle(null,
+                new Pen(new SolidColorBrush(Color.FromArgb(125, 255, 255, 255)), 1),
+                new Rect(rect.X - 2 * scale, rect.Y - 2 * scale,
                     rect.Width + 4 * scale, rect.Height + 4 * scale), 15 * scale, 15 * scale);
     }
 
