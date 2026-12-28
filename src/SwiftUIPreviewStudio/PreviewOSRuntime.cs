@@ -91,6 +91,8 @@ internal sealed class PreviewOSRuntime
     public bool FlashlightEnabled { get; private set; }
     public bool NotificationsEnabled { get; private set; } = true;
     public int BatteryPercent { get; private set; } = 86;
+    public int HomeScreenPage { get; private set; }
+    public bool DynamicIslandExpanded { get; private set; }
     public string ActiveSystemAppName { get; private set; } = "Settings";
     public double Brightness { get; private set; } = 0.82;
     public double Volume { get; private set; } = 0.65;
@@ -267,7 +269,31 @@ internal sealed class PreviewOSRuntime
             return false;
         _appLifecycle.ReturnHome();
         DisplayMode = PreviewOSDisplayMode.HomeScreen;
+        HomeScreenPage = 0;
+        DynamicIslandExpanded = false;
         AddEvent("system.home", "Returned to the PreviewOS home screen", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool ChangeHomeScreenPage(int delta)
+    {
+        if (State != PreviewOSRuntimeState.Running || DisplayMode != PreviewOSDisplayMode.HomeScreen)
+            return false;
+        var next = Math.Clamp(HomeScreenPage + Math.Sign(delta), 0, 1);
+        if (next == HomeScreenPage) return false;
+        HomeScreenPage = next;
+        AddEvent("system.home.page.changed", $"Home screen page {next + 1}", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool ToggleDynamicIsland()
+    {
+        if (State != PreviewOSRuntimeState.Running) return false;
+        DynamicIslandExpanded = !DynamicIslandExpanded;
+        AddEvent("system.dynamic_island.toggled",
+            DynamicIslandExpanded ? "Dynamic Island expanded" : "Dynamic Island collapsed", Revision);
         SceneInvalidated?.Invoke();
         return true;
     }
@@ -430,16 +456,20 @@ internal sealed class PreviewOSRuntime
         {
             case "Calculator":
             {
-                if (normalizedY is < 0.25 or > 0.80 || normalizedX is < 0.08 or > 0.92) return false;
-                var column = Math.Clamp((int)((normalizedX - 0.08) / 0.21), 0, 3);
-                var row = Math.Clamp((int)((normalizedY - 0.28) / 0.115), 0, 3);
+                var pixelX = normalizedX * Device.WidthPoints;
+                var pixelY = normalizedY * Device.HeightPoints;
+                if (pixelY < 270 || pixelY > 650 || pixelX < 18 || pixelX > 386) return false;
+                var row = Math.Clamp((int)((pixelY - 270) / 78), 0, 4);
+                var column = Math.Clamp((int)((pixelX - 18) / 94), 0, 3);
+                if (row == 4)
+                    column = pixelX < 112 ? 0 : pixelX < 206 ? 1 : pixelX < 300 ? 2 : 3;
                 var key = new[,] {
                     { "AC", "+/-", "%", "÷" },
                     { "7", "8", "9", "×" },
                     { "4", "5", "6", "−" },
-                    { "1", "2", "3", "+" }
+                    { "1", "2", "3", "+" },
+                    { "0", ".", "=", "=" }
                 }[row, column];
-                if (normalizedY >= 0.74) key = column < 2 ? "0" : column == 2 ? "." : "=";
                 changed = _systemApps.PressCalculator(key);
                 break;
             }
@@ -691,7 +721,10 @@ internal sealed class PreviewOSRuntime
 
         if (DisplayMode == PreviewOSDisplayMode.App)
         {
-            if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
+            if (isTap && input.NormalizedY <= 0.06 &&
+                input.NormalizedX is >= 0.34 and <= 0.66)
+                ToggleDynamicIsland();
+            else if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
             {
                 if (input.Duration >= TimeSpan.FromMilliseconds(500))
                     ShowAppSwitcher();
@@ -717,7 +750,12 @@ internal sealed class PreviewOSRuntime
         }
         else if (DisplayMode == PreviewOSDisplayMode.HomeScreen)
         {
-            if (isSwipe && startY <= 0.10 && input.DeltaY >= 0.10)
+            if (isTap && input.NormalizedY <= 0.06 &&
+                input.NormalizedX is >= 0.34 and <= 0.66)
+                ToggleDynamicIsland();
+            else if (isSwipe && Math.Abs(input.DeltaX) >= 0.12)
+                ChangeHomeScreenPage(input.DeltaX < 0 ? 1 : -1);
+            else if (isSwipe && startY <= 0.10 && input.DeltaY >= 0.10)
             {
                 if (startX >= 0.72) ShowControlCenter();
                 else ShowNotificationCenter();
@@ -727,7 +765,7 @@ internal sealed class PreviewOSRuntime
                          input.NormalizedX, input.NormalizedY))
                 LaunchPreview();
             else if (isTap && PreviewOSSystemCompositor.TryHitHomeSystemApp(
-                         input.NormalizedX, input.NormalizedY, out var appName))
+                         input.NormalizedX, input.NormalizedY, HomeScreenPage, out var appName))
                 LaunchSystemApp(appName);
         }
         else if (DisplayMode == PreviewOSDisplayMode.ControlCenter)
@@ -763,7 +801,10 @@ internal sealed class PreviewOSRuntime
         }
         else if (DisplayMode == PreviewOSDisplayMode.SystemApp)
         {
-            if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
+            if (isTap && input.NormalizedY <= 0.06 &&
+                input.NormalizedX is >= 0.34 and <= 0.66)
+                ToggleDynamicIsland();
+            else if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
                 ReturnHome();
             else if (isTap && (ActiveSystemAppName == "Display & Brightness" || ActiveSystemAppName == "General"))
                 HandleSettingsDetailTap(input.NormalizedX, input.NormalizedY);
