@@ -1328,3 +1328,34 @@ Check(previewOSGradientLayout.Frame.X == 0 && previewOSGradientLayout.Frame.Y ==
     "A nested ignoresSafeArea gradient expands to the full iPhone screen");
 Check(previewOSFullBleedLayout.Root.Children[1].Frame.Y == 62,
     "Ordinary ZStack content remains inside the safe area");
+
+
+// Preferences survive a PreviewOS runtime restart, without coupling smoke tests to user data.
+var previewOSSettingsDirectory = Path.Combine(Path.GetTempPath(), "PreviewOS-Smoke-" + Guid.NewGuid().ToString("N"));
+var previewOSSettingsPath = Path.Combine(previewOSSettingsDirectory, "settings.json");
+try
+{
+    var persistentRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro, previewOSSettingsPath);
+    persistentRuntime.LoadScene(previewOSRoot);
+    persistentRuntime.Start();
+    Check(persistentRuntime.ShowControlCenter(), "PreviewOS opens Control Center for preference persistence test");
+    var tapTime = DateTimeOffset.UtcNow;
+    Check(persistentRuntime.Input.PointerDown(91, 0.25 * 402, 0.14 * 874, 402, 874, tapTime),
+        "Control Center preference tap begins");
+    Check(persistentRuntime.Input.PointerUp(91, 0.25 * 402, 0.14 * 874, tapTime.AddMilliseconds(80)),
+        "Control Center preference tap completes");
+    Check(!persistentRuntime.WifiEnabled, "Wi-Fi preference changes through the shared input router");
+    persistentRuntime.Input.PointerDown(92, 0.50 * 402, 0.39 * 874, 402, 874, tapTime.AddSeconds(1));
+    persistentRuntime.Input.PointerUp(92, 0.50 * 402, 0.39 * 874, tapTime.AddSeconds(1).AddMilliseconds(80));
+    var savedBrightness = persistentRuntime.Brightness;
+
+    var restoredRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro, previewOSSettingsPath);
+    Check(!restoredRuntime.WifiEnabled, "Wi-Fi setting restores from the local preferences file");
+    Check(Math.Abs(restoredRuntime.Brightness - savedBrightness) < 0.001,
+        "Brightness restores from the local preferences file");
+}
+finally
+{
+    if (Directory.Exists(previewOSSettingsDirectory))
+        Directory.Delete(previewOSSettingsDirectory, recursive: true);
+}
