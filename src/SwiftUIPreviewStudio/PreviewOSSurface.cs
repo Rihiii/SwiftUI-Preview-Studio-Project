@@ -17,6 +17,7 @@ public sealed class PreviewOSSurface : FrameworkElement
     private UiNode? _pressedTarget;
     private double _scaleX = 1;
     private double _scaleY = 1;
+    public bool PrefersLightContent { get; set; }
     private Brush _background = Brushes.White;
 
     public Brush Background
@@ -119,6 +120,8 @@ public sealed class PreviewOSSurface : FrameworkElement
             dc.DrawRoundedRectangle(ParseBrush(node.BackgroundColor), null, frame,
                 node.CornerRadius.GetValueOrDefault(0) * Math.Min(_scaleX, _scaleY),
                 node.CornerRadius.GetValueOrDefault(0) * Math.Min(_scaleX, _scaleY));
+
+        var childForeground = node.IsGlass ? "#26364A" : inheritedForeground;
 
         if (node.IsGlass)
         {
@@ -259,7 +262,7 @@ public sealed class PreviewOSSurface : FrameworkElement
             if (node.Type == "ScrollView")
             {
                 dc.PushClip(new RectangleGeometry(frame));
-                foreach (var child in layoutNode.Children) RenderNode(dc, child, inheritedForeground);
+                foreach (var child in layoutNode.Children) RenderNode(dc, child, childForeground);
                 dc.Pop();
             }
             else
@@ -280,6 +283,7 @@ public sealed class PreviewOSSurface : FrameworkElement
         string alignment)
     {
         if (string.IsNullOrEmpty(text) || frame.Width <= 0 || frame.Height <= 0) return;
+        color = ResolveForeground(color);
         var typeface = new Typeface(
             new FontFamily("Segoe UI"),
             italic ? FontStyles.Italic : FontStyles.Normal,
@@ -305,6 +309,17 @@ public sealed class PreviewOSSurface : FrameworkElement
             }
         };
         dc.DrawText(formatted, new Point(frame.Left + 2, frame.Top + Math.Max(0, (frame.Height - formatted.Height) / 2)));
+    }
+
+    private string ResolveForeground(string color)
+    {
+        if (!PrefersLightContent) return color;
+        return color.ToUpperInvariant() switch
+        {
+            "#17191D" or "#252A32" or "#26364A" => "#F8FAFC",
+            "#6B7280" or "#667085" => "#D0D5DD",
+            _ => color
+        };
     }
 
     private static Brush ParseBrush(string value)
