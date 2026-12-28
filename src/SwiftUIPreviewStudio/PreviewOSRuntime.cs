@@ -11,6 +11,13 @@ internal enum PreviewOSRuntimeState
     Faulted
 }
 
+internal enum PreviewOSDisplayMode
+{
+    App,
+    HomeScreen,
+    ControlCenter
+}
+
 internal sealed record PreviewOSSafeAreaInsets(double Top, double Right, double Bottom, double Left);
 
 internal sealed record PreviewOSDeviceProfile(
@@ -62,6 +69,13 @@ internal sealed class PreviewOSRuntime
 
     public PreviewOSDeviceProfile Device { get; }
     public PreviewOSRuntimeState State { get; private set; } = PreviewOSRuntimeState.Stopped;
+    public PreviewOSDisplayMode DisplayMode { get; private set; } = PreviewOSDisplayMode.App;
+    public bool WifiEnabled { get; private set; } = true;
+    public bool BluetoothEnabled { get; private set; } = true;
+    public bool AirplaneModeEnabled { get; private set; }
+    public bool FocusEnabled { get; private set; }
+    public double Brightness { get; private set; } = 0.82;
+    public double Volume { get; private set; } = 0.65;
     public UiNode? Root { get; private set; }
     public long Revision { get; private set; }
     public int SelectedTabIndex { get; private set; }
@@ -76,6 +90,7 @@ internal sealed class PreviewOSRuntime
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
+        DisplayMode = PreviewOSDisplayMode.App;
         SelectedTabIndex = 0;
         Revision++;
         LastLayout = null;
@@ -114,6 +129,7 @@ internal sealed class PreviewOSRuntime
     {
         if (State == PreviewOSRuntimeState.Stopped && Root is null) return;
         Root = null;
+        DisplayMode = PreviewOSDisplayMode.HomeScreen;
         LastLayout = null;
         Revision++;
         TransitionTo(PreviewOSRuntimeState.Stopped, "PreviewOS stopped");
@@ -175,6 +191,83 @@ internal sealed class PreviewOSRuntime
         return true;
     }
 
+    public bool ShowHomeScreen()
+    {
+        if (State != PreviewOSRuntimeState.Running || DisplayMode == PreviewOSDisplayMode.HomeScreen)
+            return false;
+        DisplayMode = PreviewOSDisplayMode.HomeScreen;
+        AddEvent("system.home", "Returned to the PreviewOS home screen", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool LaunchPreview()
+    {
+        if (State != PreviewOSRuntimeState.Running || DisplayMode == PreviewOSDisplayMode.App)
+            return false;
+        DisplayMode = PreviewOSDisplayMode.App;
+        AddEvent("app.foreground", "SwiftUI preview app became active", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool ShowControlCenter()
+    {
+        if (State != PreviewOSRuntimeState.Running || DisplayMode == PreviewOSDisplayMode.ControlCenter)
+            return false;
+        DisplayMode = PreviewOSDisplayMode.ControlCenter;
+        AddEvent("system.control_center.opened", "Control Center opened", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool DismissSystemOverlay()
+    {
+        if (State != PreviewOSRuntimeState.Running || DisplayMode != PreviewOSDisplayMode.ControlCenter)
+            return false;
+        DisplayMode = PreviewOSDisplayMode.App;
+        AddEvent("system.control_center.closed", "Returned to the foreground app", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    private void ToggleControlCenterSetting(double x, double y)
+    {
+        if (PreviewOSSystemCompositor.TryHitControlCenterToggle(x, y, out var control))
+        {
+            switch (control)
+            {
+                case "wifi":
+                    WifiEnabled = !WifiEnabled;
+                    if (WifiEnabled) AirplaneModeEnabled = false;
+                    break;
+                case "bluetooth":
+                    BluetoothEnabled = !BluetoothEnabled;
+                    break;
+                case "airplane":
+                    AirplaneModeEnabled = !AirplaneModeEnabled;
+                    if (AirplaneModeEnabled) WifiEnabled = false;
+                    break;
+                case "focus":
+                    FocusEnabled = !FocusEnabled;
+                    break;
+            }
+            AddEvent("system.setting.changed", $"Control Center: {control}", Revision);
+            SceneInvalidated?.Invoke();
+            return;
+        }
+
+        if (y is >= 0.38 and <= 0.52)
+            Brightness = Math.Clamp(x, 0.05, 1);
+        else if (y is >= 0.53 and <= 0.68)
+            Volume = Math.Clamp(x, 0, 1);
+        else
+            return;
+
+        AddEvent("system.media.changed", "Brightness or volume changed", Revision);
+        SceneInvalidated?.Invoke();
+    }
+
     private void OnInputRouted(PreviewOSInputEvent input)
     {
         if (State != PreviewOSRuntimeState.Running) return;
@@ -184,6 +277,46 @@ internal sealed class PreviewOSRuntime
             ? $"{input.Phase}: {point}"
             : $"{input.Gesture}: {point}";
         AddEvent("input." + input.Phase.ToString().ToLowerInvariant(), message, Revision);
+
+        if (input.Phase != PreviewOSPointerPhase.Ended || input.Gesture == PreviewOSGesture.None)
+            return;
+
+        var startX = input.NormalizedX - input.DeltaX;
+        var startY = input.NormalizedY - input.DeltaY;
+        if (DisplayMode == PreviewOSDisplayMode.App)
+        {
+            if (input.Gesture == PreviewOSGesture.Swipe &&
+                startY >= 0.88 && input.DeltaY <= -0.10)
+                ShowHomeScreen();
+            else if (input.Gesture == PreviewOSGesture.Swipe &&
+                     startY <= 0.10 && startX >= 0.72 && input.DeltaY >= 0.10)
+                ShowControlCenter();
+            else if (input.Gesture == PreviewOSGesture.Tap &&
+                     Root?.Type == "TabView" && input.NormalizedY >= 0.84)
+            {
+                var tab = Math.Clamp((int)(input.NormalizedX * Root.Children.Count), 0,
+                    Math.Max(0, Root.Children.Count - 1));
+                SelectTab(tab);
+            }
+        }
+        else if (DisplayMode == PreviewOSDisplayMode.HomeScreen)
+        {
+            if (input.Gesture == PreviewOSGesture.Swipe &&
+                startY <= 0.10 && startX >= 0.72 && input.DeltaY >= 0.10)
+                ShowControlCenter();
+            else if (input.Gesture == PreviewOSGesture.Tap &&
+                     PreviewOSSystemCompositor.IsPreviewLaunchTarget(
+                         input.NormalizedX, input.NormalizedY))
+                LaunchPreview();
+        }
+        else if (DisplayMode == PreviewOSDisplayMode.ControlCenter)
+        {
+            if (input.Gesture == PreviewOSGesture.Swipe &&
+                startY >= 0.78 && input.DeltaY <= -0.08)
+                DismissSystemOverlay();
+            else if (input.Gesture == PreviewOSGesture.Tap)
+                ToggleControlCenterSetting(input.NormalizedX, input.NormalizedY);
+        }
     }
 
     private void TransitionTo(PreviewOSRuntimeState next, string message)
