@@ -1084,9 +1084,9 @@ Check(previewOSSystem.Input.PointerUp(34, 0.50 * 402, 0.40 * 874, wifiDetailStar
     "Wi-Fi detail action tap ends");
 Check(previewOSSystem.WifiEnabled != wifiDetailState,
     "Wi-Fi detail action updates the same shared system setting");
-Check(previewOSSystem.Input.PointerDown(35, 0.50 * 402, 0.15 * 874, 402, 874, wifiDetailStart.AddSeconds(2)),
+Check(previewOSSystem.Input.PointerDown(35, 0.50 * 402, 0.06 * 874, 402, 874, wifiDetailStart.AddSeconds(2)),
     "Wi-Fi detail back tap begins");
-Check(previewOSSystem.Input.PointerUp(35, 0.50 * 402, 0.15 * 874, wifiDetailStart.AddSeconds(2).AddMilliseconds(80)),
+Check(previewOSSystem.Input.PointerUp(35, 0.50 * 402, 0.06 * 874, wifiDetailStart.AddSeconds(2).AddMilliseconds(80)),
     "Wi-Fi detail back tap ends");
 Check(previewOSSystem.ControlCenterDetail is null,
     "Wi-Fi detail back navigation restores the Control Center overview");
