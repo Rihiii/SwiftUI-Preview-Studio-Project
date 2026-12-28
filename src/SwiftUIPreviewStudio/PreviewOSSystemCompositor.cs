@@ -471,7 +471,14 @@ internal sealed class PreviewOSSystemCompositor
             DrawText(dc, runtime.ActiveSystemAppName, new Rect(22 * scale, 72 * scale,
                 width - 44 * scale, 38 * scale), Color.FromRgb(25, 31, 43),
                 29 * scale, true, TextAlignment.Left);
-            DrawGenericSystemAppContent(dc, width, height, runtime.ActiveSystemAppName, scale);
+            switch (runtime.ActiveSystemAppName)
+            {
+                case "Calculator": DrawCalculator(dc, width, height, runtime, scale); break;
+                case "Clock": DrawClock(dc, width, height, runtime, scale); break;
+                case "Notes": DrawNotes(dc, width, height, runtime, scale); break;
+                case "Music": DrawMusic(dc, width, height, runtime, scale); break;
+                default: DrawGenericSystemAppContent(dc, width, height, runtime.ActiveSystemAppName, scale); break;
+            }
         }
 
         DrawText(dc, "下端から上にスワイプしてホームへ",
@@ -543,6 +550,109 @@ internal sealed class PreviewOSSystemCompositor
                 12 * scale, rowHeight - 6 * scale), Color.FromRgb(183, 185, 191),
                 16 * scale, false, TextAlignment.Center);
         }
+    }
+
+    private static void DrawCalculator(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        DrawText(dc, state.CalculatorExpression, new Rect(24 * scale, 135 * scale,
+            width - 48 * scale, 24 * scale), Color.FromRgb(120, 126, 139),
+            12 * scale, false, TextAlignment.Right);
+        DrawText(dc, state.CalculatorDisplay, new Rect(24 * scale, 160 * scale,
+            width - 48 * scale, 70 * scale), Color.FromRgb(24, 28, 36),
+            48 * scale, false, TextAlignment.Right);
+        string[,] keys = {
+            { "AC", "+/-", "%", "÷" }, { "7", "8", "9", "×" },
+            { "4", "5", "6", "−" }, { "1", "2", "3", "+" }, { "0", ".", "=", "=" }
+        };
+        for (var row = 0; row < 5; row++)
+        for (var col = 0; col < 4; col++)
+        {
+            if (row == 4 && col == 3) continue;
+            var rect = new Rect((18 + col * 94) * scale, (270 + row * 78) * scale,
+                (row == 4 && col == 0 ? 184 : 86) * scale, 68 * scale);
+            var key = keys[row, col];
+            var op = key is "÷" or "×" or "−" or "+" or "=";
+            var utility = row == 0;
+            var fill = op ? Color.FromRgb(246, 158, 54) :
+                utility ? Color.FromRgb(202, 207, 216) : Color.FromRgb(62, 68, 79);
+            dc.DrawRoundedRectangle(new SolidColorBrush(fill), null, rect, 34 * scale, 34 * scale);
+            DrawText(dc, key, rect, utility ? Color.FromRgb(26, 30, 38) : Colors.White,
+                22 * scale, false, TextAlignment.Center);
+        }
+    }
+
+    private static void DrawClock(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var elapsed = state.StopwatchElapsed;
+        DrawText(dc, "ストップウォッチ", new Rect(22 * scale, 145 * scale,
+            width - 44 * scale, 28 * scale), Color.FromRgb(87, 94, 108),
+            14 * scale, false, TextAlignment.Center);
+        DrawText(dc, $"{(int)elapsed.TotalMinutes:00}:{elapsed.Seconds:00}.{elapsed.Milliseconds / 10:00}",
+            new Rect(18 * scale, 245 * scale, width - 36 * scale, 78 * scale),
+            Color.FromRgb(24, 29, 38), 43 * scale, false, TextAlignment.Center);
+        var start = new Rect(55 * scale, 390 * scale, 126 * scale, 54 * scale);
+        var reset = new Rect(220 * scale, 390 * scale, 126 * scale, 54 * scale);
+        dc.DrawEllipse(new SolidColorBrush(state.StopwatchRunning
+            ? Color.FromRgb(255, 225, 225) : Color.FromRgb(221, 246, 229)), null,
+            new Point(start.X + start.Width / 2, start.Y + start.Height / 2), 58 * scale, 27 * scale);
+        DrawText(dc, state.StopwatchRunning ? "停止" : "開始", start,
+            state.StopwatchRunning ? Color.FromRgb(210, 58, 58) : Color.FromRgb(36, 145, 78),
+            16 * scale, true, TextAlignment.Center);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(232, 235, 241)), null,
+            new Point(reset.X + reset.Width / 2, reset.Y + reset.Height / 2), 58 * scale, 27 * scale);
+        DrawText(dc, "リセット", reset, Color.FromRgb(62, 70, 84),
+            14 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawNotes(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var card = new Rect(16 * scale, 136 * scale, width - 32 * scale, 580 * scale);
+        dc.DrawRoundedRectangle(Brushes.White, null, card, 18 * scale, 18 * scale);
+        DrawText(dc, "+  新規メモ", new Rect(card.Right - 132 * scale, card.Y + 12 * scale,
+            112 * scale, 28 * scale), Color.FromRgb(38, 123, 225),
+            12 * scale, true, TextAlignment.Right);
+        DrawText(dc, state.SelectedNoteTitle, new Rect(card.X + 18 * scale, card.Y + 55 * scale,
+            card.Width - 36 * scale, 34 * scale), Color.FromRgb(35, 39, 48),
+            22 * scale, true, TextAlignment.Left);
+        DrawText(dc, state.SelectedNoteBody.Length == 0 ? "ここをクリックして入力できます" :
+            state.SelectedNoteBody, new Rect(card.X + 18 * scale, card.Y + 100 * scale,
+            card.Width - 36 * scale, 260 * scale), Color.FromRgb(72, 78, 90),
+            14 * scale, false, TextAlignment.Left);
+        DrawText(dc, "キーボードで入力 • Enterで改行 • Backspaceで削除",
+            new Rect(card.X + 18 * scale, card.Bottom - 42 * scale,
+            card.Width - 36 * scale, 24 * scale), Color.FromRgb(145, 150, 160),
+            9 * scale, false, TextAlignment.Left);
+    }
+
+    private static void DrawMusic(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var card = new Rect(22 * scale, 170 * scale, width - 44 * scale, 410 * scale);
+        dc.DrawRoundedRectangle(new LinearGradientBrush(
+            Color.FromRgb(242, 120, 154), Color.FromRgb(117, 64, 150), 45),
+            null, card, 22 * scale, 22 * scale);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(55, 255, 255, 255)), null,
+            new Point(width / 2, card.Y + 132 * scale), 76 * scale, 76 * scale);
+        DrawText(dc, "♫", new Rect(width / 2 - 55 * scale, card.Y + 78 * scale,
+            110 * scale, 110 * scale), Colors.White, 62 * scale, true, TextAlignment.Center);
+        DrawText(dc, state.MusicTrack, new Rect(card.X + 20 * scale, card.Y + 245 * scale,
+            card.Width - 40 * scale, 28 * scale), Colors.White, 17 * scale, true, TextAlignment.Center);
+        DrawText(dc, "PreviewOS • ローカルデモ", new Rect(card.X + 20 * scale,
+            card.Y + 276 * scale, card.Width - 40 * scale, 20 * scale),
+            Color.FromRgb(247, 226, 237), 10 * scale, false, TextAlignment.Center);
+        DrawText(dc, state.MusicPlaying ? "Ⅱ  一時停止" : "▶  再生",
+            new Rect(card.X + 40 * scale, card.Y + 325 * scale, card.Width - 80 * scale, 48 * scale),
+            Colors.White, 19 * scale, true, TextAlignment.Center);
+        DrawText(dc, state.MusicPlaying ? "再生中（音声出力は未接続）" : "停止中",
+            new Rect(24 * scale, card.Bottom + 28 * scale, width - 48 * scale, 22 * scale),
+            Color.FromRgb(105, 111, 124), 10 * scale, false, TextAlignment.Center);
     }
 
     private static void DrawGenericSystemAppContent(DrawingContext dc, double width,
