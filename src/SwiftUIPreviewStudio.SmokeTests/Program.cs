@@ -1558,6 +1558,8 @@ try
     restoredRuntime.Start();
     Check(restoredRuntime.HomeScreenPage == 1,
         "Last active Home Screen page restores after a PreviewOS restart");
+    Check(restoredRuntime.ShowHomeScreen(),
+        "Restored PreviewOS returns to Home Screen before changing pages");
     Check(restoredRuntime.CurrentHomeScreenApps[0] == "Calculator" &&
           restoredRuntime.CurrentHomeScreenApps[1] == "Clock",
         "Page-two icon order restores after a PreviewOS restart");
