@@ -13,6 +13,8 @@ namespace SwiftUIPreviewStudio;
 public sealed class PreviewOSSurface : FrameworkElement
 {
     private PreviewOSLayoutSnapshot? _snapshot;
+    private PreviewOSRuntime? _runtime;
+    private readonly PreviewOSSystemCompositor _systemCompositor = new();
     private Action<UiNode>? _actionInvoked;
     private UiNode? _pressedTarget;
     private double _scaleX = 1;
@@ -39,6 +41,12 @@ public sealed class PreviewOSSurface : FrameworkElement
         SnapsToDevicePixels = true;
     }
 
+    internal void SetRuntime(PreviewOSRuntime runtime)
+    {
+        _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+        InvalidateVisual();
+    }
+
     internal void SetScene(PreviewOSLayoutSnapshot? snapshot, Action<UiNode>? actionInvoked = null)
     {
         _snapshot = snapshot;
@@ -52,13 +60,28 @@ public sealed class PreviewOSSurface : FrameworkElement
         base.OnRender(drawingContext);
         var bounds = new Rect(0, 0, ActualWidth, ActualHeight);
         drawingContext.DrawRectangle(Background ?? Brushes.White, null, bounds);
-        if (_snapshot is null || ActualWidth <= 0 || ActualHeight <= 0) return;
+        if (ActualWidth <= 0 || ActualHeight <= 0) return;
 
-        var safe = _snapshot.SafeAreaFrame;
-        _scaleX = ActualWidth / Math.Max(1, safe.Width);
-        _scaleY = ActualHeight / Math.Max(1, safe.Height);
+        var safe = _snapshot?.SafeAreaFrame;
+        var logicalWidth = safe?.Width ?? _runtime?.Device.WidthPoints ?? 402;
+        var logicalHeight = safe?.Height ?? (_runtime is null ? 778 :
+            _runtime.Device.HeightPoints - _runtime.Device.SafeArea.Top - _runtime.Device.SafeArea.Bottom);
+        _scaleX = ActualWidth / Math.Max(1, logicalWidth);
+        _scaleY = ActualHeight / Math.Max(1, logicalHeight);
         drawingContext.PushClip(new RectangleGeometry(bounds));
-        RenderNode(drawingContext, _snapshot.Root, null);
+
+        if (_runtime?.DisplayMode == PreviewOSDisplayMode.HomeScreen)
+        {
+            _systemCompositor.DrawHomeScreen(drawingContext, ActualWidth, ActualHeight);
+        }
+        else
+        {
+            if (_snapshot is not null)
+                RenderNode(drawingContext, _snapshot.Root, null);
+            if (_runtime?.DisplayMode == PreviewOSDisplayMode.ControlCenter)
+                _systemCompositor.DrawControlCenter(drawingContext, ActualWidth, ActualHeight, _runtime);
+        }
+
         drawingContext.Pop();
     }
 
@@ -66,7 +89,9 @@ public sealed class PreviewOSSurface : FrameworkElement
     {
         base.OnMouseLeftButtonDown(e);
         Focus();
-        _pressedTarget = FindActionTarget(_snapshot?.Root, e.GetPosition(this));
+        _pressedTarget = _runtime?.DisplayMode == PreviewOSDisplayMode.App
+            ? FindActionTarget(_snapshot?.Root, e.GetPosition(this))
+            : null;
         if (_pressedTarget is not null)
         {
             Cursor = Cursors.Hand;
@@ -81,7 +106,8 @@ public sealed class PreviewOSSurface : FrameworkElement
         _pressedTarget = null;
         Cursor = Cursors.Arrow;
 
-        if (pressed is null || _actionInvoked is null) return;
+        if (pressed is null || _actionInvoked is null ||
+            _runtime?.DisplayMode != PreviewOSDisplayMode.App) return;
         var released = FindActionTarget(_snapshot?.Root, e.GetPosition(this));
         if (!ReferenceEquals(pressed, released)) return;
 
