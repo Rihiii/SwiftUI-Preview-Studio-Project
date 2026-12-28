@@ -17,25 +17,30 @@ internal sealed class PreviewOSSystemCompositor
         PreviewOSLiquidGlass.DrawWallpaper(dc, bounds);
 
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
-        var date = DateTime.Now.ToString("M月d日 dddd", CultureInfo.CurrentCulture);
-        DrawText(dc, date, new Rect(22 * scale, 69 * scale, width - 44 * scale, 22 * scale),
-            Color.FromRgb(244, 247, 255), 13 * scale, true, TextAlignment.Left);
-        DrawText(dc, DateTime.Now.ToString("H:mm", CultureInfo.CurrentCulture),
-            new Rect(20 * scale, 92 * scale, width - 40 * scale, 58 * scale),
-            Colors.White, 46 * scale, false, TextAlignment.Left);
+        // The reference home screen starts with a large, tactile weather widget;
+        // system time remains in the status bar rather than being duplicated here.
+        var widget = new Rect(16 * scale, 126 * scale, width - 32 * scale, 132 * scale);
+        PreviewOSLiquidGlass.DrawPanel(dc, widget, 27 * scale, 1.25);
+        DrawText(dc, "東京", new Rect(widget.X + 17 * scale, widget.Y + 13 * scale,
+            widget.Width * 0.56, 22 * scale), Color.FromRgb(255, 255, 255),
+            16 * scale, true, TextAlignment.Left);
+        DrawText(dc, "—°", new Rect(widget.X + 14 * scale, widget.Y + 39 * scale,
+            widget.Width * 0.58, 66 * scale), Colors.White,
+            52 * scale, false, TextAlignment.Left);
+        DrawText(dc, "WEATHER PREVIEW", new Rect(widget.X + 19 * scale,
+            widget.Y + 105 * scale, widget.Width * 0.58, 14 * scale),
+            Color.FromArgb(220, 255, 255, 255), 8 * scale, true, TextAlignment.Left);
 
-        var widget = new Rect(16 * scale, 178 * scale, width - 32 * scale, 91 * scale);
-        PreviewOSLiquidGlass.DrawPanel(dc, widget, 20 * scale, 1.15);
-        DrawText(dc, "PREVIEWOS", new Rect(widget.X + 15 * scale, widget.Y + 11 * scale,
-            widget.Width - 30 * scale, 16 * scale), Color.FromRgb(49, 62, 92),
-            9 * scale, true, TextAlignment.Left);
-        DrawText(dc, "Your SwiftUI workspace", new Rect(widget.X + 15 * scale,
-            widget.Y + 31 * scale, widget.Width - 30 * scale, 24 * scale),
-            Color.FromRgb(27, 38, 62), 17 * scale, true, TextAlignment.Left);
-        DrawText(dc, "Tap Preview to return to your running app",
-            new Rect(widget.X + 15 * scale, widget.Y + 59 * scale,
-                widget.Width - 30 * scale, 17 * scale),
-            Color.FromRgb(62, 75, 104), 9 * scale, false, TextAlignment.Left);
+        var weatherCenter = new Point(widget.Right - 54 * scale, widget.Y + 47 * scale);
+        dc.DrawEllipse(new RadialGradientBrush(Color.FromRgb(255, 242, 184),
+                Color.FromRgb(255, 169, 70)),
+            null, weatherCenter, 20 * scale, 20 * scale);
+        DrawText(dc, "天気", new Rect(widget.Right - 105 * scale,
+            widget.Y + 79 * scale, 88 * scale, 18 * scale),
+            Colors.White, 12 * scale, true, TextAlignment.Center);
+        DrawText(dc, "データ未接続", new Rect(widget.Right - 112 * scale,
+            widget.Y + 99 * scale, 102 * scale, 15 * scale),
+            Color.FromArgb(210, 255, 255, 255), 8 * scale, false, TextAlignment.Center);
 
         var iconStyles = new Dictionary<string, (string Glyph, Color Color)>
         {
@@ -54,10 +59,10 @@ internal sealed class PreviewOSSystemCompositor
         var icons = runtime.CurrentHomeScreenApps
             .Select(name => (Title: name, Glyph: iconStyles[name].Glyph, Color: iconStyles[name].Color))
             .ToArray();
-        var tile = 52 * scale;
+        var tile = 56 * scale;
         var columnGap = Math.Max(12 * scale, (width - 4 * tile - 42 * scale) / 3);
         var firstX = 21 * scale;
-        var firstY = 292 * scale;
+        var firstY = 279 * scale;
         for (var i = 0; i < icons.Length; i++)
         {
             var row = i / 4;
@@ -82,11 +87,17 @@ internal sealed class PreviewOSSystemCompositor
             DrawText(dc, "ホーム画面を編集", new Rect(20 * scale, height - 151 * scale,
                 width - 40 * scale, 18 * scale), Colors.White, 10 * scale, true, TextAlignment.Center);
 
-        var pageDots = new Rect(width / 2 - 16 * scale, height - 126 * scale, 32 * scale, 8 * scale);
+        var pageDots = new Rect(width / 2 - 16 * scale, height - 158 * scale, 32 * scale, 8 * scale);
         dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(runtime.HomeScreenPage == 0 ? (byte)255 : (byte)90, 255, 255, 255)),
             null, new Point(pageDots.X + 7 * scale, pageDots.Y + 4 * scale), 3 * scale, 3 * scale);
         dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(runtime.HomeScreenPage == 1 ? (byte)255 : (byte)90, 255, 255, 255)),
             null, new Point(pageDots.X + 23 * scale, pageDots.Y + 4 * scale), 3 * scale, 3 * scale);
+
+        var searchPill = new Rect(width / 2 - 42 * scale, height - 143 * scale,
+            84 * scale, 24 * scale);
+        PreviewOSLiquidGlass.DrawPanel(dc, searchPill, 13 * scale, 0.82);
+        DrawText(dc, "⌕  検索", searchPill, Colors.White, 10 * scale, true,
+            TextAlignment.Center);
 
         var dock = new Rect(12 * scale, height - 102 * scale, width - 24 * scale, 69 * scale);
         PreviewOSLiquidGlass.DrawPanel(dc, dock, 23 * scale, 1.25);
