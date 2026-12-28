@@ -1070,6 +1070,26 @@ Check(previewOSSystem.Input.PointerUp(23, 0.25 * 402, 0.145 * 874, systemInputTi
     "PreviewOS completes a Control Center toggle tap");
 Check(!previewOSSystem.WifiEnabled,
     "Control Center tap toggles Wi-Fi state through the runtime");
+var wifiDetailStart = systemInputTime.AddSeconds(3.1);
+Check(previewOSSystem.Input.PointerDown(33, 0.25 * 402, 0.145 * 874, 402, 874, wifiDetailStart),
+    "Control Center begins a long press on the Wi-Fi tile");
+Check(previewOSSystem.Input.PointerUp(33, 0.25 * 402, 0.145 * 874, wifiDetailStart.AddMilliseconds(720)),
+    "Control Center completes a long press on the Wi-Fi tile");
+Check(previewOSSystem.ControlCenterDetail == "wifi",
+    "Long-pressing Wi-Fi opens its dedicated detail surface");
+var wifiDetailState = previewOSSystem.WifiEnabled;
+Check(previewOSSystem.Input.PointerDown(34, 0.50 * 402, 0.40 * 874, 402, 874, wifiDetailStart.AddSeconds(1)),
+    "Wi-Fi detail action tap begins");
+Check(previewOSSystem.Input.PointerUp(34, 0.50 * 402, 0.40 * 874, wifiDetailStart.AddSeconds(1).AddMilliseconds(80)),
+    "Wi-Fi detail action tap ends");
+Check(previewOSSystem.WifiEnabled != wifiDetailState,
+    "Wi-Fi detail action updates the same shared system setting");
+Check(previewOSSystem.Input.PointerDown(35, 0.50 * 402, 0.15 * 874, 402, 874, wifiDetailStart.AddSeconds(2)),
+    "Wi-Fi detail back tap begins");
+Check(previewOSSystem.Input.PointerUp(35, 0.50 * 402, 0.15 * 874, wifiDetailStart.AddSeconds(2).AddMilliseconds(80)),
+    "Wi-Fi detail back tap ends");
+Check(previewOSSystem.ControlCenterDetail is null,
+    "Wi-Fi detail back navigation restores the Control Center overview");
 var initialBrightness = previewOSSystem.Brightness;
 Check(previewOSSystem.Input.PointerDown(25, 0.32 * 402, 0.55 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
     "PreviewOS accepts a brightness slider tap");
