@@ -1210,16 +1210,48 @@ internal sealed class PreviewOSSystemCompositor
     private static void DrawToggleTile(
         DrawingContext dc, Rect rect, string title, string glyph, bool enabled, double scale)
     {
-        var fill = enabled
-            ? Color.FromArgb(235, 0, 122, 255)
-            : Color.FromArgb(150, 100, 111, 132);
-        dc.DrawRoundedRectangle(new SolidColorBrush(fill), null, rect, 18 * scale, 18 * scale);
-        PreviewOSLiquidGlass.DrawIconHighlight(dc, rect, 18 * scale);
-        DrawText(dc, glyph, new Rect(rect.X + 13 * scale, rect.Y + 10 * scale,
-            32 * scale, 32 * scale), Colors.White, 22 * scale, true, TextAlignment.Center);
-        DrawText(dc, title, new Rect(rect.X + 13 * scale, rect.Bottom - 25 * scale,
-            rect.Width - 26 * scale, 17 * scale), Colors.White, 10 * scale, true,
+        var top = enabled
+            ? Color.FromArgb(242, 28, 139, 255)
+            : Color.FromArgb(178, 78, 91, 113);
+        var bottom = enabled
+            ? Color.FromArgb(224, 0, 91, 210)
+            : Color.FromArgb(150, 43, 53, 72);
+        var gradient = new LinearGradientBrush(top, bottom, 90);
+        var border = new Pen(new SolidColorBrush(enabled
+            ? Color.FromArgb(115, 190, 229, 255)
+            : Color.FromArgb(75, 231, 238, 250)), 0.9 * scale);
+
+        dc.DrawRoundedRectangle(gradient, border, rect, 19 * scale, 19 * scale);
+        PreviewOSLiquidGlass.DrawIconHighlight(dc, rect, 19 * scale);
+
+        var iconRect = new Rect(rect.X + 12 * scale, rect.Y + 10 * scale,
+            35 * scale, 35 * scale);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(enabled ? (byte)62 : (byte)48,
+            255, 255, 255)), null,
+            new Point(iconRect.X + iconRect.Width / 2, iconRect.Y + iconRect.Height / 2),
+            20 * scale, 20 * scale);
+        DrawText(dc, glyph, iconRect, Colors.White, 21 * scale, true, TextAlignment.Center);
+
+        DrawText(dc, title, new Rect(rect.X + 13 * scale, rect.Bottom - 29 * scale,
+            rect.Width - 54 * scale, 17 * scale), Colors.White, 10.5 * scale, true,
             TextAlignment.Left);
+
+        var statusText = enabled ? "オン" : "オフ";
+        var statusWidth = 34 * scale;
+        var statusRect = new Rect(rect.Right - statusWidth - 10 * scale,
+            rect.Bottom - 29 * scale, statusWidth, 17 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(62, 255, 255, 255)),
+            null, statusRect, 8 * scale, 8 * scale);
+        DrawText(dc, statusText, statusRect, Color.FromRgb(242, 247, 255),
+            8.5 * scale, true, TextAlignment.Center);
+
+        var indicator = new Rect(rect.Right - 13 * scale, rect.Y + 12 * scale,
+            5 * scale, 5 * scale);
+        dc.DrawEllipse(new SolidColorBrush(enabled
+            ? Color.FromRgb(176, 255, 218)
+            : Color.FromArgb(125, 218, 225, 238)),
+            null, new Point(indicator.X + indicator.Width / 2,
+                indicator.Y + indicator.Height / 2), 3.2 * scale, 3.2 * scale);
     }
 
     private static void DrawSliderTile(
