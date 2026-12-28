@@ -24,6 +24,7 @@
 | PreviewOS layout | Implemented foundation | Logical-point Measure / Arrange snapshot; VStack / HStack / ZStack and Spacer basics |
 | PreviewOS input | Implemented foundation | Host pointer normalization and tap / swipe / long-press recognition; single pointer stream |
 | PreviewOS renderer | First independent surface | Single DrawingContext surface paints PreviewOS layout snapshots; app content no longer creates one WPF control per SwiftUI View |
+| PreviewOS system shell | First implementation | Independent home screen, Preview app foreground/background navigation, Control Center, Wi-Fi/Bluetooth/Airplane/Focus toggles, brightness and volume preview state |
 | Control flow | Restricted | bool/比較/論理式を使うif/else |
 | Collection view | Restricted | @Stateの静的配列、ForEach(collection)と0..<N |
 | Navigation | Basic | NavigationStack、NavigationLink closure destination、Back |
@@ -74,6 +75,7 @@ The automated CI workflow is expected to perform:
 - [x] Create and upload the Windows package ZIP on the latest main commit.
 - [x] Open the exported project ZIP in a macOS runner and complete XcodeGen / xcodebuild integration build (unsigned).
 - [ ] Perform manual acceptance on Windows with representative user projects (the planned next debugging stage).
+- [ ] Move status bar / Dynamic Island / home indicator completely into the independent PreviewOS compositor.
 
 A green smoke test proves only the tested subset. It does not prove complete SwiftUI compatibility or Apple runtime equivalence.
 
