@@ -31,15 +31,15 @@ internal sealed class PreviewOSSystemCompositor
         glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 95, 177, 255), 1));
         dc.DrawRectangle(glow, null, bounds);
 
-        var scale = Math.Max(0.72, Math.Min(width / 402d, height / 778d));
+        var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
         var date = DateTime.Now.ToString("M月d日 dddd", CultureInfo.CurrentCulture);
-        DrawText(dc, date, new Rect(22 * scale, 19 * scale, width - 44 * scale, 22 * scale),
+        DrawText(dc, date, new Rect(22 * scale, 69 * scale, width - 44 * scale, 22 * scale),
             Color.FromRgb(244, 247, 255), 13 * scale, true, TextAlignment.Left);
         DrawText(dc, DateTime.Now.ToString("H:mm", CultureInfo.CurrentCulture),
-            new Rect(20 * scale, 42 * scale, width - 40 * scale, 58 * scale),
+            new Rect(20 * scale, 92 * scale, width - 40 * scale, 58 * scale),
             Colors.White, 46 * scale, false, TextAlignment.Left);
 
-        var widget = new Rect(16 * scale, 112 * scale, width - 32 * scale, 91 * scale);
+        var widget = new Rect(16 * scale, 178 * scale, width - 32 * scale, 91 * scale);
         var widgetBrush = new LinearGradientBrush(
             Color.FromArgb(205, 255, 255, 255),
             Color.FromArgb(90, 210, 224, 255), 35);
@@ -71,7 +71,7 @@ internal sealed class PreviewOSSystemCompositor
         var tile = 52 * scale;
         var columnGap = Math.Max(12 * scale, (width - 4 * tile - 42 * scale) / 3);
         var firstX = 21 * scale;
-        var firstY = 228 * scale;
+        var firstY = 292 * scale;
         for (var i = 0; i < icons.Length; i++)
         {
             var row = i / 4;
@@ -85,7 +85,7 @@ internal sealed class PreviewOSSystemCompositor
                 TextAlignment.Center);
         }
 
-        var dock = new Rect(12 * scale, height - 84 * scale, width - 24 * scale, 69 * scale);
+        var dock = new Rect(12 * scale, height - 102 * scale, width - 24 * scale, 69 * scale);
         dc.DrawRoundedRectangle(
             new SolidColorBrush(Color.FromArgb(104, 238, 244, 255)),
             new Pen(new SolidColorBrush(Color.FromArgb(82, 255, 255, 255)), 1),
@@ -114,7 +114,7 @@ internal sealed class PreviewOSSystemCompositor
         double height,
         PreviewOSRuntime runtime)
     {
-        var scale = Math.Max(0.72, Math.Min(width / 402d, height / 778d));
+        var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
         dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(166, 9, 15, 28)),
             null, new Rect(0, 0, width, height));
 
@@ -161,6 +161,74 @@ internal sealed class PreviewOSSystemCompositor
             Color.FromRgb(205, 213, 229), 10 * scale, false, TextAlignment.Center);
     }
 
+    public void DrawSystemChrome(
+        DrawingContext dc,
+        double width,
+        double height,
+        PreviewOSRuntime runtime,
+        bool prefersLightContent)
+    {
+        var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
+        var foreground = prefersLightContent || runtime.DisplayMode != PreviewOSDisplayMode.App
+            ? Colors.White
+            : Color.FromRgb(28, 31, 38);
+
+        DrawText(dc, DateTime.Now.ToString("H:mm", CultureInfo.CurrentCulture),
+            new Rect(25 * scale, 15 * scale, 52 * scale, 22 * scale),
+            foreground, 12 * scale, true, TextAlignment.Left);
+        DrawText(dc, "●  5G  ▰", new Rect(width - 88 * scale, 15 * scale,
+            66 * scale, 22 * scale), foreground, 10 * scale, true, TextAlignment.Right);
+
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(5, 6, 8)), null,
+            new Rect((width - 104 * scale) / 2, 7 * scale, 104 * scale, 30 * scale),
+            17 * scale, 17 * scale);
+
+        if (runtime.DisplayMode == PreviewOSDisplayMode.App &&
+            runtime.Root?.Type == "TabView" && runtime.Root.Children.Count > 0)
+            DrawTabBar(dc, width, height, runtime, scale);
+
+        var indicatorColor = prefersLightContent || runtime.DisplayMode != PreviewOSDisplayMode.App
+            ? Colors.White
+            : Color.FromRgb(27, 29, 34);
+        dc.DrawRoundedRectangle(new SolidColorBrush(indicatorColor), null,
+            new Rect((width - 108 * scale) / 2, height - 13 * scale,
+                108 * scale, 4 * scale), 3 * scale, 3 * scale);
+    }
+
+    private static void DrawTabBar(
+        DrawingContext dc, double width, double height, PreviewOSRuntime runtime, double scale)
+    {
+        var tabs = runtime.Root!.Children;
+        var bottomInset = runtime.Device.SafeArea.Bottom * scale;
+        var barHeight = 58 * scale;
+        var bar = new Rect(0, height - bottomInset - barHeight, width, barHeight);
+        dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(238, 250, 250, 252)), null, bar);
+        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(45, 40, 45, 55)), 1),
+            new Point(0, bar.Top), new Point(width, bar.Top));
+
+        for (var i = 0; i < tabs.Count; i++)
+        {
+            var selected = i == runtime.SelectedTabIndex;
+            var cell = new Rect(i * width / tabs.Count, bar.Top, width / tabs.Count, bar.Height);
+            var icon = tabs[i].IconName switch
+            {
+                "house" or "house.fill" => "⌂",
+                "gear" or "gearshape" => "⚙",
+                "heart" or "heart.fill" => "♥",
+                "star" or "star.fill" => "★",
+                "person" or "person.fill" => "●",
+                "magnifyingglass" => "⌕",
+                _ => "●"
+            };
+            var color = selected ? Color.FromRgb(0, 122, 255) : Color.FromRgb(110, 116, 126);
+            DrawText(dc, icon, new Rect(cell.X, cell.Y + 5 * scale, cell.Width, 22 * scale),
+                color, 18 * scale, true, TextAlignment.Center);
+            DrawText(dc, string.IsNullOrWhiteSpace(tabs[i].TabTitle) ? $"Tab {i + 1}" : tabs[i].TabTitle,
+                new Rect(cell.X + 2 * scale, cell.Y + 30 * scale, cell.Width - 4 * scale, 16 * scale),
+                color, 9 * scale, selected, TextAlignment.Center);
+        }
+    }
+
     public static bool IsPreviewLaunchTarget(double normalizedX, double normalizedY)
     {
         var topGridIcon = normalizedX is >= 0.045 and <= 0.235 &&
@@ -176,9 +244,9 @@ internal sealed class PreviewOSSystemCompositor
         out string control)
     {
         control = string.Empty;
-        if (normalizedY is >= 0.145 and <= 0.255)
+        if (normalizedY is >= 0.10 and <= 0.19)
             control = normalizedX < 0.5 ? "wifi" : "bluetooth";
-        else if (normalizedY is >= 0.26 and <= 0.37)
+        else if (normalizedY is >= 0.20 and <= 0.29)
             control = normalizedX < 0.5 ? "airplane" : "focus";
         else
             return false;
