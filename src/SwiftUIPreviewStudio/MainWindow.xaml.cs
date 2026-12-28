@@ -102,6 +102,14 @@ struct ContentView: View {
             };
             Dispatcher.BeginInvoke(new Action(() => StatusText.Text = message));
         };
+        _previewRuntime.SceneInvalidated += () =>
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_currentRoot is not null)
+                    RenderNode(_currentRoot);
+            }));
+        };
         AttachPreviewRuntimeInput();
 
         try
@@ -695,6 +703,15 @@ struct ContentView: View {
     {
         PreviewTabBar.Children.Clear();
 
+        if (_previewRuntime.DisplayMode != PreviewOSDisplayMode.App)
+        {
+            PreviewTabBarRow.Height = new GridLength(0);
+            PreviewTabBarContainer.Visibility = Visibility.Collapsed;
+            ConfigureDefaultPhoneAppearance();
+            RenderChildren(root);
+            return;
+        }
+
         if (!root.IsTabView)
         {
             PreviewTabBarRow.Height = new GridLength(0);
@@ -764,6 +781,7 @@ struct ContentView: View {
         // The Canvas is now painted by the independent PreviewOS drawing
         // surface. WPF controls are retained only for IDE chrome and tab bar.
         PreviewOSCanvas.PrefersLightContent = _phoneBackgroundIsDark;
+        PreviewOSCanvas.SetRuntime(_previewRuntime);
         PreviewOSCanvas.SetScene(_previewRuntime.LastLayout, HandlePreviewOSAction);
     }
 
