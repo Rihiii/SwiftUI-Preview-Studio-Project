@@ -1034,3 +1034,103 @@ Check(previewOSGradientLayout.Frame.X == 0 && previewOSGradientLayout.Frame.Y ==
     "A nested ignoresSafeArea gradient expands to the full iPhone screen");
 Check(previewOSFullBleedLayout.Root.Children[1].Frame.Y == 62,
     "Ordinary ZStack content remains inside the safe area");
+
+
+// PreviewOS system compositor: system surfaces, edge gestures, control toggles,
+// device chrome geometry, bounded event history and transition progress.
+var previewOSSystem = new PreviewOSSystemCompositor(PreviewOSDeviceProfile.IPhone17Pro);
+var previewOSSystemFrame = previewOSSystem.GetFrame();
+Check(previewOSSystem.Surface == PreviewOSSystemSurface.AppPreview,
+    "PreviewOS system compositor starts in the app preview surface");
+Check(previewOSSystemFrame.Screen.Width == 402 && previewOSSystemFrame.Screen.Height == 874,
+    "PreviewOS compositor exposes the full logical device screen");
+Check(previewOSSystemFrame.StatusBar.Height == 62 &&
+      previewOSSystemFrame.AppViewport.Y == 62 &&
+      previewOSSystemFrame.AppViewport.Height == 778,
+    "PreviewOS compositor separates the app viewport from system safe areas");
+Check(previewOSSystemFrame.DynamicIsland.Width == 126 &&
+      previewOSSystemFrame.DynamicIsland.X == 138,
+    "PreviewOS compositor computes the centered Dynamic Island region");
+Check(previewOSSystemFrame.HomeIndicator.Width == 108 &&
+      previewOSSystemFrame.HomeIndicator.Y < 874,
+    "PreviewOS compositor reserves a home-indicator region");
+
+previewOSSystem.ShowHome();
+Check(previewOSSystem.Surface == PreviewOSSystemSurface.HomeScreen,
+    "PreviewOS opens the independent home screen");
+previewOSSystem.LaunchSystemApp("Settings");
+Check(previewOSSystem.Surface == PreviewOSSystemSurface.SystemApp &&
+      previewOSSystem.ActiveAppName == "Settings",
+    "PreviewOS launches a lightweight built-in system app surface");
+previewOSSystem.ShowHome();
+previewOSSystem.ReturnToPreviewApp();
+Check(previewOSSystem.IsAppVisible && previewOSSystem.ActiveAppName == "Preview Studio",
+    "PreviewOS returns from the home screen to the SwiftUI preview app");
+
+var previewOSSystemNotificationGesture = new PreviewOSInputEvent(
+    1, PreviewOSPointerPhase.Ended, PreviewOSGesture.Swipe,
+    0.25, 0.22, 0, 0.18, TimeSpan.FromMilliseconds(180));
+Check(previewOSSystem.HandleGesture(previewOSSystemNotificationGesture) &&
+      previewOSSystem.Surface == PreviewOSSystemSurface.NotificationCenter,
+    "A downward swipe from the top edge opens Notification Center");
+var previewOSSystemDismissNotifications = new PreviewOSInputEvent(
+    1, PreviewOSPointerPhase.Ended, PreviewOSGesture.Swipe,
+    0.25, 0.55, 0, -0.25, TimeSpan.FromMilliseconds(180));
+Check(previewOSSystem.HandleGesture(previewOSSystemDismissNotifications) &&
+      previewOSSystem.Surface == PreviewOSSystemSurface.AppPreview,
+    "An upward swipe dismisses Notification Center");
+
+var previewOSSystemControlCenterGesture = new PreviewOSInputEvent(
+    2, PreviewOSPointerPhase.Ended, PreviewOSGesture.Swipe,
+    0.90, 0.22, 0, 0.18, TimeSpan.FromMilliseconds(180));
+Check(previewOSSystem.HandleGesture(previewOSSystemControlCenterGesture) &&
+      previewOSSystem.Surface == PreviewOSSystemSurface.ControlCenter,
+    "A downward swipe from the upper-right edge opens Control Center");
+previewOSSystem.ToggleWifi();
+Check(!previewOSSystem.WifiEnabled,
+    "PreviewOS Control Center state can toggle Wi-Fi");
+previewOSSystem.ToggleBluetooth();
+Check(!previewOSSystem.BluetoothEnabled,
+    "PreviewOS Control Center state can toggle Bluetooth");
+previewOSSystem.ToggleAirplaneMode();
+Check(previewOSSystem.AirplaneModeEnabled && !previewOSSystem.WifiEnabled,
+    "Airplane mode disables Wi-Fi in the system state model");
+previewOSSystem.ToggleFocus();
+previewOSSystem.ToggleFlashlight();
+Check(previewOSSystem.FocusEnabled && previewOSSystem.FlashlightEnabled,
+    "Focus and flashlight controls update system state");
+previewOSSystem.SetBrightness(9);
+previewOSSystem.SetVolume(-1);
+Check(previewOSSystem.Brightness == 1 && previewOSSystem.Volume == 0,
+    "PreviewOS clamps brightness and volume to valid ranges");
+previewOSSystem.SetBatteryPercent(140);
+Check(previewOSSystem.BatteryPercent == 100,
+    "PreviewOS clamps simulated battery level to 0–100");
+previewOSSystem.DismissSystemOverlay();
+
+var previewOSSystemHomeGesture = new PreviewOSInputEvent(
+    3, PreviewOSPointerPhase.Ended, PreviewOSGesture.Swipe,
+    0.50, 0.66, 0, -0.32, TimeSpan.FromMilliseconds(240));
+Check(previewOSSystem.HandleGesture(previewOSSystemHomeGesture) &&
+      previewOSSystem.Surface == PreviewOSSystemSurface.HomeScreen,
+    "A short upward swipe from the bottom gesture region returns Home");
+var previewOSSystemSwitcherGesture = new PreviewOSInputEvent(
+    4, PreviewOSPointerPhase.Ended, PreviewOSGesture.Swipe,
+    0.50, 0.62, 0, -0.36, TimeSpan.FromMilliseconds(720));
+Check(previewOSSystem.HandleGesture(previewOSSystemSwitcherGesture) &&
+      previewOSSystem.Surface == PreviewOSSystemSurface.AppSwitcher,
+    "A long upward swipe from the bottom gesture region opens App Switcher");
+previewOSSystem.ReturnToPreviewApp();
+previewOSSystem.ShowLockScreen();
+var previewOSSystemLockTap = new PreviewOSInputEvent(
+    5, PreviewOSPointerPhase.Ended, PreviewOSGesture.Tap,
+    0.50, 0.50, 0, 0, TimeSpan.FromMilliseconds(100));
+Check(previewOSSystem.HandleGesture(previewOSSystemLockTap) &&
+      previewOSSystem.Surface == PreviewOSSystemSurface.AppPreview,
+    "A tap on the lock screen unlocks the preview device");
+var previewOSSystemAnimationProgress = previewOSSystem.Snapshot(
+    DateTimeOffset.UtcNow.AddMilliseconds(100)).TransitionProgress;
+Check(previewOSSystemAnimationProgress >= 0 && previewOSSystemAnimationProgress <= 1,
+    "PreviewOS exposes deterministic normalized transition progress");
+Check(previewOSSystem.History.Count >= 12,
+    "PreviewOS records system surface and settings changes in its event history");
