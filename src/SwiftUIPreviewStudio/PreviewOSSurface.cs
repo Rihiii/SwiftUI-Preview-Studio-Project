@@ -68,16 +68,46 @@ public sealed class PreviewOSSurface : FrameworkElement
         _scaleY = ActualHeight / Math.Max(1, logicalHeight);
         drawingContext.PushClip(new RectangleGeometry(bounds));
 
-        if (_runtime?.DisplayMode == PreviewOSDisplayMode.HomeScreen)
+        switch (_runtime?.DisplayMode ?? PreviewOSDisplayMode.App)
         {
-            _systemCompositor.DrawHomeScreen(drawingContext, ActualWidth, ActualHeight);
-        }
-        else
-        {
-            if (_snapshot is not null)
-                RenderNode(drawingContext, _snapshot.Root, null);
-            if (_runtime?.DisplayMode == PreviewOSDisplayMode.ControlCenter && _runtime is not null)
-                _systemCompositor.DrawControlCenter(drawingContext, ActualWidth, ActualHeight, _runtime);
+            case PreviewOSDisplayMode.HomeScreen:
+                _systemCompositor.DrawHomeScreen(drawingContext, ActualWidth, ActualHeight);
+                break;
+
+            case PreviewOSDisplayMode.ControlCenter:
+                if (_runtime is not null)
+                {
+                    if (_snapshot is not null)
+                        RenderNode(drawingContext, _snapshot.Root, null);
+                    _systemCompositor.DrawControlCenter(
+                        drawingContext, ActualWidth, ActualHeight, _runtime);
+                }
+                break;
+
+            case PreviewOSDisplayMode.LockScreen:
+                _systemCompositor.DrawLockScreen(drawingContext, ActualWidth, ActualHeight);
+                break;
+
+            case PreviewOSDisplayMode.NotificationCenter:
+                _systemCompositor.DrawNotificationCenter(
+                    drawingContext, ActualWidth, ActualHeight);
+                break;
+
+            case PreviewOSDisplayMode.AppSwitcher:
+                _systemCompositor.DrawAppSwitcher(
+                    drawingContext, ActualWidth, ActualHeight);
+                break;
+
+            case PreviewOSDisplayMode.SystemApp:
+                if (_runtime is not null)
+                    _systemCompositor.DrawSystemApp(
+                        drawingContext, ActualWidth, ActualHeight, _runtime);
+                break;
+
+            default:
+                if (_snapshot is not null)
+                    RenderNode(drawingContext, _snapshot.Root, null);
+                break;
         }
 
         if (_runtime is not null)
