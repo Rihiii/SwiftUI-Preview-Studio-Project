@@ -20,6 +20,9 @@ public static class PreviewOSWindowCapture {
 
 $modes = @(
     @{ Name = "home"; Label = "Home Screen" },
+    @{ Name = "dynamic-island"; Label = "Expanded Dynamic Island" },
+    @{ Name = "tab-bar"; Label = "Liquid Glass Tab Bar" },
+    @{ Name = "tab-bar-lens"; Label = "Tab Bar Magnification Lens" },
     @{ Name = "control-center"; Label = "Control Center" },
     @{ Name = "notification-center"; Label = "Notification Center" },
     @{ Name = "app-switcher"; Label = "App Switcher" },

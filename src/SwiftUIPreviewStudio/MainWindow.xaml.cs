@@ -66,6 +66,37 @@ struct ContentView: View {
 }
 """;
 
+    private const string TabBarCaptureCode = """
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        TabView {
+            VStack {
+                Image(systemName: "house.fill")
+                Text("ホーム")
+                Text("PreviewOS")
+            }
+            .tabItem { Label("ホーム", systemImage: "house") }
+
+            VStack {
+                Image(systemName: "magnifyingglass")
+                Text("検索")
+                Text("コンテンツを探す")
+            }
+            .tabItem { Label("検索", systemImage: "magnifyingglass") }
+
+            VStack {
+                Image(systemName: "gearshape.fill")
+                Text("設定")
+                Text("システム設定")
+            }
+            .tabItem { Label("設定", systemImage: "gear") }
+        }
+    }
+}
+""";
+
     public MainWindow(string? previewOSCaptureMode = null)
     {
         InitializeComponent();
@@ -158,6 +189,26 @@ struct ContentView: View {
             case "settings":
                 _previewRuntime.ShowHomeScreen();
                 _previewRuntime.LaunchSystemApp("Settings");
+                break;
+            case "dynamic-island":
+                _previewRuntime.ToggleDynamicIsland();
+                break;
+            case "tab-bar":
+                CodeEditor.Text = TabBarCaptureCode;
+                RefreshPreview();
+                break;
+            case "tab-bar-lens":
+                CodeEditor.Text = TabBarCaptureCode;
+                RefreshPreview();
+                var device = _previewRuntime.Device;
+                var pointerY = device.HeightPoints - device.SafeArea.Bottom -
+                    PreviewOSSystemCompositor.TabBarHeight / 2;
+                var pointerX = device.WidthPoints * 0.34;
+                var now = DateTimeOffset.UtcNow;
+                _previewRuntime.Input.PointerDown(91, pointerX, pointerY,
+                    device.WidthPoints, device.HeightPoints, now);
+                _previewRuntime.Input.PointerMove(91, device.WidthPoints * 0.68,
+                    pointerY, now.AddMilliseconds(120));
                 break;
             default:
                 throw new ArgumentException($"Unknown PreviewOS capture mode: {mode}", nameof(mode));
