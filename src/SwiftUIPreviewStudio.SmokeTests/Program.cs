@@ -1014,6 +1014,28 @@ Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.SystemApp &&
       advancedSystemRuntime.ActiveSystemAppName == "Settings",
     "tapping Settings opens the PreviewOS system-app surface");
 
+Check(PreviewOSSystemCompositor.TryHitSettingsRow(300d / 874d, out var wifiRow) &&
+      wifiRow == "wifi", "PreviewOS hit testing identifies the Wi-Fi Settings row");
+Check(PreviewOSSystemCompositor.TryHitSettingsRow(330d / 874d, out var bluetoothRow) &&
+      bluetoothRow == "bluetooth", "PreviewOS hit testing identifies the Bluetooth Settings row");
+Check(PreviewOSSystemCompositor.TryHitSettingsRow(560d / 874d, out var focusRow) &&
+      focusRow == "focus", "PreviewOS hit testing identifies the Focus Settings row");
+var wifiBeforeSettingsTap = advancedSystemRuntime.WifiEnabled;
+Check(advancedSystemRuntime.Input.PointerDown(47, 0.45 * 402, 300, 402, 874,
+        advancedSystemTime.AddSeconds(4.5)), "PreviewOS accepts a Wi-Fi Settings row tap");
+Check(advancedSystemRuntime.Input.PointerUp(47, 0.45 * 402, 300, advancedSystemTime.AddMilliseconds(4610)),
+    "PreviewOS completes a Wi-Fi Settings row tap");
+Check(advancedSystemRuntime.WifiEnabled != wifiBeforeSettingsTap &&
+      advancedSystemRuntime.Events.Any(item => item.Kind == "settings.changed"),
+    "Settings row tap changes the live Wi-Fi state and records the event");
+Check(advancedSystemRuntime.Input.PointerDown(48, 0.45 * 402, 600, 402, 874,
+        advancedSystemTime.AddSeconds(4.7)), "PreviewOS accepts a General Settings row tap");
+Check(advancedSystemRuntime.Input.PointerUp(48, 0.45 * 402, 600,
+        advancedSystemTime.AddMilliseconds(4810)), "PreviewOS completes a General Settings row tap");
+Check(advancedSystemRuntime.ActiveSystemAppName == "General",
+    "General Settings row opens its own system-app detail surface");
+
+
 Check(PreviewOSSystemCompositor.TryHitSystemAppAction(0.20, out var lockAction) &&
       lockAction == "lock",
     "PreviewOS Settings hit testing exposes the Lock Device action");
