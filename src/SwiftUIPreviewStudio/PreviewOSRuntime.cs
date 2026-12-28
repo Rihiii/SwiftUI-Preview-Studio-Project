@@ -257,9 +257,9 @@ internal sealed class PreviewOSRuntime
             return;
         }
 
-        if (y is >= 0.38 and <= 0.45)
+        if (y is >= 0.33 and <= 0.41)
             Brightness = Math.Clamp((x - 0.19) / 0.62, 0.05, 1);
-        else if (y is >= 0.46 and <= 0.53)
+        else if (y is >= 0.42 and <= 0.50)
             Volume = Math.Clamp((x - 0.19) / 0.62, 0, 1);
         else
             return;
