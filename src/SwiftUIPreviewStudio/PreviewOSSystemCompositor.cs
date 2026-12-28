@@ -150,7 +150,14 @@ internal sealed class PreviewOSSystemCompositor
             startY + tileHeight + gap, tileWidth, tileHeight),
             "Focus", "☾", runtime.FocusEnabled, scale);
 
-        var sliderTop = startY + tileHeight * 2 + gap * 2 + 20 * scale;
+        var quickToggleY = startY + tileHeight * 2 + gap * 2 + 8 * scale;
+        var quickToggleHeight = 56 * scale;
+        DrawToggleTile(dc, new Rect(startX, quickToggleY, tileWidth, quickToggleHeight),
+            "Flashlight", "ϟ", runtime.FlashlightEnabled, scale);
+        DrawToggleTile(dc, new Rect(startX + tileWidth + gap, quickToggleY,
+            tileWidth, quickToggleHeight), "Notifications", "◌", runtime.NotificationsEnabled, scale);
+
+        var sliderTop = startY + tileHeight * 2 + gap * 2 + 86 * scale;
         var sliderHeight = Math.Max(250 * scale, panel.Bottom - sliderTop - 62 * scale);
         var sliderWidth = (panel.Width - 3 * gap - 38 * scale) / 2;
         DrawVerticalSliderTile(dc, new Rect(startX, sliderTop, sliderWidth, sliderHeight),
@@ -1219,6 +1226,8 @@ internal sealed class PreviewOSSystemCompositor
             control = normalizedX < 0.5 ? "wifi" : "bluetooth";
         else if (normalizedY is >= 0.20 and <= 0.29)
             control = normalizedX < 0.5 ? "airplane" : "focus";
+        else if (normalizedY is >= 0.32 and <= 0.39)
+            control = normalizedX < 0.5 ? "flashlight" : "notifications";
         else
             return false;
         return true;
