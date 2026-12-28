@@ -158,7 +158,7 @@ public sealed class PreviewOSSurface : FrameworkElement
                 {
                     DrawText(dc, node.StateStore?.ResolveText(node.Text) ?? node.Text, frame,
                         node.ForegroundColor ?? "#FFFFFF", node.FontSize ?? 15,
-                        node.IsBold || true, node.IsItalic, "center");
+                        true, node.IsItalic, "center");
                 }
                 else
                 {
