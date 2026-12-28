@@ -477,6 +477,11 @@ internal sealed class PreviewOSSystemCompositor
                 case "Clock": DrawClock(dc, width, height, runtime, scale); break;
                 case "Notes": DrawNotes(dc, width, height, runtime, scale); break;
                 case "Music": DrawMusic(dc, width, height, runtime, scale); break;
+                case "Photos": DrawPhotos(dc, width, height, runtime, scale); break;
+                case "Calendar": DrawCalendar(dc, width, height, runtime, scale); break;
+                case "Files": DrawFiles(dc, width, height, runtime, scale); break;
+                case "Safari": DrawSafari(dc, width, height, runtime, scale); break;
+                case "Camera": DrawCamera(dc, width, height, runtime, scale); break;
                 default: DrawGenericSystemAppContent(dc, width, height, runtime.ActiveSystemAppName, scale); break;
             }
         }
@@ -653,6 +658,148 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, state.MusicPlaying ? "再生中（音声出力は未接続）" : "停止中",
             new Rect(24 * scale, card.Bottom + 28 * scale, width - 48 * scale, 22 * scale),
             Color.FromRgb(105, 111, 124), 10 * scale, false, TextAlignment.Center);
+    }
+
+
+    private static void DrawPhotos(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        DrawText(dc, "ライブラリ", new Rect(20 * scale, 130 * scale, width - 40 * scale, 24 * scale),
+            Color.FromRgb(80, 85, 96), 13 * scale, true, TextAlignment.Left);
+        for (var i = 0; i < 12; i++)
+        {
+            var col = i % 3;
+            var row = i / 3;
+            var rect = new Rect((16 + col * 118) * scale, (164 + row * 118) * scale,
+                110 * scale, 108 * scale);
+            var hue = i * 21;
+            var colorA = Color.FromRgb((byte)(70 + hue % 130), (byte)(120 + hue % 90), (byte)(170 + hue % 70));
+            var colorB = Color.FromRgb((byte)(190 - hue % 90), (byte)(90 + hue % 100), (byte)(120 + hue % 80));
+            dc.DrawRoundedRectangle(new LinearGradientBrush(colorA, colorB, 45), null, rect, 12 * scale, 12 * scale);
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(100, 255, 255, 255)), null,
+                new Point(rect.X + rect.Width * 0.68, rect.Y + rect.Height * 0.35), 20 * scale, 20 * scale);
+            if (state.PhotoSelectedIndex == i)
+                dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(35, 126, 245)), 3 * scale),
+                    rect, 12 * scale, 12 * scale);
+        }
+        DrawText(dc, $"選択中：写真 {state.PhotoSelectedIndex + 1} / {state.PhotoCount}",
+            new Rect(20 * scale, 650 * scale, width - 40 * scale, 24 * scale),
+            Color.FromRgb(70, 77, 91), 11 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawCalendar(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        DrawText(dc, state.CalendarMonth.ToString("yyyy年 M月", CultureInfo.CurrentCulture),
+            new Rect(22 * scale, 142 * scale, width - 44 * scale, 36 * scale),
+            Color.FromRgb(28, 32, 40), 24 * scale, true, TextAlignment.Center);
+        DrawText(dc, "‹", new Rect(20 * scale, 190 * scale, 55 * scale, 42 * scale),
+            Color.FromRgb(38, 123, 225), 27 * scale, true, TextAlignment.Center);
+        DrawText(dc, "›", new Rect((width - 75 * scale), 190 * scale, 55 * scale, 42 * scale),
+            Color.FromRgb(38, 123, 225), 27 * scale, true, TextAlignment.Center);
+        var names = new[] { "日", "月", "火", "水", "木", "金", "土" };
+        for (var col = 0; col < 7; col++)
+            DrawText(dc, names[col], new Rect((18 + col * 49) * scale, 245 * scale, 42 * scale, 24 * scale),
+                Color.FromRgb(120, 126, 138), 11 * scale, true, TextAlignment.Center);
+        var offset = (int)new DateTime(state.CalendarMonth.Year, state.CalendarMonth.Month, 1).DayOfWeek;
+        var days = DateTime.DaysInMonth(state.CalendarMonth.Year, state.CalendarMonth.Month);
+        for (var day = 1; day <= days; day++)
+        {
+            var index = offset + day - 1;
+            var col = index % 7;
+            var row = index / 7;
+            var rect = new Rect((18 + col * 49) * scale, (278 + row * 54) * scale, 42 * scale, 42 * scale);
+            if (day == state.CalendarSelectedDay)
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(43, 125, 235)), null,
+                    new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2), 19 * scale, 19 * scale);
+            DrawText(dc, day.ToString(CultureInfo.InvariantCulture), rect,
+                day == state.CalendarSelectedDay ? Colors.White : Color.FromRgb(35, 40, 49),
+                12 * scale, day == state.CalendarSelectedDay, TextAlignment.Center);
+        }
+        DrawText(dc, $"選択日：{state.CalendarMonth.Month}月{state.CalendarSelectedDay}日",
+            new Rect(22 * scale, 640 * scale, width - 44 * scale, 30 * scale),
+            Color.FromRgb(75, 82, 96), 13 * scale, true, TextAlignment.Center);
+    }
+
+    private static void DrawFiles(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        DrawText(dc, state.FilesCurrentFolder, new Rect(20 * scale, 136 * scale, width - 40 * scale, 28 * scale),
+            Color.FromRgb(34, 39, 48), 20 * scale, true, TextAlignment.Left);
+        var rows = new[] { "iCloud Drive", "ダウンロード", "書類", "最近削除した項目" };
+        var icons = new[] { "☁", "↓", "▤", "⌫" };
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var rect = new Rect(16 * scale, (184 + i * 76) * scale, width - 32 * scale, 66 * scale);
+            dc.DrawRoundedRectangle(Brushes.White, null, rect, 12 * scale, 12 * scale);
+            DrawText(dc, icons[i], new Rect(rect.X + 14 * scale, rect.Y + 8 * scale, 42 * scale, 48 * scale),
+                Color.FromRgb(54, 143, 226), 23 * scale, true, TextAlignment.Center);
+            DrawText(dc, rows[i], new Rect(rect.X + 66 * scale, rect.Y + 8 * scale, rect.Width - 90 * scale, 48 * scale),
+                Color.FromRgb(38, 43, 52), 13 * scale, false, TextAlignment.Left);
+            DrawText(dc, "›", new Rect(rect.Right - 26 * scale, rect.Y + 8 * scale, 18 * scale, 48 * scale),
+                Color.FromRgb(155, 160, 170), 20 * scale, false, TextAlignment.Center);
+        }
+        DrawText(dc, "‹  戻る", new Rect(20 * scale, 510 * scale, 100 * scale, 36 * scale),
+            Color.FromRgb(40, 125, 226), 13 * scale, true, TextAlignment.Left);
+    }
+
+    private static void DrawSafari(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var address = new Rect(18 * scale, 140 * scale, width - 36 * scale, 42 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(231, 234, 239)), null, address, 12 * scale, 12 * scale);
+        DrawText(dc, "⌕  " + state.SafariAddress, new Rect(address.X + 12 * scale, address.Y + 7 * scale,
+            address.Width - 24 * scale, 28 * scale), Color.FromRgb(56, 62, 73), 12 * scale, false, TextAlignment.Left);
+        var page = new Rect(18 * scale, 198 * scale, width - 36 * scale, 390 * scale);
+        dc.DrawRoundedRectangle(Brushes.White, null, page, 16 * scale, 16 * scale);
+        DrawText(dc, "PreviewOS", new Rect(page.X + 20 * scale, page.Y + 50 * scale,
+            page.Width - 40 * scale, 38 * scale), Color.FromRgb(32, 108, 204), 27 * scale, true, TextAlignment.Center);
+        DrawText(dc, "ブラウザUIプレビュー", new Rect(page.X + 20 * scale, page.Y + 100 * scale,
+            page.Width - 40 * scale, 25 * scale), Color.FromRgb(55, 62, 75), 15 * scale, true, TextAlignment.Center);
+        DrawText(dc, "外部サイトへの通信は行いません。\nアドレス・タブ状態の操作を確認できます。",
+            new Rect(page.X + 25 * scale, page.Y + 150 * scale, page.Width - 50 * scale, 72 * scale),
+            Color.FromRgb(115, 121, 133), 11 * scale, false, TextAlignment.Center);
+        DrawText(dc, "‹       ›       □ " + state.SafariTabCount + "       ＋",
+            new Rect(28 * scale, 610 * scale, width - 56 * scale, 42 * scale),
+            Color.FromRgb(50, 113, 190), 16 * scale, true, TextAlignment.Center);
+        DrawText(dc, "タブ数：" + state.SafariTabCount,
+            new Rect(20 * scale, 660 * scale, width - 40 * scale, 20 * scale),
+            Color.FromRgb(125, 130, 141), 10 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawCamera(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var view = new Rect(12 * scale, 135 * scale, width - 24 * scale, 510 * scale);
+        dc.DrawRoundedRectangle(new LinearGradientBrush(
+            Color.FromRgb(62, 76, 91), Color.FromRgb(20, 25, 34), 90), null, view, 18 * scale, 18 * scale);
+        if (state.CameraGridEnabled)
+        {
+            for (var i = 1; i <= 2; i++)
+            {
+                var x = view.X + view.Width * i / 3;
+                var y = view.Y + view.Height * i / 3;
+                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(100, 255, 255, 255)), 1),
+                    new Point(x, view.Y), new Point(x, view.Bottom));
+                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(100, 255, 255, 255)), 1),
+                    new Point(view.X, y), new Point(view.Right, y));
+            }
+        }
+        DrawText(dc, "PreviewOS Camera", new Rect(view.X + 15 * scale, view.Y + 20 * scale,
+            view.Width - 30 * scale, 26 * scale), Colors.White, 15 * scale, true, TextAlignment.Center);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(245, 245, 245)), new Pen(Brushes.Gray, 2 * scale),
+            new Point(width / 2, 700 * scale), 28 * scale, 28 * scale);
+        DrawText(dc, "撮影 " + state.CameraCaptureCount + " 枚     " +
+            (state.CameraGridEnabled ? "グリッド ON" : "グリッド OFF"),
+            new Rect(18 * scale, 744 * scale, width - 36 * scale, 22 * scale),
+            Colors.White, 10 * scale, false, TextAlignment.Center);
+        DrawText(dc, "実カメラ映像は未接続", new Rect(20 * scale, 350 * scale, width - 40 * scale, 24 * scale),
+            Color.FromRgb(225, 230, 237), 12 * scale, false, TextAlignment.Center);
     }
 
     private static void DrawGenericSystemAppContent(DrawingContext dc, double width,
