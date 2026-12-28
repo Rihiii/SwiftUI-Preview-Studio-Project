@@ -53,3 +53,11 @@ The runtime now keeps per-device state for its built-in apps:
 - Music has a play/pause state and clearly identifies itself as a local demo; it does not output audio.
 
 The four app surfaces have dedicated renderers and pointer input is routed to their controls. Smoke tests exercise the calculation, stopwatch, note editing, and playback state transitions. Photos, Safari, Camera, Calendar, and Files still use the generic preview surface and remain future work.
+
+## Additional interactive system apps
+- Photos renders a local generated thumbnail grid and retains the selected item; it does not read the host photo library.
+- Calendar supports month navigation and selected-day state.
+- Files supports a small in-memory folder navigation model.
+- Safari provides a local browser-style shell with tab count and a local PreviewOS page; it does not access external websites.
+- Camera provides a local viewfinder-style surface, capture counter, and composition-grid toggle; it does not access a physical camera.
+- These app controls are pointer-driven and covered by PreviewOS smoke tests.
