@@ -761,9 +761,18 @@ struct ContentView: View {
 
     private void RenderChildren(UiNode node)
     {
-        // Render the root container itself so its spacing, padding, background
-        // and other modifiers are applied instead of flattening away its layout.
-        RenderElement(node, PreviewContent);
+        // The Canvas is now painted by the independent PreviewOS drawing
+        // surface. WPF controls are retained only for IDE chrome and tab bar.
+        PreviewOSCanvas.SetScene(_previewRuntime.LastLayout, HandlePreviewOSAction);
+    }
+
+    private void HandlePreviewOSAction(UiNode node)
+    {
+        var changed = _previewRuntime.InvokeAction(node);
+        StatusText.Text = string.IsNullOrWhiteSpace(node.Text)
+            ? "PreviewOS: Button action invoked"
+            : $"PreviewOS: 「{node.Text}」";
+        if (changed) RebuildPreviewFromCurrentRoot();
     }
 
     private UiNode? FindSafeAreaBackground(UiNode node)
@@ -805,6 +814,7 @@ struct ContentView: View {
         PhoneScreenClip.Background = Brush("#F5F5F7");
         StatusBarBackground.Background = Brush("#F5F5F7");
         PreviewScrollViewer.Background = Brush("#F5F5F7");
+        PreviewOSCanvas.Background = Brush("#F5F5F7");
         HomeIndicatorContainer.Background = Brush("#17191D");
         HomeIndicatorContainer.BorderBrush = Brushes.Transparent;
         StatusClock.Foreground = Brush("#17191D");
@@ -832,6 +842,7 @@ struct ContentView: View {
         PhoneScreenClip.Background = fullScreenBrush;
         StatusBarBackground.Background = Brushes.Transparent;
         PreviewScrollViewer.Background = Brushes.Transparent;
+        PreviewOSCanvas.Background = Brushes.Transparent;
         HomeIndicatorContainer.Background = _phoneBackgroundIsDark ? Brushes.White : Brush("#17191D");
 
         _phoneBackgroundIsDark = background.Type is "LinearGradient" or "RadialGradient" or "AngularGradient"
