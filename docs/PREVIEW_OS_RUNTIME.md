@@ -34,7 +34,10 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 - SwiftUI Viewを単一DrawingContextサーフェスへ描く独自レンダラーの初版（Text / Button / Label / Image placeholder / Shape / Color / Gradient / Material風ガラス / 基本入力表示）
 - PreviewOS Canvas上のButtonヒットテストとアクション配送
 - 独立したホーム画面（壁紙、日付・時刻、Widget風カード、アプリアイコン、Dock）
-- ステータス表示、Dynamic Island、ホームインジケーターの全画面合成
+- 電波バー・Wi-Fi・バッテリー残量を表示するステータスバー、センサーハイライト付きDynamic Island、ホームインジケーター
+- ロック画面の時計・日付・天気／バッテリーのグランスウィジェット・クイックアクション
+- 前後のカードを描くApp Switcher初版
+- システム画面／状態変更時の短いイーズ付きフェード・スライド遷移
 - TabViewのタブバーを独立描画し、入力ルーターから選択状態を更新
 - 下端スワイプによるホーム画面への復帰、Previewアイコンからのアプリ再表示
 - 右上スワイプによるControl Center表示と、Wi-Fi / Bluetooth / 機内モード / 集中モードの状態切り替え
@@ -78,8 +81,19 @@ Swift構文の意味解析とView / Modifier / Binding / Environmentの互換サ
 
 ## 参考資料
 
+- [Open-source references and licensing](OPEN_SOURCE_REFERENCES.md)
+- [SwiftUI-CrossPreview (MIT)](https://github.com/EhsanAzish80/SwiftUI-CrossPreview)
+
 - [vphone-windows repository](https://github.com/atomsprout/vphone-windows)
 - [vphone-windows: How it works](https://github.com/atomsprout/vphone-windows/blob/main/docs/how-it-works.md)
 - [vphone-windows: Licensing](https://github.com/atomsprout/vphone-windows/blob/main/docs/LICENSING.md)
 - [ゴリミー: WindowsでiOS 27が動く](https://gori.me/microsoft/windows/173709)
 
+
+
+## Persistent Home Screen layout
+- The active Home Screen page and icon order on both pages are saved in the same PreviewOS-local preference file as connectivity, brightness and volume.
+- Reordering an app or changing pages writes the preference snapshot atomically. A restart restores each page independently; transient edit mode and selection are intentionally not persisted.
+- Existing settings files remain compatible: when the Home Screen fields are absent or invalid, the built-in default page layouts are retained.
+
+- Control Center brightness and volume hit regions now follow the actual rendered vertical track geometry. The pointer-to-value mapping uses the same top/bottom positions as the drawn thumb, so a tap selects the visible level rather than an unrelated screen-wide percentage band.

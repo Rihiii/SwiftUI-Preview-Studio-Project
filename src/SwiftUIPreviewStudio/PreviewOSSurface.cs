@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace SwiftUIPreviewStudio;
 
@@ -15,6 +17,7 @@ public sealed class PreviewOSSurface : FrameworkElement
     private PreviewOSLayoutSnapshot? _snapshot;
     private PreviewOSRuntime? _runtime;
     private readonly PreviewOSSystemCompositor _systemCompositor = new();
+    private readonly DispatcherTimer _liveRefreshTimer;
     private Action<UiNode>? _actionInvoked;
     private UiNode? _pressedTarget;
     private UiNode? _focusedInput;
@@ -40,11 +43,58 @@ public sealed class PreviewOSSurface : FrameworkElement
         Cursor = Cursors.Arrow;
         Background = Brushes.White;
         SnapsToDevicePixels = true;
+        _liveRefreshTimer = new DispatcherTimer(DispatcherPriority.Render)
+        {
+            Interval = TimeSpan.FromMilliseconds(200)
+        };
+        _liveRefreshTimer.Tick += (_, _) =>
+        {
+            if (_runtime?.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+                _runtime.ActiveSystemAppName == "Clock" && _runtime.SystemApps.StopwatchRunning)
+                InvalidateVisual();
+            else
+                _liveRefreshTimer.Stop();
+        };
+        Unloaded += (_, _) => _liveRefreshTimer.Stop();
     }
 
     internal void SetRuntime(PreviewOSRuntime runtime)
     {
+        if (_runtime is not null)
+            _runtime.SceneInvalidated -= OnRuntimeSceneInvalidated;
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+        _runtime.SceneInvalidated += OnRuntimeSceneInvalidated;
+        RenderTransformOrigin = new Point(0.5, 0.5);
+        RenderTransform = new TranslateTransform();
+        InvalidateVisual();
+    }
+
+    private void OnRuntimeSceneInvalidated()
+    {
+        if (_runtime?.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+            _runtime.ActiveSystemAppName == "Clock" && _runtime.SystemApps.StopwatchRunning)
+        {
+            if (!_liveRefreshTimer.IsEnabled) _liveRefreshTimer.Start();
+        }
+        else _liveRefreshTimer.Stop();
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(OnRuntimeSceneInvalidated));
+            return;
+        }
+
+        // Short, restrained spring-like transition for system surfaces and state updates.
+        var duration = TimeSpan.FromMilliseconds(210);
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0.84, 1.0, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        if (RenderTransform is TranslateTransform translate)
+            translate.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(12, 0, duration)
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
         InvalidateVisual();
     }
 
@@ -72,7 +122,7 @@ public sealed class PreviewOSSurface : FrameworkElement
         switch (_runtime?.DisplayMode ?? PreviewOSDisplayMode.App)
         {
             case PreviewOSDisplayMode.HomeScreen:
-                _systemCompositor.DrawHomeScreen(drawingContext, ActualWidth, ActualHeight);
+                _systemCompositor.DrawHomeScreen(drawingContext, ActualWidth, ActualHeight, _runtime!);
                 break;
 
             case PreviewOSDisplayMode.ControlCenter:
@@ -86,7 +136,7 @@ public sealed class PreviewOSSurface : FrameworkElement
                 break;
 
             case PreviewOSDisplayMode.LockScreen:
-                _systemCompositor.DrawLockScreen(drawingContext, ActualWidth, ActualHeight);
+                _systemCompositor.DrawLockScreen(drawingContext, ActualWidth, ActualHeight, _runtime!);
                 break;
 
             case PreviewOSDisplayMode.NotificationCenter:
@@ -96,7 +146,7 @@ public sealed class PreviewOSSurface : FrameworkElement
 
             case PreviewOSDisplayMode.AppSwitcher:
                 _systemCompositor.DrawAppSwitcher(
-                    drawingContext, ActualWidth, ActualHeight);
+                    drawingContext, ActualWidth, ActualHeight, _runtime!);
                 break;
 
             case PreviewOSDisplayMode.SystemApp:
@@ -231,6 +281,13 @@ public sealed class PreviewOSSurface : FrameworkElement
     protected override void OnTextInput(TextCompositionEventArgs e)
     {
         base.OnTextInput(e);
+        if (_runtime?.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+            _runtime.ActiveSystemAppName == "Notes")
+        {
+            if (!string.IsNullOrEmpty(e.Text)) _runtime.AppendNoteText(e.Text);
+            e.Handled = true;
+            return;
+        }
         if (_runtime?.DisplayMode != PreviewOSDisplayMode.App ||
             _focusedInput?.BindingKey is not string key ||
             _focusedInput.Type is not ("TextField" or "SecureField" or "TextEditor") ||
@@ -246,6 +303,13 @@ public sealed class PreviewOSSurface : FrameworkElement
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (_runtime?.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+            _runtime.ActiveSystemAppName == "Notes")
+        {
+            if (e.Key == Key.Back) _runtime.HandleNoteKey("Back");
+            else if (e.Key == Key.Enter) _runtime.HandleNoteKey("Enter");
+            return;
+        }
         if (_runtime?.DisplayMode != PreviewOSDisplayMode.App ||
             _focusedInput?.BindingKey is not string key ||
             _focusedInput.Type is not ("TextField" or "SecureField" or "TextEditor"))

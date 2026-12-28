@@ -7,6 +7,12 @@ static void Check(bool condition, string message)
     Console.WriteLine("PASS: " + message);
 }
 
+// Each simulated device gets isolated preferences. The dedicated persistence
+// test below intentionally shares one explicit path across runtime restarts.
+static PreviewOSRuntime CreateIsolatedPreviewOSRuntime() =>
+    new(PreviewOSDeviceProfile.IPhone17Pro, Path.Combine(
+        Path.GetTempPath(), "PreviewOS-Smoke-" + Guid.NewGuid().ToString("N"), "settings.json"));
+
 var sample = """
 TabView {
     VStack {
@@ -658,6 +664,168 @@ finally
 }
 
 
+// App-session lifecycle and live App Switcher hit targets.
+// Independent PreviewOS runtime: scene lifecycle, state bridge, layout and input.
+var previewOSSource = """
+import SwiftUI
+struct ContentView: View {
+    @State private var count = 0
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Count: \(count)")
+            Button("Add") {
+                count += 1
+            }
+            Spacer()
+        }
+    }
+}
+""";
+var previewOSRoot = new SwiftParser(previewOSSource).Parse();
+var previewOSStack = previewOSRoot.Children[0];
+
+var sessionRuntime = CreateIsolatedPreviewOSRuntime();
+sessionRuntime.LoadScene(previewOSRoot);
+sessionRuntime.Start();
+Check(sessionRuntime.LaunchSystemApp("Settings"), "PreviewOS launches a Settings app session");
+var settingsSession = sessionRuntime.ForegroundApp!;
+Check(settingsSession.Definition.Id == "settings", "Settings session has a stable app identifier");
+Check(sessionRuntime.LaunchSystemApp("Clock"), "PreviewOS launches a second system app session");
+Check(sessionRuntime.AppSessions.Count == 3, "launching system apps preserves the initial Preview Studio and earlier app sessions");
+Check(sessionRuntime.AppSessions.Single(x => x.Definition.Id == "settings").State ==
+      PreviewOSAppSessionState.Suspended, "previous app session is suspended in background");
+var clockSession = sessionRuntime.ForegroundApp!;
+Check(PreviewOSSystemCompositor.TryHitAppSwitcherTarget(0.5, 132d / 874d + 0.02,
+      sessionRuntime.AppSessions, out var selectedSession, out var closeSelected) &&
+      selectedSession == clockSession.SessionId && !closeSelected,
+      "App Switcher hit testing selects the most recently activated app card");
+Check(sessionRuntime.ActivateAppSession(settingsSession.SessionId),
+      "App Switcher can reactivate a suspended app session");
+Check(sessionRuntime.ForegroundApp?.Definition.Id == "settings" &&
+      sessionRuntime.DisplayMode == PreviewOSDisplayMode.SystemApp,
+      "reactivated system app becomes the foreground surface");
+Check(sessionRuntime.CloseAppSession(clockSession.SessionId),
+      "App Switcher can close a background app session");
+Check(sessionRuntime.AppSessions.All(x => x.SessionId != clockSession.SessionId),
+      "closed app session is removed from the running-app list");
+Check(sessionRuntime.ReturnHome() && sessionRuntime.ForegroundApp is null,
+      "returning home suspends and clears the foreground app");
+Check(sessionRuntime.DisplayMode == PreviewOSDisplayMode.HomeScreen,
+      "return home changes the visible surface to the home screen");
+
+// The HTML reference uses an upward card swipe as a real app-kill gesture.
+var swipeKillRuntime = CreateIsolatedPreviewOSRuntime();
+swipeKillRuntime.LoadScene(previewOSRoot);
+swipeKillRuntime.Start();
+swipeKillRuntime.LaunchSystemApp("Settings");
+swipeKillRuntime.LaunchSystemApp("Clock");
+var swipeKillTarget = swipeKillRuntime.AppSessions
+    .OrderByDescending(x => x.LastActivatedAt).First();
+Check(swipeKillRuntime.ShowAppSwitcher(), "App Switcher opens before swipe-to-close test");
+var swipeStart = DateTimeOffset.UtcNow;
+Check(swipeKillRuntime.Input.PointerDown(301, 0.50 * 402, 0.18 * 874, 402, 874, swipeStart),
+    "App Switcher card swipe begins");
+Check(swipeKillRuntime.Input.PointerUp(301, 0.50 * 402, 0.07 * 874, swipeStart.AddMilliseconds(260)),
+    "App Switcher card swipe ends");
+Check(swipeKillRuntime.AppSessions.All(x => x.SessionId != swipeKillTarget.SessionId),
+    "swiping an App Switcher card upward closes that app session");
+Check(swipeKillRuntime.DisplayMode == PreviewOSDisplayMode.AppSwitcher,
+    "App Switcher remains open after dismissing an app card");
+
+// Stateful built-in PreviewOS app interactions.
+var appStateRuntime = CreateIsolatedPreviewOSRuntime();
+appStateRuntime.LoadScene(previewOSRoot);
+appStateRuntime.Start();
+Check(appStateRuntime.ShowHomeScreen(), "PreviewOS opens its Home screen");
+Check(appStateRuntime.ChangeHomeScreenPage(1) && appStateRuntime.HomeScreenPage == 1,
+    "Home screen supports a second app page");
+Check(appStateRuntime.BeginHomeScreenEditing(0) && appStateRuntime.HomeScreenEditing,
+    "long press enters Home Screen icon editing mode");
+var originalHomeOrder = appStateRuntime.CurrentHomeScreenApps.ToArray();
+Check(appStateRuntime.MoveHomeScreenApp(0, 1) &&
+      appStateRuntime.CurrentHomeScreenApps[1] == originalHomeOrder[0],
+    "Home Screen icons can be reordered within the active page");
+Check(appStateRuntime.EndHomeScreenEditing() && !appStateRuntime.HomeScreenEditing,
+    "Home Screen editing mode exits cleanly");
+Check(PreviewOSSystemCompositor.TryHitHomeSystemApp(0.12, 0.35, 1, out var pageOneApp) &&
+      pageOneApp == "Clock", "second Home page hit testing launches the Clock icon");
+Check(appStateRuntime.ToggleDynamicIsland() && appStateRuntime.DynamicIslandExpanded,
+    "Dynamic Island expands from its interactive runtime state");
+Check(appStateRuntime.ToggleDynamicIsland() && !appStateRuntime.DynamicIslandExpanded,
+    "Dynamic Island collapses back to its compact state");
+Check(appStateRuntime.ToggleDynamicIsland() && appStateRuntime.DynamicIslandExpanded,
+    "Dynamic Island opens its expanded media surface");
+var initialIslandTrack = appStateRuntime.CurrentMusicTrack;
+Check(appStateRuntime.ChangeMusicTrack(1) &&
+      appStateRuntime.CurrentMusicTrack != initialIslandTrack && appStateRuntime.MusicPlaying,
+    "Dynamic Island next-track action changes the active track and starts playback");
+Check(appStateRuntime.ToggleMusicPlayback() && !appStateRuntime.MusicPlaying,
+    "Dynamic Island playback control pauses music");
+Check(appStateRuntime.ToggleMusicPlayback() && appStateRuntime.MusicPlaying,
+    "Dynamic Island playback control resumes music");
+Check(appStateRuntime.ChangeMusicTrack(-1) && appStateRuntime.CurrentMusicTrack == initialIslandTrack,
+    "Dynamic Island previous-track action returns to the prior track");
+Check(appStateRuntime.ToggleDynamicIsland() && !appStateRuntime.DynamicIslandExpanded,
+    "Dynamic Island media surface collapses after interaction");
+Check(appStateRuntime.LaunchSystemApp("Calculator"), "Calculator opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.18, 0.437), "Calculator accepts a 7 key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.85, 0.615), "Calculator accepts an addition key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.39, 0.526), "Calculator accepts a 5 key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.62, 0.705), "Calculator accepts equals");
+Console.WriteLine($"PREVIEWOS_CALCULATOR_RESULT: {appStateRuntime.SystemApps.CalculatorDisplay}");
+Check(appStateRuntime.SystemApps.CalculatorDisplay == "12",
+    "Calculator evaluates 7 + 5 and retains the result");
+Check(appStateRuntime.LaunchSystemApp("Clock"), "Clock opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.40) && appStateRuntime.SystemApps.StopwatchRunning,
+    "Clock stopwatch starts from its control");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.55) && !appStateRuntime.SystemApps.StopwatchRunning &&
+      appStateRuntime.SystemApps.StopwatchElapsed == TimeSpan.Zero,
+    "Clock stopwatch resets and stops");
+Check(appStateRuntime.LaunchSystemApp("Notes"), "Notes opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.8, 0.18), "Notes creates a new note");
+Check(appStateRuntime.AppendNoteText("Hello PreviewOS"), "Notes accepts keyboard text input");
+Check(appStateRuntime.SystemApps.SelectedNoteBody == "Hello PreviewOS",
+    "Notes retains the text entered into the selected note");
+Check(appStateRuntime.HandleNoteKey("Enter") && appStateRuntime.HandleNoteKey("Back"),
+    "Notes handles Enter and Backspace editing");
+Check(appStateRuntime.LaunchSystemApp("Music"), "Music opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.42) && appStateRuntime.SystemApps.MusicPlaying,
+    "Music play control toggles playback state");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.42) && !appStateRuntime.SystemApps.MusicPlaying,
+    "Music pause control stops playback state");
+
+Check(appStateRuntime.LaunchSystemApp("Photos"), "Photos opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.52, 0.42) && appStateRuntime.SystemApps.PhotoSelectedIndex == 4,
+    "Photos selects an item from its library grid");
+Check(appStateRuntime.LaunchSystemApp("Calendar"), "Calendar opens as a system app");
+var originalMonth = appStateRuntime.SystemApps.CalendarMonth;
+Check(appStateRuntime.HandleSystemAppTap(0.25, 0.22) &&
+      appStateRuntime.SystemApps.CalendarMonth == originalMonth.AddMonths(-1),
+    "Calendar navigates to the previous month");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.50),
+    "Calendar accepts a date selection");
+Check(appStateRuntime.LaunchSystemApp("Files"), "Files opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.28) &&
+      appStateRuntime.SystemApps.FilesCurrentFolder == "iCloud Drive",
+    "Files navigates into a folder");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.70) &&
+      appStateRuntime.SystemApps.FilesNavigationDepth == 0,
+    "Files navigates back to its root");
+Check(appStateRuntime.LaunchSystemApp("Safari"), "Safari opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.82, 0.76) &&
+      appStateRuntime.SystemApps.SafariTabCount == 2,
+    "Safari adds a tab");
+Check(appStateRuntime.HandleSystemAppTap(0.16, 0.76) &&
+      appStateRuntime.SystemApps.SafariTabCount == 1,
+    "Safari closes a tab without going below one");
+Check(appStateRuntime.LaunchSystemApp("Camera"), "Camera opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.74) &&
+      appStateRuntime.SystemApps.CameraCaptureCount == 1,
+    "Camera increments its local capture count");
+Check(appStateRuntime.HandleSystemAppTap(0.82, 0.74) &&
+      appStateRuntime.SystemApps.CameraGridEnabled,
+    "Camera toggles its composition grid");
+
 var visualPrimitivesSample = """
 VStack {
     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
@@ -830,26 +998,9 @@ Check(stepperNode.Type == "Stepper" && stepperNode.BindingKey == "quantity", "St
 Check(stepperNode.MinimumValue == 1 && stepperNode.MaximumValue == 5, "Stepper lower and upper limits are parsed");
 
 
-// Independent PreviewOS runtime: scene lifecycle, state bridge, layout and input.
-var previewOSSource = """
-import SwiftUI
-struct ContentView: View {
-    @State private var count = 0
-    var body: some View {
-        VStack(spacing: 12) {
-            Text("Count: \(count)")
-            Button("Add") {
-                count += 1
-            }
-            Spacer()
-        }
-    }
-}
-""";
-var previewOSRoot = new SwiftParser(previewOSSource).Parse();
-var previewOSStack = previewOSRoot.Children[0];
+
 var previewOSButton = previewOSStack.Children.Single(node => node.Type == "Button");
-var previewOS = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var previewOS = CreateIsolatedPreviewOSRuntime();
 Check(previewOS.State == PreviewOSRuntimeState.Stopped, "PreviewOS starts in stopped lifecycle state");
 Check(previewOS.Device.Name == "iPhone 17 Pro" && previewOS.Device.Scale == 3, "PreviewOS device profile is available");
 previewOS.LoadScene(previewOSRoot);
@@ -893,11 +1044,13 @@ Check(previewOSInput.PointerCancel(99, previewOSInputStart) == false, "PreviewOS
 
 
 // PreviewOS system shell: home navigation, app foregrounding and Control Center.
-var previewOSSystem = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var previewOSSystem = CreateIsolatedPreviewOSRuntime();
 previewOSSystem.LoadScene(previewOSRoot);
 previewOSSystem.Start();
 var systemInputTime = DateTimeOffset.Parse("2026-12-28T09:10:00+09:00");
 Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.App, "PreviewOS opens a loaded preview in the app foreground");
+Check(previewOSSystem.ForegroundApp?.Definition.Id == "preview-studio",
+    "starting PreviewOS registers the initial Preview Studio app session");
 Check(previewOSSystem.Input.PointerDown(20, 200, 0.95 * 874, 402, 874, systemInputTime),
     "PreviewOS accepts a bottom-edge home gesture start");
 Check(previewOSSystem.Input.PointerUp(20, 200, 0.70 * 874, systemInputTime.AddMilliseconds(180)),
@@ -923,42 +1076,134 @@ Check(previewOSSystem.Input.PointerUp(23, 0.25 * 402, 0.145 * 874, systemInputTi
     "PreviewOS completes a Control Center toggle tap");
 Check(!previewOSSystem.WifiEnabled,
     "Control Center tap toggles Wi-Fi state through the runtime");
+var wifiDetailStart = systemInputTime.AddSeconds(3.1);
+Check(previewOSSystem.Input.PointerDown(33, 0.25 * 402, 0.145 * 874, 402, 874, wifiDetailStart),
+    "Control Center begins a long press on the Wi-Fi tile");
+Check(previewOSSystem.Input.PointerUp(33, 0.25 * 402, 0.145 * 874, wifiDetailStart.AddMilliseconds(720)),
+    "Control Center completes a long press on the Wi-Fi tile");
+Check(previewOSSystem.ControlCenterDetail == "wifi",
+    "Long-pressing Wi-Fi opens its dedicated detail surface");
+var wifiDetailState = previewOSSystem.WifiEnabled;
+Check(previewOSSystem.Input.PointerDown(34, 0.50 * 402, 0.40 * 874, 402, 874, wifiDetailStart.AddSeconds(1)),
+    "Wi-Fi detail action tap begins");
+Check(previewOSSystem.Input.PointerUp(34, 0.50 * 402, 0.40 * 874, wifiDetailStart.AddSeconds(1).AddMilliseconds(80)),
+    "Wi-Fi detail action tap ends");
+Check(previewOSSystem.WifiEnabled != wifiDetailState,
+    "Wi-Fi detail action updates the same shared system setting");
+Check(previewOSSystem.Input.PointerDown(35, 0.50 * 402, 0.06 * 874, 402, 874, wifiDetailStart.AddSeconds(2)),
+    "Wi-Fi detail back tap begins");
+Check(previewOSSystem.Input.PointerUp(35, 0.50 * 402, 0.06 * 874, wifiDetailStart.AddSeconds(2).AddMilliseconds(80)),
+    "Wi-Fi detail back tap ends");
+Check(previewOSSystem.ControlCenterDetail is null,
+    "Wi-Fi detail back navigation restores the Control Center overview");
+var bluetoothDetailStart = wifiDetailStart.AddSeconds(3);
+Check(previewOSSystem.Input.PointerDown(36, 0.75 * 402, 0.145 * 874, 402, 874, bluetoothDetailStart),
+    "Control Center begins a long press on the Bluetooth tile");
+Check(previewOSSystem.Input.PointerUp(36, 0.75 * 402, 0.145 * 874, bluetoothDetailStart.AddMilliseconds(720)),
+    "Control Center completes a long press on the Bluetooth tile");
+Check(previewOSSystem.ControlCenterDetail == "bluetooth",
+    "Long-pressing Bluetooth opens its dedicated detail surface");
+var bluetoothDetailState = previewOSSystem.BluetoothEnabled;
+Check(previewOSSystem.Input.PointerDown(37, 0.50 * 402, 0.40 * 874, 402, 874, bluetoothDetailStart.AddSeconds(1)),
+    "Bluetooth detail action tap begins");
+Check(previewOSSystem.Input.PointerUp(37, 0.50 * 402, 0.40 * 874, bluetoothDetailStart.AddSeconds(1).AddMilliseconds(80)),
+    "Bluetooth detail action tap ends");
+Check(previewOSSystem.BluetoothEnabled != bluetoothDetailState,
+    "Bluetooth detail action updates the shared simulated device state");
+Check(previewOSSystem.Input.PointerDown(38, 0.50 * 402, 0.06 * 874, 402, 874, bluetoothDetailStart.AddSeconds(2)),
+    "Bluetooth detail back tap begins");
+Check(previewOSSystem.Input.PointerUp(38, 0.50 * 402, 0.06 * 874, bluetoothDetailStart.AddSeconds(2).AddMilliseconds(80)),
+    "Bluetooth detail back tap ends");
+Check(previewOSSystem.ControlCenterDetail is null,
+    "Bluetooth detail back navigation restores the Control Center overview");
 var initialBrightness = previewOSSystem.Brightness;
-Check(previewOSSystem.Input.PointerDown(25, 0.8 * 402, 0.39 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
-    "PreviewOS accepts a brightness slider tap");
-Check(previewOSSystem.Input.PointerUp(25, 0.8 * 402, 0.39 * 874, systemInputTime.AddMilliseconds(3310)),
+var brightnessTapTime = bluetoothDetailStart.AddSeconds(3);
+Check(previewOSSystem.Input.PointerDown(25, 0.27 * 402, 0.55 * 874, 402, 874, brightnessTapTime),
+    "PreviewOS accepts a brightness slider tap at a higher track position");
+Check(previewOSSystem.Input.PointerUp(25, 0.27 * 402, 0.55 * 874, brightnessTapTime.AddMilliseconds(80)),
     "PreviewOS completes a brightness slider tap");
 Check(previewOSSystem.Brightness > initialBrightness,
     "Control Center brightness updates from the selected track position");
 var initialVolume = previewOSSystem.Volume;
-Check(previewOSSystem.Input.PointerDown(26, 0.75 * 402, 0.46 * 874, 402, 874, systemInputTime.AddSeconds(3.4)),
+var volumeTapTime = brightnessTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(26, 0.68 * 402, 0.55 * 874, 402, 874, volumeTapTime),
     "PreviewOS accepts a volume slider tap");
-Check(previewOSSystem.Input.PointerUp(26, 0.75 * 402, 0.46 * 874, systemInputTime.AddMilliseconds(3510)),
+Check(previewOSSystem.Input.PointerUp(26, 0.68 * 402, 0.55 * 874, volumeTapTime.AddMilliseconds(80)),
     "PreviewOS completes a volume slider tap");
 Check(previewOSSystem.Volume > initialVolume,
     "Control Center volume updates from the selected track position");
-Check(previewOSSystem.Input.PointerDown(27, 0.75 * 402, 0.145 * 874, 402, 874, systemInputTime.AddSeconds(3.6)),
+var bluetoothBeforeTileTap = previewOSSystem.BluetoothEnabled;
+var bluetoothToggleTime = volumeTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(27, 0.75 * 402, 0.145 * 874, 402, 874, bluetoothToggleTime),
     "PreviewOS accepts a Bluetooth tile tap");
-Check(previewOSSystem.Input.PointerUp(27, 0.75 * 402, 0.145 * 874, systemInputTime.AddMilliseconds(3710)),
+Check(previewOSSystem.Input.PointerUp(27, 0.75 * 402, 0.145 * 874, bluetoothToggleTime.AddMilliseconds(80)),
     "PreviewOS completes a Bluetooth tile tap");
-Check(!previewOSSystem.BluetoothEnabled,
-    "Control Center toggles Bluetooth independently");
-Check(previewOSSystem.Input.PointerDown(28, 0.25 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(3.8)),
+Check(previewOSSystem.BluetoothEnabled != bluetoothBeforeTileTap,
+    "Control Center toggles Bluetooth independently of Wi-Fi and other controls");
+var flashlightBefore = previewOSSystem.FlashlightEnabled;
+var flashlightTapTime = bluetoothToggleTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(39, 0.25 * 402, 0.355 * 874, 402, 874, flashlightTapTime),
+    "Control Center accepts a Flashlight quick-control tap");
+Check(previewOSSystem.Input.PointerUp(39, 0.25 * 402, 0.355 * 874, flashlightTapTime.AddMilliseconds(80)),
+    "Control Center completes a Flashlight quick-control tap");
+Check(previewOSSystem.FlashlightEnabled != flashlightBefore,
+    "Flashlight quick control updates its persisted PreviewOS state");
+var notificationsBefore = previewOSSystem.NotificationsEnabled;
+var notificationsTapTime = flashlightTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(40, 0.75 * 402, 0.355 * 874, 402, 874, notificationsTapTime),
+    "Control Center accepts a Notifications quick-control tap");
+Check(previewOSSystem.Input.PointerUp(40, 0.75 * 402, 0.355 * 874, notificationsTapTime.AddMilliseconds(80)),
+    "Control Center completes a Notifications quick-control tap");
+Check(previewOSSystem.NotificationsEnabled != notificationsBefore,
+    "Notifications quick control updates its persisted PreviewOS state");
+Check(!previewOSSystem.ShowNotificationCenter(),
+    "Disabling notifications suppresses the simulated Notification Center surface");
+var notificationsRestoreTime = notificationsTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(41, 0.75 * 402, 0.355 * 874, 402, 874, notificationsRestoreTime),
+    "Control Center accepts a Notifications re-enable tap");
+Check(previewOSSystem.Input.PointerUp(41, 0.75 * 402, 0.355 * 874, notificationsRestoreTime.AddMilliseconds(80)),
+    "Control Center completes a Notifications re-enable tap");
+Check(previewOSSystem.NotificationsEnabled,
+    "Notifications can be re-enabled from Control Center");
+var airplaneTapTime = notificationsRestoreTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(28, 0.25 * 402, 0.245 * 874, 402, 874, airplaneTapTime),
     "PreviewOS accepts an Airplane Mode tile tap");
-Check(previewOSSystem.Input.PointerUp(28, 0.25 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(3910)),
+Check(previewOSSystem.Input.PointerUp(28, 0.25 * 402, 0.245 * 874, airplaneTapTime.AddMilliseconds(80)),
     "PreviewOS completes an Airplane Mode tile tap");
 Check(previewOSSystem.AirplaneModeEnabled && !previewOSSystem.WifiEnabled,
     "Airplane Mode enables and disables Wi-Fi in the preview system state");
-Check(previewOSSystem.Input.PointerDown(29, 0.75 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(4.0)),
+var focusTapTime = airplaneTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(29, 0.75 * 402, 0.245 * 874, 402, 874, focusTapTime),
     "PreviewOS accepts a Focus tile tap");
-Check(previewOSSystem.Input.PointerUp(29, 0.75 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(4110)),
+Check(previewOSSystem.Input.PointerUp(29, 0.75 * 402, 0.245 * 874, focusTapTime.AddMilliseconds(80)),
     "PreviewOS completes a Focus tile tap");
 Check(previewOSSystem.FocusEnabled,
     "Control Center toggles Focus mode state");
+var focusDisableTime = focusTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(30, 0.75 * 402, 0.245 * 874, 402, 874, focusDisableTime),
+    "PreviewOS accepts a second Focus tile tap");
+Check(previewOSSystem.Input.PointerUp(30, 0.75 * 402, 0.245 * 874, focusDisableTime.AddMilliseconds(80)),
+    "PreviewOS completes a second Focus tile tap");
+Check(!previewOSSystem.FocusEnabled,
+    "Control Center can disable Focus mode after enabling it");
+var airplaneDisableTime = focusDisableTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(31, 0.25 * 402, 0.245 * 874, 402, 874, airplaneDisableTime),
+    "PreviewOS accepts an Airplane Mode disable tap");
+Check(previewOSSystem.Input.PointerUp(31, 0.25 * 402, 0.245 * 874, airplaneDisableTime.AddMilliseconds(80)),
+    "PreviewOS completes an Airplane Mode disable tap");
+Check(!previewOSSystem.AirplaneModeEnabled,
+    "Airplane Mode can be switched off independently");
+var wifiRestoreTime = airplaneDisableTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(32, 0.25 * 402, 0.145 * 874, 402, 874, wifiRestoreTime),
+    "PreviewOS accepts a Wi-Fi re-enable tap");
+Check(previewOSSystem.Input.PointerUp(32, 0.25 * 402, 0.145 * 874, wifiRestoreTime.AddMilliseconds(80)),
+    "PreviewOS completes a Wi-Fi re-enable tap");
+Check(previewOSSystem.WifiEnabled && !previewOSSystem.AirplaneModeEnabled,
+    "Wi-Fi can be re-enabled after Airplane Mode is disabled");
 
 // Advanced PreviewOS system surfaces: notification flow, app switcher,
 // home-screen app launch, system Settings and lock/unlock lifecycle.
-var advancedSystemRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var advancedSystemRuntime = CreateIsolatedPreviewOSRuntime();
 advancedSystemRuntime.LoadScene(previewOSRoot);
 advancedSystemRuntime.Start();
 var advancedSystemTime = DateTimeOffset.Parse("2026-12-28T10:00:00+09:00");
@@ -990,10 +1235,10 @@ Check(advancedSystemRuntime.Input.PointerUp(42, 0.5 * 402, 0.56 * 874,
 Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.AppSwitcher,
     "long bottom-edge swipe opens the App Switcher surface");
 
-Check(advancedSystemRuntime.Input.PointerDown(43, 0.5 * 402, 0.48 * 874,
+Check(advancedSystemRuntime.Input.PointerDown(43, 0.5 * 402, 0.20 * 874,
         402, 874, advancedSystemTime.AddSeconds(3)),
     "PreviewOS accepts a tap on the App Switcher app card");
-Check(advancedSystemRuntime.Input.PointerUp(43, 0.5 * 402, 0.48 * 874,
+Check(advancedSystemRuntime.Input.PointerUp(43, 0.5 * 402, 0.20 * 874,
         advancedSystemTime.AddMilliseconds(3110)),
     "PreviewOS completes a tap on the App Switcher app card");
 Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.App,
@@ -1014,6 +1259,71 @@ Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.SystemApp &&
       advancedSystemRuntime.ActiveSystemAppName == "Settings",
     "tapping Settings opens the PreviewOS system-app surface");
 
+Check(PreviewOSSystemCompositor.TryHitSettingsRow(300d / 874d, out var wifiRow) &&
+      wifiRow == "wifi", "PreviewOS hit testing identifies the Wi-Fi Settings row");
+Check(PreviewOSSystemCompositor.TryHitSettingsRow(330d / 874d, out var bluetoothRow) &&
+      bluetoothRow == "bluetooth", "PreviewOS hit testing identifies the Bluetooth Settings row");
+Check(PreviewOSSystemCompositor.TryHitSettingsRow(560d / 874d, out var focusRow) &&
+      focusRow == "focus", "PreviewOS hit testing identifies the Focus Settings row");
+var wifiBeforeSettingsTap = advancedSystemRuntime.WifiEnabled;
+Check(advancedSystemRuntime.Input.PointerDown(47, 0.45 * 402, 300, 402, 874,
+        advancedSystemTime.AddSeconds(4.5)), "PreviewOS accepts a Wi-Fi Settings row tap");
+Check(advancedSystemRuntime.Input.PointerUp(47, 0.45 * 402, 300, advancedSystemTime.AddMilliseconds(4610)),
+    "PreviewOS completes a Wi-Fi Settings row tap");
+Check(advancedSystemRuntime.WifiEnabled != wifiBeforeSettingsTap &&
+      advancedSystemRuntime.Events.Any(item => item.Kind == "settings.changed"),
+    "Settings row tap changes the live Wi-Fi state and records the event");
+Check(advancedSystemRuntime.Input.PointerDown(48, 0.45 * 402, 600, 402, 874,
+        advancedSystemTime.AddSeconds(4.7)), "PreviewOS accepts a General Settings row tap");
+Check(advancedSystemRuntime.Input.PointerUp(48, 0.45 * 402, 600,
+        advancedSystemTime.AddMilliseconds(4810)), "PreviewOS completes a General Settings row tap");
+Check(advancedSystemRuntime.ActiveSystemAppName == "General",
+    "General Settings row opens its own system-app detail surface");
+Check(advancedSystemRuntime.Input.PointerDown(49, 0.50 * 402, 0.20 * 874, 402, 874, advancedSystemTime.AddSeconds(4.9)), "Settings back tap begins");
+Check(advancedSystemRuntime.Input.PointerUp(49, 0.50 * 402, 0.20 * 874, advancedSystemTime.AddMilliseconds(5010)), "Settings back tap ends");
+Check(advancedSystemRuntime.ActiveSystemAppName == "Settings", "Settings detail returns to its root");
+Check(advancedSystemRuntime.Input.PointerDown(50, 0.50 * 402, 490, 402, 874, advancedSystemTime.AddSeconds(5.2)), "Display settings tap begins");
+Check(advancedSystemRuntime.Input.PointerUp(50, 0.50 * 402, 490, advancedSystemTime.AddMilliseconds(5310)), "Display settings tap ends");
+Check(advancedSystemRuntime.ActiveSystemAppName == "Display & Brightness", "Display & Brightness opens its detail page");
+var brightnessBeforeDetailTap = advancedSystemRuntime.Brightness;
+Check(advancedSystemRuntime.Input.PointerDown(51, 0.80 * 402, 0.39 * 874, 402, 874, advancedSystemTime.AddSeconds(5.4)), "Brightness tap begins");
+Check(advancedSystemRuntime.Input.PointerUp(51, 0.80 * 402, 0.39 * 874, advancedSystemTime.AddMilliseconds(5510)), "Brightness tap ends");
+Check(advancedSystemRuntime.Brightness != brightnessBeforeDetailTap &&
+      advancedSystemRuntime.Events.Any(item => item.Kind == "settings.changed"),
+    "Settings brightness control updates shared runtime state and records the change");
+Check(advancedSystemRuntime.ShowControlCenter(), "Control Center opens after Settings changes");
+var wifiBeforeControlCenterTap = advancedSystemRuntime.WifiEnabled;
+Check(advancedSystemRuntime.Input.PointerDown(52, 0.25 * 402, 0.14 * 874, 402, 874, advancedSystemTime.AddSeconds(5.7)), "Control Center Wi-Fi tap begins");
+Check(advancedSystemRuntime.Input.PointerUp(52, 0.25 * 402, 0.14 * 874, advancedSystemTime.AddMilliseconds(5810)), "Control Center Wi-Fi tap ends");
+Check(advancedSystemRuntime.WifiEnabled != wifiBeforeControlCenterTap && advancedSystemRuntime.Events.Any(item => item.Kind == "settings.synced"), "Control Center updates shared Wi-Fi state and records synchronization");
+var controlSliderStart = advancedSystemTime.AddSeconds(5.9);
+Check(advancedSystemRuntime.Input.PointerDown(53, 0.27 * 402, 0.72 * 874,
+        402, 874, controlSliderStart),
+    "Control Center brightness slider drag begins");
+Check(advancedSystemRuntime.ControlCenterSliderActive,
+    "Control Center recognizes an active brightness slider gesture");
+var brightnessAtDragStart = advancedSystemRuntime.Brightness;
+Check(advancedSystemRuntime.Input.PointerMove(53, 0.27 * 402, 0.60 * 874,
+        controlSliderStart.AddMilliseconds(90)),
+    "Control Center tracks continuous brightness slider movement");
+Check(Math.Abs(advancedSystemRuntime.Brightness - brightnessAtDragStart) > 0.05,
+    "Brightness updates while the pointer is moving, before release");
+Check(advancedSystemRuntime.Input.PointerUp(53, 0.27 * 402, 0.60 * 874,
+        controlSliderStart.AddMilliseconds(160)),
+    "Control Center brightness slider drag ends");
+Check(!advancedSystemRuntime.ControlCenterSliderActive,
+    "Control Center clears its slider tracking state after release");
+
+
+Check(advancedSystemRuntime.Input.PointerDown(44, 0.50 * 402, 0.90 * 874,
+        402, 874, advancedSystemTime.AddMilliseconds(4900)),
+    "Control Center dismissal swipe begins before testing the Settings lock action");
+Check(advancedSystemRuntime.Input.PointerUp(44, 0.50 * 402, 0.70 * 874,
+        advancedSystemTime.AddMilliseconds(5000)),
+    "Control Center dismissal swipe restores the foreground Settings app");
+Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+      advancedSystemRuntime.ActiveSystemAppName == "Settings",
+    "Dismissing Control Center restores the Settings foreground app");
 Check(PreviewOSSystemCompositor.TryHitSystemAppAction(0.20, out var lockAction) &&
       lockAction == "lock",
     "PreviewOS Settings hit testing exposes the Lock Device action");
@@ -1054,7 +1364,7 @@ var secondTab = new UiNode { Type = "VStack", TabTitle = "Settings" };
 secondTab.Children.Add(new UiNode { Type = "Text", Text = "Settings content" });
 previewOSTabRoot.Children.Add(firstTab);
 previewOSTabRoot.Children.Add(secondTab);
-var previewOSTabRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+var previewOSTabRuntime = CreateIsolatedPreviewOSRuntime();
 previewOSTabRuntime.LoadScene(previewOSTabRoot);
 previewOSTabRuntime.Start();
 Check(previewOSTabRuntime.LastLayout?.Root.Source == firstTab, "PreviewOS lays out the initially selected TabView screen");
@@ -1067,6 +1377,19 @@ Check(previewOSTabRuntime.Input.PointerUp(30, 0.75 * 402, 0.92 * 874, tabBarInpu
     "PreviewOS completes a system tab bar tap");
 Check(previewOSTabRuntime.SelectedTabIndex == 1, "PreviewOS selects a tab from the rendered system tab bar");
 Check(previewOSTabRuntime.LastLayout?.Root.Source == secondTab, "PreviewOS lays out only the selected TabView screen");
+var tabDragStart = tabBarInputTime.AddSeconds(1);
+Check(previewOSTabRuntime.Input.PointerDown(31, 0.20 * 402, 0.92 * 874, 402, 874, tabDragStart),
+    "PreviewOS begins a tab bar lens drag");
+Check(previewOSTabRuntime.TabBarLensActive,
+    "PreviewOS activates the Liquid Glass tab magnification lens while pressed");
+Check(previewOSTabRuntime.Input.PointerMove(31, 0.80 * 402, 0.92 * 874, tabDragStart.AddMilliseconds(90)),
+    "PreviewOS tracks finger movement across the tab bar");
+Check(previewOSTabRuntime.TabBarLensX > 0.79 && previewOSTabRuntime.SelectedTabIndex == 1,
+    "PreviewOS moves the lens and updates the selected tab under the finger");
+Check(previewOSTabRuntime.Input.PointerUp(31, 0.80 * 402, 0.92 * 874, tabDragStart.AddMilliseconds(140)),
+    "PreviewOS ends the tab bar lens drag");
+Check(!previewOSTabRuntime.TabBarLensActive,
+    "PreviewOS dismisses the magnification lens after release");
 
 var previewOSConditionalState = new PreviewStateStore();
 previewOSConditionalState.Set("isReady", true);
@@ -1195,3 +1518,58 @@ Check(previewOSGradientLayout.Frame.X == 0 && previewOSGradientLayout.Frame.Y ==
     "A nested ignoresSafeArea gradient expands to the full iPhone screen");
 Check(previewOSFullBleedLayout.Root.Children[1].Frame.Y == 62,
     "Ordinary ZStack content remains inside the safe area");
+
+
+// Preferences survive a PreviewOS runtime restart, without coupling smoke tests to user data.
+var previewOSSettingsDirectory = Path.Combine(Path.GetTempPath(), "PreviewOS-Smoke-" + Guid.NewGuid().ToString("N"));
+var previewOSSettingsPath = Path.Combine(previewOSSettingsDirectory, "settings.json");
+try
+{
+    var persistentRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro, previewOSSettingsPath);
+    persistentRuntime.LoadScene(previewOSRoot);
+    persistentRuntime.Start();
+    Check(persistentRuntime.ShowControlCenter(), "PreviewOS opens Control Center for preference persistence test");
+    var tapTime = DateTimeOffset.UtcNow;
+    Check(persistentRuntime.Input.PointerDown(91, 0.25 * 402, 0.14 * 874, 402, 874, tapTime),
+        "Control Center preference tap begins");
+    Check(persistentRuntime.Input.PointerUp(91, 0.25 * 402, 0.14 * 874, tapTime.AddMilliseconds(80)),
+        "Control Center preference tap completes");
+    Check(!persistentRuntime.WifiEnabled, "Wi-Fi preference changes through the shared input router");
+    persistentRuntime.Input.PointerDown(92, 0.50 * 402, 0.39 * 874, 402, 874, tapTime.AddSeconds(1));
+    persistentRuntime.Input.PointerUp(92, 0.50 * 402, 0.39 * 874, tapTime.AddSeconds(1).AddMilliseconds(80));
+    var savedBrightness = persistentRuntime.Brightness;
+
+    Check(persistentRuntime.ShowHomeScreen(), "PreviewOS returns to Home before saving its layout");
+    Check(persistentRuntime.BeginHomeScreenEditing(0), "Home Screen edit mode starts on page one");
+    Check(persistentRuntime.MoveHomeScreenApp(0, 1), "Home Screen app icons can be reordered on page one");
+    Check(persistentRuntime.EndHomeScreenEditing(), "Home Screen edit mode ends after page-one reorder");
+    Check(persistentRuntime.CurrentHomeScreenApps[0] == "Calendar",
+        "Home Screen page-one reorder is reflected immediately");
+    Check(persistentRuntime.ChangeHomeScreenPage(1), "PreviewOS changes to Home Screen page two");
+    Check(persistentRuntime.BeginHomeScreenEditing(0), "Home Screen edit mode starts on page two");
+    Check(persistentRuntime.MoveHomeScreenApp(0, 1), "Home Screen app icons can be reordered on page two");
+    Check(persistentRuntime.EndHomeScreenEditing(), "Home Screen page-two edit mode ends");
+
+    var restoredRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro, previewOSSettingsPath);
+    Check(!restoredRuntime.WifiEnabled, "Wi-Fi setting restores from the local preferences file");
+    Check(Math.Abs(restoredRuntime.Brightness - savedBrightness) < 0.001,
+        "Brightness restores from the local preferences file");
+    restoredRuntime.LoadScene(previewOSRoot);
+    restoredRuntime.Start();
+    Check(restoredRuntime.HomeScreenPage == 1,
+        "Last active Home Screen page restores after a PreviewOS restart");
+    Check(restoredRuntime.ShowHomeScreen(),
+        "Restored PreviewOS returns to Home Screen before changing pages");
+    Check(restoredRuntime.CurrentHomeScreenApps[0] == "Calculator" &&
+          restoredRuntime.CurrentHomeScreenApps[1] == "Clock",
+        "Page-two icon order restores after a PreviewOS restart");
+    Check(restoredRuntime.ChangeHomeScreenPage(-1), "Restored Home Screen can navigate back to page one");
+    Check(restoredRuntime.CurrentHomeScreenApps[0] == "Calendar" &&
+          restoredRuntime.CurrentHomeScreenApps[1] == "Preview",
+        "Page-one icon order also restores independently");
+}
+finally
+{
+    if (Directory.Exists(previewOSSettingsDirectory))
+        Directory.Delete(previewOSSettingsDirectory, recursive: true);
+}
