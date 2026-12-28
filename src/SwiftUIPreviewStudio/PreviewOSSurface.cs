@@ -258,7 +258,7 @@ public sealed class PreviewOSSurface : FrameworkElement
         {
             if (node.Type == "ScrollView")
             {
-                dc.PushClip(frame);
+                dc.PushClip(new RectangleGeometry(frame));
                 foreach (var child in layoutNode.Children) RenderNode(dc, child, inheritedForeground);
                 dc.Pop();
             }
