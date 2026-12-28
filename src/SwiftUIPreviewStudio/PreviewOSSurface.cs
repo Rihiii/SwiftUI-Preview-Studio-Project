@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace SwiftUIPreviewStudio;
 
@@ -44,7 +45,35 @@ public sealed class PreviewOSSurface : FrameworkElement
 
     internal void SetRuntime(PreviewOSRuntime runtime)
     {
+        if (_runtime is not null)
+            _runtime.SceneInvalidated -= OnRuntimeSceneInvalidated;
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+        _runtime.SceneInvalidated += OnRuntimeSceneInvalidated;
+        RenderTransformOrigin = new Point(0.5, 0.5);
+        RenderTransform = new TranslateTransform();
+        InvalidateVisual();
+    }
+
+    private void OnRuntimeSceneInvalidated()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(OnRuntimeSceneInvalidated));
+            return;
+        }
+
+        // Short, restrained spring-like transition for system surfaces and state updates.
+        var duration = TimeSpan.FromMilliseconds(210);
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0.84, 1.0, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        if (RenderTransform is TranslateTransform translate)
+            translate.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(12, 0, duration)
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
         InvalidateVisual();
     }
 
@@ -86,7 +115,7 @@ public sealed class PreviewOSSurface : FrameworkElement
                 break;
 
             case PreviewOSDisplayMode.LockScreen:
-                _systemCompositor.DrawLockScreen(drawingContext, ActualWidth, ActualHeight);
+                _systemCompositor.DrawLockScreen(drawingContext, ActualWidth, ActualHeight, _runtime!);
                 break;
 
             case PreviewOSDisplayMode.NotificationCenter:

@@ -10,7 +10,7 @@ Windows 10/11向けのSwiftソースエディター、iPhone風プレビュー�
 
 アプリ画面だけでなく、PreviewOS独自のホーム画面、Dock、アプリアイコン、ロック画面、通知センター、Control Center、App Switcher、簡易System App、ステータスバー、Dynamic Island、TabViewタブバー、ホームインジケーターを同じDrawingContextサーフェスへ描画します。下端スワイプでHome、長い下端スワイプでApp Switcher、上端左側スワイプで通知センター、右側スワイプでControl Centerを開けます。Settingsの簡易画面から端末ロックとHome／アプリへの復帰ができます。Wi-Fi／Bluetooth／機内モード／集中モード、明るさ・音量もプレビュー用のシステム状態として操作できます。WPFはWindows上のホストウィンドウ、IDE、端末外枠を担当し、端末内の画面はPreviewOSの独立描画面で合成します。これはApple製iOSそのものを起動する仮想マシンではなく、SwiftUIアプリプレビュー専用の独自OS環境です。
 
-詳細: [PreviewOS Runtime設計書](docs/PREVIEW_OS_RUNTIME.md)
+詳細: [PreviewOS Runtime設計書](docs/PREVIEW_OS_RUNTIME.md) / [オープンソース参考・ライセンス](docs/OPEN_SOURCE_REFERENCES.md)
 
 ## 主な機能
 

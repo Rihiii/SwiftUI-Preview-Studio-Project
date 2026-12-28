@@ -177,12 +177,39 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, DateTime.Now.ToString("H:mm", CultureInfo.CurrentCulture),
             new Rect(25 * scale, 15 * scale, 52 * scale, 22 * scale),
             foreground, 12 * scale, true, TextAlignment.Left);
-        DrawText(dc, "●  5G  ▰", new Rect(width - 88 * scale, 15 * scale,
-            66 * scale, 22 * scale), foreground, 10 * scale, true, TextAlignment.Right);
+        // iPhone-like status indicators: cellular bars, Wi-Fi glyph and a live battery meter.
+        var statusRight = width - 18 * scale;
+        var battery = new Rect(statusRight - 27 * scale, 18 * scale, 23 * scale, 11 * scale);
+        dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(foreground), 1.15 * scale),
+            battery, 3 * scale, 3 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(foreground), null,
+            new Rect(battery.Right + 1.5 * scale, battery.Y + 3 * scale,
+                2 * scale, 5 * scale), 1 * scale, 1 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(foreground), null,
+            new Rect(battery.X + 1.5 * scale, battery.Y + 1.5 * scale,
+                Math.Max(1, (battery.Width - 3 * scale) * runtime.BatteryPercent / 100d),
+                battery.Height - 3 * scale), 1.5 * scale, 1.5 * scale);
+
+        var signalX = statusRight - 78 * scale;
+        for (var bar = 0; bar < 4; bar++)
+        {
+            var barHeight = (4 + bar * 2.1) * scale;
+            dc.DrawRoundedRectangle(new SolidColorBrush(foreground), null,
+                new Rect(signalX + bar * 4.2 * scale, 28 * scale - barHeight,
+                    2.7 * scale, barHeight), 1 * scale, 1 * scale);
+        }
+        DrawText(dc, runtime.WifiEnabled && !runtime.AirplaneModeEnabled ? "◔" : "×",
+            new Rect(statusRight - 57 * scale, 13 * scale, 18 * scale, 19 * scale),
+            foreground, 13 * scale, true, TextAlignment.Center);
 
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(5, 6, 8)), null,
-            new Rect((width - 104 * scale) / 2, 7 * scale, 104 * scale, 30 * scale),
+            new Rect((width - 112 * scale) / 2, 7 * scale, 112 * scale, 31 * scale),
             17 * scale, 17 * scale);
+        // Subtle sensor/camera glint on the Dynamic Island.
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(150, 30, 38, 55)), null,
+            new Point(width / 2 + 43 * scale, 22.5 * scale), 5 * scale, 5 * scale);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(80, 94, 113, 148)), null,
+            new Point(width / 2 + 43 * scale, 22.5 * scale), 2.2 * scale, 2.2 * scale);
 
         if (runtime.DisplayMode == PreviewOSDisplayMode.App &&
             runtime.Root?.Type == "TabView" && runtime.Root.Children.Count > 0)
@@ -230,7 +257,7 @@ internal sealed class PreviewOSSystemCompositor
         }
     }
 
-    public void DrawLockScreen(DrawingContext dc, double width, double height)
+    public void DrawLockScreen(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
     {
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
         var wallpaper = new LinearGradientBrush(
@@ -270,8 +297,19 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, "プレビュー端末はロック中です。", new Rect(notification.X + 15 * scale,
             notification.Y + 38 * scale, notification.Width - 30 * scale, 24 * scale),
             Colors.White, 13 * scale, false, TextAlignment.Left);
-        DrawText(dc, "タップ、または上にスワイプしてロック解除",
-            new Rect(20 * scale, height - 92 * scale, width - 40 * scale, 22 * scale),
+        // Lock-screen glanceable widgets and camera / flashlight quick actions.
+        var widgetY = height - 222 * scale;
+        var widgetWidth = (width - 42 * scale) / 2;
+        DrawLockWidget(dc, new Rect(14 * scale, widgetY, widgetWidth, 72 * scale),
+            "WEATHER", "☀  18°", "晴れ", scale);
+        DrawLockWidget(dc, new Rect(28 * scale + widgetWidth, widgetY, widgetWidth, 72 * scale),
+            "BATTERY", $"▰  {runtime.BatteryPercent}%", "PreviewOS", scale);
+        DrawLockQuickAction(dc, new Rect(34 * scale, height - 137 * scale,
+            52 * scale, 52 * scale), "ϟ", scale);
+        DrawLockQuickAction(dc, new Rect(width - 86 * scale, height - 137 * scale,
+            52 * scale, 52 * scale), "◉", scale);
+        DrawText(dc, "上にスワイプしてロック解除",
+            new Rect(20 * scale, height - 69 * scale, width - 40 * scale, 22 * scale),
             Color.FromArgb(235, 255, 255, 255), 10 * scale, true, TextAlignment.Center);
     }
 
@@ -310,6 +348,13 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, "App Switcher", new Rect(18 * scale, 78 * scale,
             width - 36 * scale, 28 * scale), Colors.White, 21 * scale, true, TextAlignment.Center);
 
+        // A horizontal stack of recent-app cards, with the foreground preview in front.
+        var sideCard = new Rect(-width * 0.34, 178 * scale, width - 62 * scale, 420 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(236, 239, 245)),
+            null, sideCard, 28 * scale, 28 * scale);
+        DrawText(dc, "Safari", new Rect(sideCard.X + 22 * scale, sideCard.Y + 30 * scale,
+            sideCard.Width - 44 * scale, 25 * scale), Color.FromRgb(28, 35, 48),
+            16 * scale, true, TextAlignment.Left);
         var card = new Rect(31 * scale, 145 * scale, width - 62 * scale, 480 * scale);
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(245, 247, 251)),
             new Pen(new SolidColorBrush(Color.FromArgb(115, 255, 255, 255)), 1),
@@ -327,6 +372,13 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, "SwiftUI App Preview", new Rect(card.X + 20 * scale,
             card.Y + 230 * scale, card.Width - 40 * scale, 28 * scale),
             Color.FromRgb(50, 61, 82), 17 * scale, true, TextAlignment.Center);
+        var rightCard = new Rect(width - 38 * scale, 178 * scale,
+            width - 62 * scale, 420 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(239, 242, 248)),
+            null, rightCard, 28 * scale, 28 * scale);
+        DrawText(dc, "Settings", new Rect(rightCard.X + 22 * scale, rightCard.Y + 30 * scale,
+            rightCard.Width - 44 * scale, 25 * scale), Color.FromRgb(28, 35, 48),
+            16 * scale, true, TextAlignment.Left);
         DrawText(dc, "カードをタップしてアプリへ戻る",
             new Rect(18 * scale, height - 104 * scale, width - 36 * scale, 24 * scale),
             Color.FromRgb(225, 231, 242), 11 * scale, false, TextAlignment.Center);
@@ -398,6 +450,33 @@ internal sealed class PreviewOSSystemCompositor
             else appName = "Camera";
         }
         return appName.Length > 0;
+    }
+
+    private static void DrawLockWidget(DrawingContext dc, Rect rect, string title,
+        string value, string subtitle, double scale)
+    {
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(74, 255, 255, 255)),
+            new Pen(new SolidColorBrush(Color.FromArgb(75, 255, 255, 255)), 1),
+            rect, 17 * scale, 17 * scale);
+        DrawText(dc, title, new Rect(rect.X + 10 * scale, rect.Y + 7 * scale,
+            rect.Width - 20 * scale, 12 * scale), Color.FromRgb(220, 229, 245),
+            8 * scale, true, TextAlignment.Left);
+        DrawText(dc, value, new Rect(rect.X + 10 * scale, rect.Y + 22 * scale,
+            rect.Width - 20 * scale, 25 * scale), Colors.White,
+            18 * scale, true, TextAlignment.Left);
+        DrawText(dc, subtitle, new Rect(rect.X + 10 * scale, rect.Y + 49 * scale,
+            rect.Width - 20 * scale, 14 * scale), Color.FromRgb(224, 230, 242),
+            8 * scale, false, TextAlignment.Left);
+    }
+
+    private static void DrawLockQuickAction(DrawingContext dc, Rect rect,
+        string glyph, double scale)
+    {
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(84, 12, 18, 30)),
+            new Pen(new SolidColorBrush(Color.FromArgb(95, 255, 255, 255)), 1),
+            new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2),
+            rect.Width / 2, rect.Height / 2);
+        DrawText(dc, glyph, rect, Colors.White, 22 * scale, true, TextAlignment.Center);
     }
 
     private static void DrawNotificationCard(
