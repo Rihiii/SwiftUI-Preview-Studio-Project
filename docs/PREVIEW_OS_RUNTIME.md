@@ -89,3 +89,9 @@ Swift構文の意味解析とView / Modifier / Binding / Environmentの互換サ
 - [vphone-windows: Licensing](https://github.com/atomsprout/vphone-windows/blob/main/docs/LICENSING.md)
 - [ゴリミー: WindowsでiOS 27が動く](https://gori.me/microsoft/windows/173709)
 
+
+
+## Persistent Home Screen layout
+- The active Home Screen page and icon order on both pages are saved in the same PreviewOS-local preference file as connectivity, brightness and volume.
+- Reordering an app or changing pages writes the preference snapshot atomically. A restart restores each page independently; transient edit mode and selection are intentionally not persisted.
+- Existing settings files remain compatible: when the Home Screen fields are absent or invalid, the built-in default page layouts are retained.
