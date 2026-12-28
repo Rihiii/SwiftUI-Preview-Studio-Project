@@ -688,6 +688,36 @@ Check(sessionRuntime.ReturnHome() && sessionRuntime.ForegroundApp is null,
 Check(sessionRuntime.DisplayMode == PreviewOSDisplayMode.HomeScreen,
       "return home changes the visible surface to the home screen");
 
+// Stateful built-in PreviewOS app interactions.
+var appStateRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+appStateRuntime.LoadScene(previewOSRoot);
+appStateRuntime.Start();
+Check(appStateRuntime.LaunchSystemApp("Calculator"), "Calculator opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.18, 0.395), "Calculator accepts a 7 key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.82, 0.625), "Calculator accepts an addition key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.18, 0.51), "Calculator accepts a 5 key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.60, 0.74), "Calculator accepts equals");
+Check(appStateRuntime.SystemApps.CalculatorDisplay == "12",
+    "Calculator evaluates 7 + 5 and retains the result");
+Check(appStateRuntime.LaunchSystemApp("Clock"), "Clock opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.40) && appStateRuntime.SystemApps.StopwatchRunning,
+    "Clock stopwatch starts from its control");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.55) && !appStateRuntime.SystemApps.StopwatchRunning &&
+      appStateRuntime.SystemApps.StopwatchElapsed == TimeSpan.Zero,
+    "Clock stopwatch resets and stops");
+Check(appStateRuntime.LaunchSystemApp("Notes"), "Notes opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.8, 0.18), "Notes creates a new note");
+Check(appStateRuntime.AppendNoteText("Hello PreviewOS"), "Notes accepts keyboard text input");
+Check(appStateRuntime.SystemApps.SelectedNoteBody == "Hello PreviewOS",
+    "Notes retains the text entered into the selected note");
+Check(appStateRuntime.HandleNoteKey("Enter") && appStateRuntime.HandleNoteKey("Back"),
+    "Notes handles Enter and Backspace editing");
+Check(appStateRuntime.LaunchSystemApp("Music"), "Music opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.42) && appStateRuntime.SystemApps.MusicPlaying,
+    "Music play control toggles playback state");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.42) && !appStateRuntime.SystemApps.MusicPlaying,
+    "Music pause control stops playback state");
+
 var visualPrimitivesSample = """
 VStack {
     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
