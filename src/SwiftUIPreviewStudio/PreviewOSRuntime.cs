@@ -116,6 +116,8 @@ internal sealed class PreviewOSRuntime
             throw new InvalidOperationException("Load a preview scene before starting PreviewOS.");
 
         if (State == PreviewOSRuntimeState.Running) return;
+        if (_appLifecycle.Foreground is null)
+            _appLifecycle.Launch("preview-studio");
         TransitionTo(PreviewOSRuntimeState.Running, "PreviewOS is running");
         RefreshLayout();
         AddEvent("runtime.started", $"Booted {Device.Name} preview device", Revision);
