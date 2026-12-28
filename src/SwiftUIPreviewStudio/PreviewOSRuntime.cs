@@ -63,6 +63,7 @@ internal sealed class PreviewOSRuntime
     private const int MaximumEventHistory = 128;
     private readonly List<PreviewOSRuntimeEvent> _events = new();
     private readonly PreviewOSLayoutEngine _layoutEngine = new();
+    private readonly PreviewOSAppLifecycle _appLifecycle = new();
 
     public PreviewOSRuntime(PreviewOSDeviceProfile device)
     {
@@ -89,6 +90,8 @@ internal sealed class PreviewOSRuntime
     public int SelectedTabIndex { get; private set; }
     public PreviewOSLayoutSnapshot? LastLayout { get; private set; }
     public PreviewOSInputRouter Input { get; }
+    public IReadOnlyList<PreviewOSAppSession> AppSessions => _appLifecycle.Sessions;
+    public PreviewOSAppSession? ForegroundApp => _appLifecycle.Foreground;
     public IReadOnlyList<PreviewOSRuntimeEvent> Events => _events;
 
     public event Action<PreviewOSRuntimeStatus>? StatusChanged;
@@ -203,6 +206,7 @@ internal sealed class PreviewOSRuntime
     {
         if (State != PreviewOSRuntimeState.Running || DisplayMode == PreviewOSDisplayMode.HomeScreen)
             return false;
+        _appLifecycle.ReturnHome();
         DisplayMode = PreviewOSDisplayMode.HomeScreen;
         AddEvent("system.home", "Returned to the PreviewOS home screen", Revision);
         SceneInvalidated?.Invoke();
@@ -213,6 +217,7 @@ internal sealed class PreviewOSRuntime
     {
         if (State != PreviewOSRuntimeState.Running || DisplayMode == PreviewOSDisplayMode.App)
             return false;
+        _appLifecycle.Launch("preview-studio");
         DisplayMode = PreviewOSDisplayMode.App;
         ActiveSystemAppName = "Preview Studio";
         AddEvent("app.foreground", "SwiftUI preview app became active", Revision);
@@ -267,6 +272,13 @@ internal sealed class PreviewOSRuntime
         if (State != PreviewOSRuntimeState.Running || string.IsNullOrWhiteSpace(appName))
             return false;
         ActiveSystemAppName = appName.Trim();
+        var appId = ActiveSystemAppName.ToLowerInvariant() switch
+        {
+            "settings" => "settings", "clock" => "clock", "calculator" => "calculator",
+            "notes" => "notes", "photos" => "photos", "music" => "music",
+            "safari" => "safari", "camera" => "camera", _ => "settings"
+        };
+        _appLifecycle.Launch(appId);
         DisplayMode = PreviewOSDisplayMode.SystemApp;
         AddEvent("system.app.opened", $"Opened {ActiveSystemAppName}", Revision);
         SceneInvalidated?.Invoke();
