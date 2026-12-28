@@ -23,7 +23,6 @@ public partial class MainWindow : Window
     private UiNode? _currentRoot;
     private string? _currentFile;
     private string? _projectRoot;
-    private int _selectedTab;
     private int _glassDepth;
     private readonly DispatcherTimer _swiftAnalysisTimer = new();
     private SwiftSourceAnalysisResult? _lastSwiftAnalysis;
@@ -101,6 +100,14 @@ struct ContentView: View {
                 _ => "PreviewOS touch"
             };
             Dispatcher.BeginInvoke(new Action(() => StatusText.Text = message));
+        };
+        _previewRuntime.SceneInvalidated += () =>
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_currentRoot is not null)
+                    RenderNode(_currentRoot);
+            }));
         };
         AttachPreviewRuntimeInput();
 
@@ -330,7 +337,6 @@ struct ContentView: View {
         {
             _currentRoot = new SwiftParser(_lastAnalyzedSource ?? CodeEditor.Text).Parse();
             _previewUsesDarkCanvas = ContainsDarkGradient(_currentRoot);
-            _selectedTab = 0;
             _previewRuntime.LoadScene(_currentRoot);
             _previewRuntime.Start();
             var layout = _previewRuntime.RefreshLayout();
@@ -693,41 +699,25 @@ struct ContentView: View {
 
     private void RenderNode(UiNode root)
     {
+        // System UI is drawn by PreviewOS over the full logical device surface.
+        // The legacy WPF status bar, tab bar and home indicator stay hidden.
         PreviewTabBar.Children.Clear();
+        PreviewTabBarRow.Height = new GridLength(0);
+        PreviewTabBarContainer.Visibility = Visibility.Collapsed;
 
-        if (!root.IsTabView)
+        if (_previewRuntime.DisplayMode != PreviewOSDisplayMode.App)
         {
-            PreviewTabBarRow.Height = new GridLength(0);
-            PreviewTabBarContainer.Visibility = Visibility.Collapsed;
-            ConfigureSafeAreaBackground(root);
-            RenderChildren(root);
-            return;
+            ConfigureDefaultPhoneAppearance();
+        }
+        else
+        {
+            var selectedContent = root.IsTabView && root.Children.Count > 0
+                ? root.Children[Math.Clamp(_previewRuntime.SelectedTabIndex, 0, root.Children.Count - 1)]
+                : root;
+            ConfigureSafeAreaBackground(selectedContent);
         }
 
-        PreviewTabBarRow.Height = new GridLength(58);
-        PreviewTabBarContainer.Visibility = Visibility.Visible;
-        if (root.Children.Count == 0) return;
-
-        for (int i = 0; i < root.Children.Count; i++)
-        {
-            int index = i;
-            var tab = root.Children[i];
-            PreviewTabBar.Children.Add(CreateTabButton(
-                Glyph(tab.IconName),
-                string.IsNullOrWhiteSpace(tab.TabTitle) ? $"Tab {i + 1}" : tab.TabTitle,
-                i == _selectedTab,
-                () =>
-                {
-                    _selectedTab = index;
-                    _previewRuntime.SelectTab(index);
-                    PreviewContent.Children.Clear();
-                    RenderNode(root);
-                }));
-        }
-
-        var selectedContent = root.Children[Math.Clamp(_selectedTab, 0, root.Children.Count - 1)];
-        ConfigureSafeAreaBackground(selectedContent);
-        RenderChildren(selectedContent);
+        RenderChildren(root);
     }
 
     private static Button CreateTabButton(string icon, string title, bool selected, Action onClick)
@@ -764,6 +754,8 @@ struct ContentView: View {
         // The Canvas is now painted by the independent PreviewOS drawing
         // surface. WPF controls are retained only for IDE chrome and tab bar.
         PreviewOSCanvas.PrefersLightContent = _phoneBackgroundIsDark;
+        PreviewOSCanvas.Background = PhoneScreenClip.Background;
+        PreviewOSCanvas.SetRuntime(_previewRuntime);
         PreviewOSCanvas.SetScene(_previewRuntime.LastLayout, HandlePreviewOSAction);
     }
 

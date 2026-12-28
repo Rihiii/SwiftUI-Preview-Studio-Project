@@ -892,6 +892,76 @@ Check(!previewOSInput.PointerDown(4, 0, 0, 0, 874, previewOSInputStart), "Previe
 Check(previewOSInput.PointerCancel(99, previewOSInputStart) == false, "PreviewOS ignores cancellation for an unknown pointer");
 
 
+// PreviewOS system shell: home navigation, app foregrounding and Control Center.
+var previewOSSystem = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+previewOSSystem.LoadScene(previewOSRoot);
+previewOSSystem.Start();
+var systemInputTime = DateTimeOffset.Parse("2026-12-28T09:10:00+09:00");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.App, "PreviewOS opens a loaded preview in the app foreground");
+Check(previewOSSystem.Input.PointerDown(20, 200, 0.95 * 874, 402, 874, systemInputTime),
+    "PreviewOS accepts a bottom-edge home gesture start");
+Check(previewOSSystem.Input.PointerUp(20, 200, 0.70 * 874, systemInputTime.AddMilliseconds(180)),
+    "PreviewOS completes the bottom-edge home gesture");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.HomeScreen,
+    "bottom-edge swipe returns to the independent PreviewOS home screen");
+Check(previewOSSystem.Input.PointerDown(21, 0.14 * 402, 0.36 * 874, 402, 874, systemInputTime.AddSeconds(1)),
+    "PreviewOS accepts a home-screen app icon tap");
+Check(previewOSSystem.Input.PointerUp(21, 0.14 * 402, 0.36 * 874, systemInputTime.AddMilliseconds(1100)),
+    "PreviewOS completes the home-screen app icon tap");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.App,
+    "tapping the Preview icon foregrounds the SwiftUI preview app");
+Check(previewOSSystem.Input.PointerDown(22, 0.9 * 402, 0.04 * 874, 402, 874, systemInputTime.AddSeconds(2)),
+    "PreviewOS accepts a top-right system gesture");
+Check(previewOSSystem.Input.PointerUp(22, 0.9 * 402, 0.23 * 874, systemInputTime.AddMilliseconds(2180)),
+    "PreviewOS completes the Control Center swipe");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.ControlCenter,
+    "top-right swipe opens PreviewOS Control Center");
+Check(previewOSSystem.WifiEnabled, "PreviewOS Wi-Fi starts enabled");
+Check(previewOSSystem.Input.PointerDown(23, 0.25 * 402, 0.145 * 874, 402, 874, systemInputTime.AddSeconds(3)),
+    "PreviewOS accepts a Control Center toggle tap");
+Check(previewOSSystem.Input.PointerUp(23, 0.25 * 402, 0.145 * 874, systemInputTime.AddMilliseconds(3100)),
+    "PreviewOS completes a Control Center toggle tap");
+Check(!previewOSSystem.WifiEnabled,
+    "Control Center tap toggles Wi-Fi state through the runtime");
+var initialBrightness = previewOSSystem.Brightness;
+Check(previewOSSystem.Input.PointerDown(25, 0.8 * 402, 0.39 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
+    "PreviewOS accepts a brightness slider tap");
+Check(previewOSSystem.Input.PointerUp(25, 0.8 * 402, 0.39 * 874, systemInputTime.AddMilliseconds(3310)),
+    "PreviewOS completes a brightness slider tap");
+Check(previewOSSystem.Brightness > initialBrightness,
+    "Control Center brightness updates from the selected track position");
+var initialVolume = previewOSSystem.Volume;
+Check(previewOSSystem.Input.PointerDown(26, 0.75 * 402, 0.46 * 874, 402, 874, systemInputTime.AddSeconds(3.4)),
+    "PreviewOS accepts a volume slider tap");
+Check(previewOSSystem.Input.PointerUp(26, 0.75 * 402, 0.46 * 874, systemInputTime.AddMilliseconds(3510)),
+    "PreviewOS completes a volume slider tap");
+Check(previewOSSystem.Volume > initialVolume,
+    "Control Center volume updates from the selected track position");
+Check(previewOSSystem.Input.PointerDown(27, 0.75 * 402, 0.145 * 874, 402, 874, systemInputTime.AddSeconds(3.6)),
+    "PreviewOS accepts a Bluetooth tile tap");
+Check(previewOSSystem.Input.PointerUp(27, 0.75 * 402, 0.145 * 874, systemInputTime.AddMilliseconds(3710)),
+    "PreviewOS completes a Bluetooth tile tap");
+Check(!previewOSSystem.BluetoothEnabled,
+    "Control Center toggles Bluetooth independently");
+Check(previewOSSystem.Input.PointerDown(28, 0.25 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(3.8)),
+    "PreviewOS accepts an Airplane Mode tile tap");
+Check(previewOSSystem.Input.PointerUp(28, 0.25 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(3910)),
+    "PreviewOS completes an Airplane Mode tile tap");
+Check(previewOSSystem.AirplaneModeEnabled && !previewOSSystem.WifiEnabled,
+    "Airplane Mode enables and disables Wi-Fi in the preview system state");
+Check(previewOSSystem.Input.PointerDown(29, 0.75 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(4.0)),
+    "PreviewOS accepts a Focus tile tap");
+Check(previewOSSystem.Input.PointerUp(29, 0.75 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(4110)),
+    "PreviewOS completes a Focus tile tap");
+Check(previewOSSystem.FocusEnabled,
+    "Control Center toggles Focus mode state");
+Check(previewOSSystem.Input.PointerDown(24, 0.5 * 402, 0.92 * 874, 402, 874, systemInputTime.AddSeconds(5)),
+    "PreviewOS accepts a swipe-up dismissal start");
+Check(previewOSSystem.Input.PointerUp(24, 0.5 * 402, 0.70 * 874, systemInputTime.AddMilliseconds(5180)),
+    "PreviewOS completes the Control Center dismissal swipe");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.App,
+    "swipe-up dismisses Control Center and returns to the foreground app");
+
 var previewOSTabRoot = new UiNode { Type = "TabView" };
 var firstTab = new UiNode { Type = "VStack", TabTitle = "Home" };
 firstTab.Children.Add(new UiNode { Type = "Text", Text = "Home content" });
@@ -903,8 +973,14 @@ var previewOSTabRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pr
 previewOSTabRuntime.LoadScene(previewOSTabRoot);
 previewOSTabRuntime.Start();
 Check(previewOSTabRuntime.LastLayout?.Root.Source == firstTab, "PreviewOS lays out the initially selected TabView screen");
-Check(previewOSTabRuntime.SelectTab(1), "PreviewOS changes the active tab");
-Check(previewOSTabRuntime.SelectedTabIndex == 1, "PreviewOS owns the selected tab index");
+Check(previewOSTabRuntime.LastLayout?.SafeAreaFrame.Height == 720,
+    "PreviewOS reserves the system tab bar height outside the TabView content area");
+var tabBarInputTime = DateTimeOffset.Parse("2026-12-28T09:20:00+09:00");
+Check(previewOSTabRuntime.Input.PointerDown(30, 0.75 * 402, 0.92 * 874, 402, 874, tabBarInputTime),
+    "PreviewOS receives a tab bar press on the full device surface");
+Check(previewOSTabRuntime.Input.PointerUp(30, 0.75 * 402, 0.92 * 874, tabBarInputTime.AddMilliseconds(120)),
+    "PreviewOS completes a system tab bar tap");
+Check(previewOSTabRuntime.SelectedTabIndex == 1, "PreviewOS selects a tab from the rendered system tab bar");
 Check(previewOSTabRuntime.LastLayout?.Root.Source == secondTab, "PreviewOS lays out only the selected TabView screen");
 
 var previewOSConditionalState = new PreviewStateStore();

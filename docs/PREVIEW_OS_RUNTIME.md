@@ -18,7 +18,7 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 4. **Runtime Lifecycle** — Stopped / Booting / Running / Paused / Faulted の状態と、シーンのロード・停止・再開を管理します。
 5. **State Bridge** — 対応している@State / Binding / Buttonアクションだけを安全なルールで評価します。Swift VMや任意コード実行機能ではありません。
 6. **Layout Engine** — 論理ポイント単位でシーンをMeasure / Arrangeし、各Viewの矩形とSafe Areaを計算します。
-7. **Renderer** — PreviewOSのレイアウト結果を入力として、単一のWPF DrawingContextサーフェスへViewを直接描画します。SwiftUI ViewごとのWPF Button / TextBlock生成はアプリ内容の表示経路から外しました。WPFはホストウィンドウ、IDE、端末外枠、タブバー等の基盤として残ります。
+7. **Renderer / System Compositor** — PreviewOSのレイアウト結果とシステム画面を単一のWPF DrawingContextサーフェスへ描画します。アプリ内容、ホーム画面、Control Center、ステータス領域、Dynamic Island、タブバー、ホームインジケーターを同じ論理端末座標上で合成します。WPFはホストウィンドウ、IDE、端末外枠を提供し、端末画面のView単位コントロール生成は行いません。
 8. **Input Router** — ホスト座標を0〜1の端末相対座標へ正規化し、タップ・スワイプ・長押しを認識します。
 
 ## 現在実装した範囲
@@ -33,15 +33,24 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 - Buttonアクションと対応Binding更新をランタイム経由に接続
 - SwiftUI Viewを単一DrawingContextサーフェスへ描く独自レンダラーの初版（Text / Button / Label / Image placeholder / Shape / Color / Gradient / Material風ガラス / 基本入力表示）
 - PreviewOS Canvas上のButtonヒットテストとアクション配送
+- 独立したホーム画面（壁紙、日付・時刻、Widget風カード、アプリアイコン、Dock）
+- ステータス表示、Dynamic Island、ホームインジケーターの全画面合成
+- TabViewのタブバーを独立描画し、入力ルーターから選択状態を更新
+- 下端スワイプによるホーム画面への復帰、Previewアイコンからのアプリ再表示
+- 右上スワイプによるControl Center表示と、Wi-Fi / Bluetooth / 機内モード / 集中モードの状態切り替え
+- Control Centerからのスワイプによる前面アプリへの復帰
+- 明るさ・音量のプレビュー用システム状態
 - IDEのCanvasヘッダーにRuntime状態を表示
-- Lifecycle / Layout / Input / State Bridgeの自動スモークテスト
+- Lifecycle / Layout / Input / State Bridge / System Shellの自動スモークテスト
 
 ## まだ実装していない範囲
 
-- システムステータスバー、Dynamic Island、ホームインジケーター、アプリ描画面を統括する独立System Compositor
+- 通知センター、アプリスイッチャー、画面回転、マルチウィンドウなど未実装のシステム画面
+- 実機と同一の時計・通信・バッテリー状態や、Dynamic IslandのLive Activity連携
 - 完全なテキストレイアウト、複雑なGrid / Layout priority / GeometryEffect
 - 完全なSwift言語VM、任意のSwift関数実行、Swift ABI互換
 - Apple SwiftUI / UIKit / CoreAnimationの完全互換
+- PreviewOSの見た目や入力位置はiPhoneプロファイル上の近似であり、iOS実機の正確な描画・全センサー動作を保証しない
 - iOSカーネル、SpringBoard、署名、App Store、Appleサービス
 - 実端末と同じ全解像度・全Safe Area・Dynamic Island・端末挙動
 - マルチタッチ・ピンチ・回転・物理キーボード・アクセシビリティの完全対応
@@ -55,8 +64,8 @@ Lifecycle、Device Profile、Layout Engine、Input Router、State Bridge、テ�
 ### Stage 2 — Independent Renderer（初版実装済み）
 UiNode / Layout Snapshotを入力として、SwiftUI Viewを単一DrawingContextサーフェスへ直接描く初版を追加。Text / Button / Shape / Color / Gradient / Image Placeholder / 基本コントロール表示を実装。今後は正確なSwiftUIレイアウト、スクロール、入力欄編集、アクセシビリティを拡張する。
 
-### Stage 3 — System Compositor（次段階）
-ステータスバー、Dynamic Island、Safe Area、ホームインジケーター、ウィンドウ／シート、タブバー、ナビゲーション遷移をアプリ描画レイヤーから独立させる。
+### Stage 3 — System Shell & Compositor（初版実装済み・継続中）
+全画面の独立描画面にアプリ、ホーム画面、Dock、Control Center、ステータス表示、Dynamic Island、TabViewタブバー、ホームインジケーターを合成します。下端・上端のシステムジェスチャーとControl Centerの設定状態を実装済みです。次は通知センター、アプリスイッチャー、シート、アニメーション付きのシステム遷移を追加します。
 
 ### Stage 4 — Interaction & Animation
 イベント配送、ヒットテスト、スクロール、マルチタッチ、ジェスチャー、状態更新、トランジションとアニメーションのスケジューリングを追加する。

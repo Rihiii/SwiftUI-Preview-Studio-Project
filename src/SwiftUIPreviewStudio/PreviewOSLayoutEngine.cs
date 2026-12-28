@@ -43,7 +43,8 @@ internal sealed class PreviewOSLayoutEngine
         var effectiveRoot = root.Type == "VStack" && root.Children.Count == 1
             ? root.Children[0]
             : root;
-        if (effectiveRoot.Type == "TabView" && effectiveRoot.Children.Count > 0)
+        var hasSystemTabBar = effectiveRoot.Type == "TabView" && effectiveRoot.Children.Count > 0;
+        if (hasSystemTabBar)
             effectiveRoot = effectiveRoot.Children[Math.Clamp(selectedTabIndex, 0, effectiveRoot.Children.Count - 1)];
         if (effectiveRoot.Type == "Conditional")
             effectiveRoot = ResolveConditional(effectiveRoot) ?? effectiveRoot;
@@ -51,6 +52,8 @@ internal sealed class PreviewOSLayoutEngine
         var insets = effectiveRoot.IgnoresSafeArea
             ? new PreviewOSSafeAreaInsets(0, 0, 0, 0)
             : device.SafeArea;
+        if (hasSystemTabBar && !effectiveRoot.IgnoresSafeArea)
+            insets = insets with { Bottom = insets.Bottom + PreviewOSSystemCompositor.TabBarHeight };
         var safeFrame = new PreviewOSRect(
             insets.Left,
             insets.Top,
