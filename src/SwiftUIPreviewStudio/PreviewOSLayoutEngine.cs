@@ -247,7 +247,7 @@ internal sealed class PreviewOSLayoutEngine
                     var lineCount = Math.Max(1, (int)Math.Ceiling(Math.Max(1, text.Length) / (double)charsPerLine));
                     if (node.LineLimit is int limit) lineCount = Math.Min(lineCount, Math.Max(1, limit));
                     width = Math.Min(innerWidth, Math.Max(font * 1.5, Math.Min(text.Length, charsPerLine) * font * 0.52));
-                    height = lineCount * font * 1.3;
+                    height = lineCount * font * 1.65;
                     break;
                 case "Button":
                 case "Toggle":
