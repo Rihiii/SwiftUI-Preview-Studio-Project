@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace SwiftUIPreviewStudio;
 
@@ -16,6 +17,7 @@ public sealed class PreviewOSSurface : FrameworkElement
     private PreviewOSLayoutSnapshot? _snapshot;
     private PreviewOSRuntime? _runtime;
     private readonly PreviewOSSystemCompositor _systemCompositor = new();
+    private readonly DispatcherTimer _liveRefreshTimer;
     private Action<UiNode>? _actionInvoked;
     private UiNode? _pressedTarget;
     private UiNode? _focusedInput;
@@ -41,6 +43,19 @@ public sealed class PreviewOSSurface : FrameworkElement
         Cursor = Cursors.Arrow;
         Background = Brushes.White;
         SnapsToDevicePixels = true;
+        _liveRefreshTimer = new DispatcherTimer(DispatcherPriority.Render)
+        {
+            Interval = TimeSpan.FromMilliseconds(200)
+        };
+        _liveRefreshTimer.Tick += (_, _) =>
+        {
+            if (_runtime?.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+                _runtime.ActiveSystemAppName == "Clock" && _runtime.SystemApps.StopwatchRunning)
+                InvalidateVisual();
+            else
+                _liveRefreshTimer.Stop();
+        };
+        Unloaded += (_, _) => _liveRefreshTimer.Stop();
     }
 
     internal void SetRuntime(PreviewOSRuntime runtime)
@@ -56,6 +71,12 @@ public sealed class PreviewOSSurface : FrameworkElement
 
     private void OnRuntimeSceneInvalidated()
     {
+        if (_runtime?.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+            _runtime.ActiveSystemAppName == "Clock" && _runtime.SystemApps.StopwatchRunning)
+        {
+            if (!_liveRefreshTimer.IsEnabled) _liveRefreshTimer.Start();
+        }
+        else _liveRefreshTimer.Stop();
         if (!Dispatcher.CheckAccess())
         {
             Dispatcher.BeginInvoke(new Action(OnRuntimeSceneInvalidated));
