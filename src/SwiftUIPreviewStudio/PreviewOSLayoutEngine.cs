@@ -33,7 +33,7 @@ internal sealed class PreviewOSLayoutEngine
         "HStack", "LazyHStack", "GridRow"
     };
 
-    public PreviewOSLayoutSnapshot Layout(UiNode root, PreviewOSDeviceProfile device)
+    public PreviewOSLayoutSnapshot Layout(UiNode root, PreviewOSDeviceProfile device, int selectedTabIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(device);
@@ -54,6 +54,10 @@ internal sealed class PreviewOSLayoutEngine
         var effectiveRoot = root.Type == "VStack" && root.Children.Count == 1
             ? root.Children[0]
             : root;
+        if (effectiveRoot.Type == "TabView" && effectiveRoot.Children.Count > 0)
+            effectiveRoot = effectiveRoot.Children[Math.Clamp(selectedTabIndex, 0, effectiveRoot.Children.Count - 1)];
+        if (effectiveRoot.Type == "Conditional")
+            effectiveRoot = ResolveConditional(effectiveRoot) ?? effectiveRoot;
         var rootLayout = Arrange(effectiveRoot, safeFrame, isRoot: true);
         var count = CountNodes(rootLayout);
 
@@ -91,11 +95,12 @@ internal sealed class PreviewOSLayoutEngine
 
     private static IReadOnlyList<PreviewOSLayoutNode> ArrangeChildren(UiNode node, PreviewOSRect area)
     {
-        if (node.Children.Count == 0) return Array.Empty<PreviewOSLayoutNode>();
+        var activeChildren = GetActiveChildren(node).ToArray();
+        if (activeChildren.Length == 0) return Array.Empty<PreviewOSLayoutNode>();
 
         if (node.Type == "ZStack")
         {
-            return node.Children
+            return activeChildren
                 .Select(child => Arrange(child, area))
                 .ToArray();
         }
@@ -103,19 +108,19 @@ internal sealed class PreviewOSLayoutEngine
         var horizontal = HorizontalContainers.Contains(node.Type) ||
             node.Type is "LazyHGrid";
         var spacing = Math.Max(0, node.Spacing ?? 8);
-        var measured = node.Children.Select(child => Measure(child, area.Width, area.Height)).ToArray();
-        var spacerCount = node.Children.Count(child => child.Type == "Spacer");
+        var measured = activeChildren.Select(child => Measure(child, area.Width, area.Height)).ToArray();
+        var spacerCount = activeChildren.Count(child => child.Type == "Spacer");
 
         if (horizontal)
         {
-            var fixedWidth = measured.Where((_, index) => node.Children[index].Type != "Spacer")
-                .Sum(size => size.Width) + spacing * Math.Max(0, node.Children.Count - 1);
+            var fixedWidth = measured.Where((_, index) => activeChildren[index].Type != "Spacer")
+                .Sum(size => size.Width) + spacing * Math.Max(0, activeChildren.Length - 1);
             var spacerWidth = spacerCount == 0 ? 0 : Math.Max(0, area.Width - fixedWidth) / spacerCount;
             var x = area.X;
-            var results = new List<PreviewOSLayoutNode>(node.Children.Count);
-            for (var index = 0; index < node.Children.Count; index++)
+            var results = new List<PreviewOSLayoutNode>(activeChildren.Length);
+            for (var index = 0; index < activeChildren.Length; index++)
             {
-                var child = node.Children[index];
+                var child = activeChildren[index];
                 var childWidth = child.Type == "Spacer" ? spacerWidth : Math.Min(area.Width, measured[index].Width);
                 var childHeight = Math.Min(area.Height, measured[index].Height);
                 results.Add(Arrange(child, new PreviewOSRect(x, area.Y, childWidth, childHeight)));
@@ -142,6 +147,57 @@ internal sealed class PreviewOSLayoutEngine
         }
     }
 
+    private static IEnumerable<UiNode> GetActiveChildren(UiNode node)
+    {
+        if (node.Type == "Conditional")
+        {
+            var branch = node.StateStore?.EvaluateCondition(node.ConditionExpression) == true ? 0 : 1;
+            if (branch < node.Children.Count) yield return node.Children[branch];
+            yield break;
+        }
+
+        if (node.Type == "ForEach")
+        {
+            IReadOnlyList<object?> items = node.InlineItems;
+            if (items.Count == 0 && node.RangeStart is int start &&
+                node.RangeEndExclusive is int end && end > start)
+                items = Enumerable.Range(start, Math.Min(end - start, 500)).Cast<object?>().ToArray();
+            else if (items.Count == 0 && node.CollectionKey is not null &&
+                node.StateStore?.TryGetCollection(node.CollectionKey, out var values) == true)
+                items = values;
+
+            if (items.Count == 0)
+            {
+                foreach (var child in node.Children) yield return child;
+                yield break;
+            }
+
+            var hadPreviousItem = node.StateStore is not null &&
+                node.StateStore.TryGet(node.ItemVariable, out var previousItem);
+            foreach (var item in items)
+            {
+                node.StateStore?.Set(node.ItemVariable, item);
+                foreach (var child in node.Children) yield return child;
+            }
+
+            if (node.StateStore is not null)
+            {
+                if (hadPreviousItem) node.StateStore.Set(node.ItemVariable, previousItem);
+                else node.StateStore.Remove(node.ItemVariable);
+            }
+            yield break;
+        }
+
+        foreach (var child in node.Children) yield return child;
+    }
+
+    private static UiNode? ResolveConditional(UiNode node)
+    {
+        if (node.Children.Count == 0) return null;
+        var branch = node.StateStore?.EvaluateCondition(node.ConditionExpression) == true ? 0 : 1;
+        return branch < node.Children.Count ? node.Children[branch] : null;
+    }
+
     private static PreviewOSSize Measure(UiNode node, double availableWidth, double availableHeight)
     {
         var padding = Math.Max(0, node.Padding ?? 0);
@@ -152,7 +208,8 @@ internal sealed class PreviewOSLayoutEngine
         double height;
         if (node.Children.Count > 0)
         {
-            var childSizes = node.Children.Select(child => Measure(child, innerWidth, innerHeight)).ToArray();
+            var measureChildren = GetActiveChildren(node).ToArray();
+            var childSizes = measureChildren.Select(child => Measure(child, innerWidth, innerHeight)).ToArray();
             if (node.Type == "ZStack")
             {
                 width = childSizes.Length == 0 ? 0 : childSizes.Max(size => size.Width);
@@ -161,7 +218,7 @@ internal sealed class PreviewOSLayoutEngine
             else if (HorizontalContainers.Contains(node.Type) || node.Type == "LazyHGrid")
             {
                 width = childSizes.Sum(size => size.Width) +
-                    Math.Max(0, node.Children.Count - 1) * Math.Max(0, node.Spacing ?? 8);
+                    Math.Max(0, measureChildren.Length - 1) * Math.Max(0, node.Spacing ?? 8);
                 height = childSizes.Length == 0 ? 0 : childSizes.Max(size => size.Height);
             }
             else
