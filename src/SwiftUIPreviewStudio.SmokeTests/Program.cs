@@ -937,9 +937,27 @@ Check(previewOSSystem.Input.PointerUp(26, 0.75 * 402, 0.43 * 874, systemInputTim
     "PreviewOS completes a volume slider tap");
 Check(previewOSSystem.Volume > initialVolume,
     "Control Center volume updates from the selected track position");
-Check(previewOSSystem.Input.PointerDown(24, 0.5 * 402, 0.92 * 874, 402, 874, systemInputTime.AddSeconds(4)),
+Check(previewOSSystem.Input.PointerDown(27, 0.75 * 402, 0.145 * 874, 402, 874, systemInputTime.AddSeconds(3.6)),
+    "PreviewOS accepts a Bluetooth tile tap");
+Check(previewOSSystem.Input.PointerUp(27, 0.75 * 402, 0.145 * 874, systemInputTime.AddMilliseconds(3710)),
+    "PreviewOS completes a Bluetooth tile tap");
+Check(!previewOSSystem.BluetoothEnabled,
+    "Control Center toggles Bluetooth independently");
+Check(previewOSSystem.Input.PointerDown(28, 0.25 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(3.8)),
+    "PreviewOS accepts an Airplane Mode tile tap");
+Check(previewOSSystem.Input.PointerUp(28, 0.25 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(3910)),
+    "PreviewOS completes an Airplane Mode tile tap");
+Check(previewOSSystem.AirplaneModeEnabled && !previewOSSystem.WifiEnabled,
+    "Airplane Mode enables and disables Wi-Fi in the preview system state");
+Check(previewOSSystem.Input.PointerDown(29, 0.75 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(4.0)),
+    "PreviewOS accepts a Focus tile tap");
+Check(previewOSSystem.Input.PointerUp(29, 0.75 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(4110)),
+    "PreviewOS completes a Focus tile tap");
+Check(previewOSSystem.FocusEnabled,
+    "Control Center toggles Focus mode state");
+Check(previewOSSystem.Input.PointerDown(24, 0.5 * 402, 0.92 * 874, 402, 874, systemInputTime.AddSeconds(5)),
     "PreviewOS accepts a swipe-up dismissal start");
-Check(previewOSSystem.Input.PointerUp(24, 0.5 * 402, 0.70 * 874, systemInputTime.AddMilliseconds(4180)),
+Check(previewOSSystem.Input.PointerUp(24, 0.5 * 402, 0.70 * 874, systemInputTime.AddMilliseconds(5180)),
     "PreviewOS completes the Control Center dismissal swipe");
 Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.App,
     "swipe-up dismisses Control Center and returns to the foreground app");
