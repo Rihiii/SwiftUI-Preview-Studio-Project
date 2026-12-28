@@ -122,7 +122,7 @@ public sealed class PreviewOSSurface : FrameworkElement
         switch (_runtime?.DisplayMode ?? PreviewOSDisplayMode.App)
         {
             case PreviewOSDisplayMode.HomeScreen:
-                _systemCompositor.DrawHomeScreen(drawingContext, ActualWidth, ActualHeight);
+                _systemCompositor.DrawHomeScreen(drawingContext, ActualWidth, ActualHeight, _runtime!);
                 break;
 
             case PreviewOSDisplayMode.ControlCenter:
