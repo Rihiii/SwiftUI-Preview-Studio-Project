@@ -199,20 +199,39 @@ internal sealed class PreviewOSSystemCompositor
             new Rect(statusRight - 57 * scale, 13 * scale, 18 * scale, 19 * scale),
             foreground, 13 * scale, true, TextAlignment.Center);
 
-        var islandWidth = runtime.DynamicIslandExpanded ? 196 * scale : 112 * scale;
-        var islandHeight = runtime.DynamicIslandExpanded ? 42 * scale : 31 * scale;
+        var islandWidth = runtime.DynamicIslandExpanded ? 360 * scale : 112 * scale;
+        var islandHeight = runtime.DynamicIslandExpanded ? 148 * scale : 31 * scale;
         var island = new Rect((width - islandWidth) / 2, 6 * scale, islandWidth, islandHeight);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(248, 3, 5, 10)),
-            new Pen(new SolidColorBrush(Color.FromArgb(80, 210, 225, 255)), 0.8 * scale),
-            island, islandHeight / 2, islandHeight / 2);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(250, 3, 5, 10)),
+            new Pen(new SolidColorBrush(Color.FromArgb(92, 210, 225, 255)), 0.9 * scale),
+            island, runtime.DynamicIslandExpanded ? 32 * scale : islandHeight / 2,
+            runtime.DynamicIslandExpanded ? 32 * scale : islandHeight / 2);
         if (runtime.DynamicIslandExpanded)
         {
-            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(54, 190, 139)), null,
-                new Point(island.X + 22 * scale, island.Y + island.Height / 2), 5 * scale, 5 * scale);
-            DrawText(dc, runtime.ActiveSystemAppName == "Music" ? "再生中 • PreviewOS" : "PreviewOS",
-                new Rect(island.X + 38 * scale, island.Y + 4 * scale,
-                    island.Width - 50 * scale, island.Height - 8 * scale),
-                Colors.White, 10 * scale, true, TextAlignment.Left);
+            var art = new Rect(island.X + 17 * scale, island.Y + 17 * scale, 46 * scale, 46 * scale);
+            var artBrush = new LinearGradientBrush(Color.FromRgb(255, 93, 126),
+                Color.FromRgb(95, 46, 234), 42);
+            dc.DrawRoundedRectangle(artBrush, null, art, 11 * scale, 11 * scale);
+            DrawText(dc, "♫", art, Colors.White, 24 * scale, true, TextAlignment.Center);
+            DrawText(dc, runtime.CurrentMusicTrack,
+                new Rect(art.Right + 12 * scale, art.Y + 1 * scale, island.Width - 108 * scale, 20 * scale),
+                Colors.White, 13 * scale, true, TextAlignment.Left);
+            DrawText(dc, "PreviewOS Music",
+                new Rect(art.Right + 12 * scale, art.Y + 23 * scale, island.Width - 108 * scale, 17 * scale),
+                Color.FromRgb(174, 183, 201), 10 * scale, false, TextAlignment.Left);
+            var progress = new Rect(island.X + 18 * scale, island.Y + 76 * scale,
+                island.Width - 36 * scale, 3.5 * scale);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(75, 255, 255, 255)),
+                null, progress, 2 * scale, 2 * scale);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Colors.White), null,
+                new Rect(progress.X, progress.Y, progress.Width * 0.42, progress.Height), 2 * scale, 2 * scale);
+            DrawText(dc, "⏮", new Rect(island.X + 75 * scale, island.Y + 91 * scale, 52 * scale, 38 * scale),
+                Colors.White, 22 * scale, true, TextAlignment.Center);
+            DrawText(dc, runtime.MusicPlaying ? "Ⅱ" : "▶",
+                new Rect(island.X + 154 * scale, island.Y + 91 * scale, 52 * scale, 38 * scale),
+                Colors.White, 23 * scale, true, TextAlignment.Center);
+            DrawText(dc, "⏭", new Rect(island.X + 233 * scale, island.Y + 91 * scale, 52 * scale, 38 * scale),
+                Colors.White, 22 * scale, true, TextAlignment.Center);
         }
         else
         {
