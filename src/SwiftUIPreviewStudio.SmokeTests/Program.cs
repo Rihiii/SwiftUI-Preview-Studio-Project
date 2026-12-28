@@ -1128,6 +1128,21 @@ Check(advancedSystemRuntime.Input.PointerUp(48, 0.45 * 402, 600,
         advancedSystemTime.AddMilliseconds(4810)), "PreviewOS completes a General Settings row tap");
 Check(advancedSystemRuntime.ActiveSystemAppName == "General",
     "General Settings row opens its own system-app detail surface");
+Check(advancedSystemRuntime.Input.PointerDown(49, 0.50 * 402, 0.20 * 874, 402, 874, advancedSystemTime.AddSeconds(4.9)), "Settings back tap begins");
+Check(advancedSystemRuntime.Input.PointerUp(49, 0.50 * 402, 0.20 * 874, advancedSystemTime.AddMilliseconds(5010)), "Settings back tap ends");
+Check(advancedSystemRuntime.ActiveSystemAppName == "Settings", "Settings detail returns to its root");
+Check(advancedSystemRuntime.Input.PointerDown(50, 0.50 * 402, 490, 402, 874, advancedSystemTime.AddSeconds(5.2)), "Display settings tap begins");
+Check(advancedSystemRuntime.Input.PointerUp(50, 0.50 * 402, 490, advancedSystemTime.AddMilliseconds(5310)), "Display settings tap ends");
+Check(advancedSystemRuntime.ActiveSystemAppName == "Display & Brightness", "Display & Brightness opens its detail page");
+var brightnessBeforeDetailTap = advancedSystemRuntime.Brightness;
+Check(advancedSystemRuntime.Input.PointerDown(51, 0.80 * 402, 0.39 * 874, 402, 874, advancedSystemTime.AddSeconds(5.4)), "Brightness tap begins");
+Check(advancedSystemRuntime.Input.PointerUp(51, 0.80 * 402, 0.39 * 874, advancedSystemTime.AddMilliseconds(5510)), "Brightness tap ends");
+Check(advancedSystemRuntime.Brightness > brightnessBeforeDetailTap, "Settings brightness control updates shared runtime state");
+Check(advancedSystemRuntime.ShowControlCenter(), "Control Center opens after Settings changes");
+var wifiBeforeControlCenterTap = advancedSystemRuntime.WifiEnabled;
+Check(advancedSystemRuntime.Input.PointerDown(52, 0.25 * 402, 0.14 * 874, 402, 874, advancedSystemTime.AddSeconds(5.7)), "Control Center Wi-Fi tap begins");
+Check(advancedSystemRuntime.Input.PointerUp(52, 0.25 * 402, 0.14 * 874, advancedSystemTime.AddMilliseconds(5810)), "Control Center Wi-Fi tap ends");
+Check(advancedSystemRuntime.WifiEnabled != wifiBeforeControlCenterTap && advancedSystemRuntime.Events.Any(item => item.Kind == "settings.synced"), "Control Center updates shared Wi-Fi state and records synchronization");
 
 
 Check(PreviewOSSystemCompositor.TryHitSystemAppAction(0.20, out var lockAction) &&
