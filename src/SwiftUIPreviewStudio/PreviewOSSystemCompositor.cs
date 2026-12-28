@@ -303,7 +303,7 @@ internal sealed class PreviewOSSystemCompositor
         DrawLockWidget(dc, new Rect(14 * scale, widgetY, widgetWidth, 72 * scale),
             "WEATHER", "☀  18°", "晴れ", scale);
         DrawLockWidget(dc, new Rect(28 * scale + widgetWidth, widgetY, widgetWidth, 72 * scale),
-            "BATTERY", $"▰  {86%}", "PreviewOS", scale);
+            "BATTERY", $"▰  {runtime.BatteryPercent}%", "PreviewOS", scale);
         DrawLockQuickAction(dc, new Rect(34 * scale, height - 137 * scale,
             52 * scale, 52 * scale), "ϟ", scale);
         DrawLockQuickAction(dc, new Rect(width - 86 * scale, height - 137 * scale,
