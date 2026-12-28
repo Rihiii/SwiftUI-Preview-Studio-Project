@@ -171,18 +171,18 @@ internal sealed class PreviewOSSystemCompositor
         var enabled = isWifi ? runtime.WifiEnabled : runtime.BluetoothEnabled;
         var glyph = isWifi ? "◉" : "ᛒ";
         DrawText(dc, "‹  Control Center", new Rect(panel.X + 20 * scale,
-            panel.Y + 28 * scale, panel.Width - 40 * scale, 26 * scale),
+            panel.Y + 75 * scale, panel.Width - 40 * scale, 26 * scale),
             Color.FromRgb(190, 215, 255), 13 * scale, true, TextAlignment.Left);
-        DrawText(dc, glyph, new Rect(panel.X + 24 * scale, panel.Y + 105 * scale,
+        DrawText(dc, glyph, new Rect(panel.X + 24 * scale, panel.Y + 125 * scale,
             panel.Width - 48 * scale, 62 * scale), Colors.White, 46 * scale, true, TextAlignment.Center);
-        DrawText(dc, title, new Rect(panel.X + 24 * scale, panel.Y + 171 * scale,
+        DrawText(dc, title, new Rect(panel.X + 24 * scale, panel.Y + 191 * scale,
             panel.Width - 48 * scale, 34 * scale), Colors.White, 24 * scale, true, TextAlignment.Center);
         DrawText(dc, enabled ? "Connected" : "Off", new Rect(panel.X + 24 * scale,
-            panel.Y + 207 * scale, panel.Width - 48 * scale, 22 * scale),
+            panel.Y + 227 * scale, panel.Width - 48 * scale, 22 * scale),
             enabled ? Color.FromRgb(119, 220, 177) : Color.FromRgb(198, 205, 218),
             12 * scale, false, TextAlignment.Center);
 
-        var action = new Rect(panel.X + 28 * scale, panel.Y + 265 * scale,
+        var action = new Rect(panel.X + 28 * scale, panel.Y + 300 * scale,
             panel.Width - 56 * scale, 62 * scale);
         DrawToggleTile(dc, action, enabled ? $"Turn {title} Off" : $"Turn {title} On",
             glyph, enabled, scale);
