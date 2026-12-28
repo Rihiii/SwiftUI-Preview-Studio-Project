@@ -688,16 +688,20 @@ internal sealed class PreviewOSRuntime
         return true;
     }
 
+    // These normalized bounds match the rendered vertical tracks in the iPhone 17 Pro Control Center.
     private static bool IsControlCenterSlider(double x, double y)
-        => x is >= 0.19 and <= 0.46 && y is >= 0.40 and <= 0.89
-            || x is >= 0.54 and <= 0.81 && y is >= 0.40 and <= 0.89;
+        => y is >= 0.50 and <= 0.90 &&
+           (x is >= 0.20 and <= 0.34 || x is >= 0.61 and <= 0.75);
 
     private void UpdateControlCenterSlider(double x, double y)
     {
-        if (x is >= 0.19 and <= 0.46 && y is >= 0.40 and <= 0.89)
-            Brightness = Math.Clamp((0.89 - y) / 0.49, 0.05, 1);
-        else if (x is >= 0.54 and <= 0.81 && y is >= 0.40 and <= 0.89)
-            Volume = Math.Clamp((0.89 - y) / 0.49, 0, 1);
+        const double trackTop = 443d / 874d;
+        const double trackBottom = 773d / 874d;
+        var value = Math.Clamp((trackBottom - y) / (trackBottom - trackTop), 0, 1);
+        if (x is >= 0.20 and <= 0.34 && y is >= 0.50 and <= 0.90)
+            Brightness = Math.Clamp(value, 0.05, 1);
+        else if (x is >= 0.61 and <= 0.75 && y is >= 0.50 and <= 0.90)
+            Volume = value;
         else
             return;
 
