@@ -514,7 +514,9 @@ internal sealed class PreviewOSRuntime
                     FlashlightEnabled = !FlashlightEnabled;
                     break;
             }
+            Revision++;
             AddEvent("system.setting.changed", $"Control Center: {control}", Revision);
+            AddEvent("settings.synced", $"System setting synchronized: {control}", Revision);
             SceneInvalidated?.Invoke();
             return;
         }
@@ -526,6 +528,7 @@ internal sealed class PreviewOSRuntime
         else
             return;
 
+        Revision++;
         AddEvent("system.media.changed", "Brightness or volume changed", Revision);
         SceneInvalidated?.Invoke();
     }
