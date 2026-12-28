@@ -1112,17 +1112,17 @@ Check(previewOSSystem.ControlCenterDetail is null,
     "Bluetooth detail back navigation restores the Control Center overview");
 var initialBrightness = previewOSSystem.Brightness;
 var brightnessTapTime = bluetoothDetailStart.AddSeconds(3);
-Check(previewOSSystem.Input.PointerDown(25, 0.32 * 402, 0.48 * 874, 402, 874, brightnessTapTime),
+Check(previewOSSystem.Input.PointerDown(25, 0.27 * 402, 0.55 * 874, 402, 874, brightnessTapTime),
     "PreviewOS accepts a brightness slider tap at a higher track position");
-Check(previewOSSystem.Input.PointerUp(25, 0.32 * 402, 0.48 * 874, brightnessTapTime.AddMilliseconds(80)),
+Check(previewOSSystem.Input.PointerUp(25, 0.27 * 402, 0.55 * 874, brightnessTapTime.AddMilliseconds(80)),
     "PreviewOS completes a brightness slider tap");
 Check(previewOSSystem.Brightness > initialBrightness,
     "Control Center brightness updates from the selected track position");
 var initialVolume = previewOSSystem.Volume;
 var volumeTapTime = brightnessTapTime.AddSeconds(1);
-Check(previewOSSystem.Input.PointerDown(26, 0.68 * 402, 0.48 * 874, 402, 874, volumeTapTime),
+Check(previewOSSystem.Input.PointerDown(26, 0.68 * 402, 0.55 * 874, 402, 874, volumeTapTime),
     "PreviewOS accepts a volume slider tap");
-Check(previewOSSystem.Input.PointerUp(26, 0.68 * 402, 0.48 * 874, volumeTapTime.AddMilliseconds(80)),
+Check(previewOSSystem.Input.PointerUp(26, 0.68 * 402, 0.55 * 874, volumeTapTime.AddMilliseconds(80)),
     "PreviewOS completes a volume slider tap");
 Check(previewOSSystem.Volume > initialVolume,
     "Control Center volume updates from the selected track position");
@@ -1290,18 +1290,18 @@ Check(advancedSystemRuntime.Input.PointerDown(52, 0.25 * 402, 0.14 * 874, 402, 8
 Check(advancedSystemRuntime.Input.PointerUp(52, 0.25 * 402, 0.14 * 874, advancedSystemTime.AddMilliseconds(5810)), "Control Center Wi-Fi tap ends");
 Check(advancedSystemRuntime.WifiEnabled != wifiBeforeControlCenterTap && advancedSystemRuntime.Events.Any(item => item.Kind == "settings.synced"), "Control Center updates shared Wi-Fi state and records synchronization");
 var controlSliderStart = advancedSystemTime.AddSeconds(5.9);
-Check(advancedSystemRuntime.Input.PointerDown(53, 0.32 * 402, 0.72 * 874,
+Check(advancedSystemRuntime.Input.PointerDown(53, 0.27 * 402, 0.72 * 874,
         402, 874, controlSliderStart),
     "Control Center brightness slider drag begins");
 Check(advancedSystemRuntime.ControlCenterSliderActive,
     "Control Center recognizes an active brightness slider gesture");
 var brightnessAtDragStart = advancedSystemRuntime.Brightness;
-Check(advancedSystemRuntime.Input.PointerMove(53, 0.32 * 402, 0.48 * 874,
+Check(advancedSystemRuntime.Input.PointerMove(53, 0.27 * 402, 0.60 * 874,
         controlSliderStart.AddMilliseconds(90)),
     "Control Center tracks continuous brightness slider movement");
 Check(Math.Abs(advancedSystemRuntime.Brightness - brightnessAtDragStart) > 0.05,
     "Brightness updates while the pointer is moving, before release");
-Check(advancedSystemRuntime.Input.PointerUp(53, 0.32 * 402, 0.48 * 874,
+Check(advancedSystemRuntime.Input.PointerUp(53, 0.27 * 402, 0.60 * 874,
         controlSliderStart.AddMilliseconds(160)),
     "Control Center brightness slider drag ends");
 Check(!advancedSystemRuntime.ControlCenterSliderActive,
