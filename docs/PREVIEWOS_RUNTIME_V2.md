@@ -67,3 +67,11 @@ The four app surfaces have dedicated renderers and pointer input is routed to th
 - Wi-Fi, Bluetooth, Airplane Mode, Focus, and notification values remain owned by the runtime and are shared by Settings and Control Center.
 - Control Center changes increment the runtime revision and emit synchronization events so the host surface can invalidate consistently.
 - General's update-check action is a local simulation; it does not contact an update service.
+
+## Persistence and live system feedback
+
+- PreviewOS system preferences (Wi-Fi, Bluetooth, Airplane Mode, Focus, Flashlight, notifications, brightness, and volume) are stored as JSON under the current user's LocalAppData directory.
+- Preference writes use a temporary file followed by replacement, and a missing, inaccessible, or malformed preference file does not prevent PreviewOS from launching.
+- The preferences path can be injected by smoke tests so automated validation never reads or writes the developer's real settings.
+- The Clock stopwatch surface refreshes while the stopwatch is running and stops its refresh timer when the Clock is no longer the active foreground surface.
+- These are PreviewOS-local settings and simulated controls; they do not change the host computer's Wi-Fi, Bluetooth, camera, or audio devices.
