@@ -10,13 +10,24 @@ namespace SwiftUIPreviewStudio;
 /// drawing surface instead of being translated into one WPF control per View.
 /// All geometry comes from the PreviewOS logical-point layout snapshot.
 /// </summary>
-internal sealed class PreviewOSSurface : FrameworkElement
+public sealed class PreviewOSSurface : FrameworkElement
 {
     private PreviewOSLayoutSnapshot? _snapshot;
     private Action<UiNode>? _actionInvoked;
     private UiNode? _pressedTarget;
     private double _scaleX = 1;
     private double _scaleY = 1;
+    private Brush _background = Brushes.White;
+
+    public Brush Background
+    {
+        get => _background;
+        set
+        {
+            _background = value ?? Brushes.Transparent;
+            InvalidateVisual();
+        }
+    }
 
     public PreviewOSSurface()
     {
@@ -27,7 +38,7 @@ internal sealed class PreviewOSSurface : FrameworkElement
         SnapsToDevicePixels = true;
     }
 
-    public void SetScene(PreviewOSLayoutSnapshot? snapshot, Action<UiNode>? actionInvoked = null)
+    internal void SetScene(PreviewOSLayoutSnapshot? snapshot, Action<UiNode>? actionInvoked = null)
     {
         _snapshot = snapshot;
         _actionInvoked = actionInvoked;
