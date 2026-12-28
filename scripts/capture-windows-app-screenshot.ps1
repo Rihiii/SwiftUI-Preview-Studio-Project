@@ -82,14 +82,32 @@ foreach ($mode in $modes) {
         if (!$captured) {
             throw "Windows PrintWindow could not capture $($mode.Label)."
         }
-        $outFile = Join-Path $outDir ("previewos-" + $mode.Name + ".png")
-        $bitmap.Save($outFile, [System.Drawing.Imaging.ImageFormat]::Png)
+        # Export the simulated iPhone display itself, not the surrounding IDE.
+        # Proportional bounds keep the crop stable if the CI window size changes.
+        $phoneX = [int][Math]::Round($width * 0.69)
+        $phoneY = [int][Math]::Round($height * 0.26)
+        $phoneWidth = [int][Math]::Round($width * 0.20)
+        $phoneHeight = [int][Math]::Round($height * 0.66)
+        if ($phoneX -lt 0 -or $phoneY -lt 0 -or
+            ($phoneX + $phoneWidth) -gt $width -or
+            ($phoneY + $phoneHeight) -gt $height) {
+            throw "Calculated iPhone capture bounds are outside the $($mode.Label) window."
+        }
+        $phoneBounds = New-Object System.Drawing.Rectangle($phoneX, $phoneY, $phoneWidth, $phoneHeight)
+        $phoneBitmap = $bitmap.Clone($phoneBounds, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        try {
+            $outFile = Join-Path $outDir ("previewos-" + $mode.Name + ".png")
+            $phoneBitmap.Save($outFile, [System.Drawing.Imaging.ImageFormat]::Png)
+        }
+        finally {
+            $phoneBitmap.Dispose()
+        }
         $file = Get-Item -LiteralPath $outFile
         if ($file.Length -lt 20000) {
             throw "$($mode.Label) screenshot is suspiciously small ($($file.Length) bytes)."
         }
-        $manifest.Add("$($mode.Label): $outFile ($($width)x$($height), $($file.Length) bytes)")
-        Write-Host "Captured $($mode.Label): $outFile ($($file.Length) bytes)"
+        $manifest.Add("$($mode.Label): $outFile ($($phoneWidth)x$($phoneHeight) iPhone display crop from $($width)x$($height), $($file.Length) bytes)")
+        Write-Host "Captured $($mode.Label) iPhone display: $outFile ($($phoneWidth)x$($phoneHeight), $($file.Length) bytes)"
         if ($mode.Name -eq "home") {
             Copy-Item -LiteralPath $outFile -Destination (Join-Path $outDir "swiftui-preview-studio.png") -Force
         }
