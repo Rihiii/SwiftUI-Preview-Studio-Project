@@ -130,14 +130,14 @@ internal sealed class PreviewOSLayoutEngine
         }
         else
         {
-            var fixedHeight = measured.Where((_, index) => node.Children[index].Type != "Spacer")
-                .Sum(size => size.Height) + spacing * Math.Max(0, node.Children.Count - 1);
+            var fixedHeight = measured.Where((_, index) => activeChildren[index].Type != "Spacer")
+                .Sum(size => size.Height) + spacing * Math.Max(0, activeChildren.Length - 1);
             var spacerHeight = spacerCount == 0 ? 0 : Math.Max(0, area.Height - fixedHeight) / spacerCount;
             var y = area.Y;
-            var results = new List<PreviewOSLayoutNode>(node.Children.Count);
-            for (var index = 0; index < node.Children.Count; index++)
+            var results = new List<PreviewOSLayoutNode>(activeChildren.Length);
+            for (var index = 0; index < activeChildren.Length; index++)
             {
-                var child = node.Children[index];
+                var child = activeChildren[index];
                 var childHeight = child.Type == "Spacer" ? spacerHeight : Math.Min(area.Height, measured[index].Height);
                 var childWidth = IsContainer(child.Type) ? area.Width : Math.Min(area.Width, measured[index].Width);
                 results.Add(Arrange(child, new PreviewOSRect(area.X, y, childWidth, childHeight)));
@@ -172,8 +172,9 @@ internal sealed class PreviewOSLayoutEngine
                 yield break;
             }
 
+            object? previousItem = null;
             var hadPreviousItem = node.StateStore is not null &&
-                node.StateStore.TryGet(node.ItemVariable, out var previousItem);
+                node.StateStore.TryGet(node.ItemVariable, out previousItem);
             foreach (var item in items)
             {
                 node.StateStore?.Set(node.ItemVariable, item);
