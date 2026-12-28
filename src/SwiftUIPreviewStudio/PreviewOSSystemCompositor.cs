@@ -435,19 +435,97 @@ internal sealed class PreviewOSSystemCompositor
                     false, TextAlignment.Center);
                 var preview = new Rect(card.X + 12 * scale, card.Y + 59 * scale,
                     card.Width - 24 * scale, Math.Max(28 * scale, card.Height - 70 * scale));
-                dc.DrawRoundedRectangle(new LinearGradientBrush(
-                    Color.FromRgb(230, 236, 246), Color.FromRgb(249, 250, 252), 90),
-                    null, preview, 12 * scale, 12 * scale);
-                DrawText(dc, session.Definition.DisplayName == "Preview Studio"
-                    ? "SwiftUI App Preview" : $"{session.Definition.DisplayName} • PreviewOS",
-                    new Rect(preview.X + 10 * scale, preview.Y + 8 * scale,
-                        preview.Width - 20 * scale, Math.Max(18 * scale, preview.Height - 16 * scale)),
-                    Color.FromRgb(66, 76, 96), 10 * scale, false, TextAlignment.Center);
+                DrawAppSwitcherPreview(dc, preview, session.Definition.Id,
+                    session.Definition.DisplayName, scale);
             }
         }
         DrawText(dc, "カードをタップして切り替え、× で終了",
             new Rect(18 * scale, height - 73 * scale, width - 36 * scale, 20 * scale),
             Color.FromRgb(225, 231, 242), 10 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawAppSwitcherPreview(
+        DrawingContext dc, Rect rect, string appId, string displayName, double scale)
+    {
+        var background = appId switch
+        {
+            "settings" => Color.FromRgb(235, 237, 242),
+            "music" => Color.FromRgb(35, 38, 52),
+            "photos" => Color.FromRgb(220, 229, 241),
+            "safari" => Color.FromRgb(226, 237, 249),
+            "calculator" => Color.FromRgb(25, 27, 32),
+            "clock" => Color.FromRgb(28, 32, 42),
+            _ => Color.FromRgb(235, 239, 246)
+        };
+        dc.DrawRoundedRectangle(new SolidColorBrush(background), null, rect,
+            12 * scale, 12 * scale);
+
+        if (appId == "music")
+        {
+            var art = new Rect(rect.X + 12 * scale, rect.Y + 7 * scale,
+                Math.Min(34 * scale, rect.Height - 14 * scale), Math.Min(34 * scale, rect.Height - 14 * scale));
+            dc.DrawRoundedRectangle(new LinearGradientBrush(
+                Color.FromRgb(236, 96, 115), Color.FromRgb(91, 72, 157), 45),
+                null, art, 7 * scale, 7 * scale);
+            DrawText(dc, "♫", art, Colors.White, 17 * scale, true, TextAlignment.Center);
+            DrawText(dc, "Midnight City", new Rect(art.Right + 9 * scale, rect.Y + 5 * scale,
+                rect.Width - art.Width - 30 * scale, 16 * scale),
+                appId == "music" ? Colors.White : Color.FromRgb(45, 52, 65),
+                9 * scale, true, TextAlignment.Left);
+            DrawText(dc, "再生中  •  PreviewOS Music", new Rect(art.Right + 9 * scale,
+                rect.Y + 22 * scale, rect.Width - art.Width - 30 * scale, 13 * scale),
+                Color.FromRgb(190, 198, 215), 7.5 * scale, false, TextAlignment.Left);
+            return;
+        }
+
+        if (appId == "calculator")
+        {
+            DrawText(dc, "0", new Rect(rect.X + 10 * scale, rect.Y + 3 * scale,
+                rect.Width - 20 * scale, Math.Max(16 * scale, rect.Height * .34)),
+                Colors.White, 16 * scale, false, TextAlignment.Right);
+            for (var i = 0; i < 4; i++)
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(75, 80, 91)), null,
+                    new Point(rect.X + (18 + i * 34) * scale, rect.Bottom - 12 * scale),
+                    8 * scale, 8 * scale);
+            return;
+        }
+
+        if (appId == "photos")
+        {
+            var colors = new[] { Color.FromRgb(93, 153, 194), Color.FromRgb(232, 175, 128),
+                Color.FromRgb(119, 157, 129), Color.FromRgb(177, 146, 191) };
+            for (var i = 0; i < 4; i++)
+            {
+                var photo = new Rect(rect.X + (8 + i * 37) * scale, rect.Y + 8 * scale,
+                    32 * scale, Math.Max(20 * scale, rect.Height - 16 * scale));
+                dc.DrawRoundedRectangle(new LinearGradientBrush(colors[i],
+                    Color.FromRgb(238, 222, 201), 90), null, photo, 5 * scale, 5 * scale);
+            }
+            return;
+        }
+
+        var heading = appId switch
+        {
+            "settings" => "設定",
+            "safari" => "検索またはWebサイト名",
+            "clock" => DateTime.Now.ToString("H:mm", CultureInfo.CurrentCulture),
+            "notes" => "メモ",
+            "calendar" => DateTime.Now.ToString("M月 d日", CultureInfo.CurrentCulture),
+            "preview-studio" => "SwiftUI App Preview",
+            _ => displayName
+        };
+        DrawText(dc, heading, new Rect(rect.X + 12 * scale, rect.Y + 6 * scale,
+            rect.Width - 24 * scale, Math.Max(16 * scale, rect.Height * .45)),
+            appId == "clock" ? Colors.White : Color.FromRgb(48, 57, 73),
+            appId == "clock" ? 17 * scale : 10 * scale, true, TextAlignment.Left);
+        var lineCount = Math.Clamp((int)(rect.Height / (13 * scale)), 1, 3);
+        for (var i = 0; i < lineCount; i++)
+        {
+            var line = new Rect(rect.X + 12 * scale, rect.Y + (28 + i * 12) * scale,
+                Math.Max(12 * scale, rect.Width * (0.72 - i * .12)), 3 * scale);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(65, 105, 119, 143)),
+                null, line, 2 * scale, 2 * scale);
+        }
     }
 
     public static bool TryHitAppSwitcherTarget(
