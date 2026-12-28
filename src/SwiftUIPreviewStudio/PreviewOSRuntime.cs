@@ -726,6 +726,9 @@ internal sealed class PreviewOSRuntime
             case "flashlight":
                 FlashlightEnabled = !FlashlightEnabled;
                 break;
+            case "notifications":
+                NotificationsEnabled = !NotificationsEnabled;
+                break;
             default:
                 return;
         }
