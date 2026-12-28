@@ -66,7 +66,7 @@ struct ContentView: View {
 }
 """;
 
-    public MainWindow()
+    public MainWindow(string? previewOSCaptureMode = null)
     {
         InitializeComponent();
 
@@ -132,6 +132,36 @@ struct ContentView: View {
 
         CodeEditor.Text = SampleCode;
         RefreshPreview();
+        ApplyPreviewOSCaptureMode(previewOSCaptureMode);
+    }
+
+    private void ApplyPreviewOSCaptureMode(string? mode)
+    {
+        if (string.IsNullOrWhiteSpace(mode)) return;
+        switch (mode.Trim().ToLowerInvariant())
+        {
+            case "home":
+                _previewRuntime.ShowHomeScreen();
+                break;
+            case "control-center":
+                _previewRuntime.ShowControlCenter();
+                break;
+            case "notification-center":
+                _previewRuntime.ShowNotificationCenter();
+                break;
+            case "app-switcher":
+                _previewRuntime.ShowAppSwitcher();
+                break;
+            case "lock-screen":
+                _previewRuntime.ShowLockScreen();
+                break;
+            case "settings":
+                _previewRuntime.ShowHomeScreen();
+                _previewRuntime.LaunchSystemApp("Settings");
+                break;
+            default:
+                throw new ArgumentException($"Unknown PreviewOS capture mode: {mode}", nameof(mode));
+        }
     }
 
     private string DeviceLabel()
