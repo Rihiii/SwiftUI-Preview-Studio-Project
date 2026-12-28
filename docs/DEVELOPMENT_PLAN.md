@@ -4,7 +4,7 @@
 
 - Windows 10/11向けのWPFデスクトップアプリ。
 - Swift全体の構文解析にはTree-sitter Swift grammarを利用する。
-- Viewプレビューは独自のSwiftUI互換サブセットを解釈し、WPFコントロールとして描画する。
+- Viewプレビューは独自のSwiftUI互換サブセットを解釈し、単一のWPF DrawingContextサーフェスへ描画する。
 - PreviewOSは端末プロファイル、ランタイム状態、シーン、状態ブリッジ、論理ポイントのレイアウト、入力配送、システム画面合成を独立した層として管理する。
 - WPFはWindowsホスト／IDE／DrawingContext描画バックエンド。アプリとOSの端末画面は単一の独立描画サーフェスで合成する。
 - 任意のSwiftコードを実行したり、AppleのSwiftUIランタイムやiOS Simulatorを再実装したりするものではない。
@@ -22,7 +22,7 @@
 | PreviewOS lifecycle | Implemented foundation | Stopped / Booting / Running / Paused / Faulted、scene revision、runtime event history |
 | PreviewOS device profile | Implemented first profile | iPhone 17 Pro preview logical size / scale / safe area |
 | PreviewOS layout | Implemented foundation | Logical-point Measure / Arrange snapshot; VStack / HStack / ZStack and Spacer basics |
-| PreviewOS input | Implemented foundation | Host pointer normalization and tap / swipe / long-press recognition; single pointer stream |
+| PreviewOS input | Expanded first pass | Host pointer normalization; app/system edge gestures; Button / Toggle / Slider / Stepper / Picker hit-testing; text entry and backspace for TextField / SecureField / TextEditor; single pointer stream |
 | PreviewOS renderer | First independent surface | Single DrawingContext surface paints PreviewOS layout snapshots; app content no longer creates one WPF control per SwiftUI View |
 | PreviewOS system shell | Expanded first compositor | App / Home / Lock / Notification Center / Control Center / App Switcher / lightweight Settings; status bar, Dynamic Island, tab bar, home indicator, edge gestures and local settings state |
 | Control flow | Restricted | bool/比較/論理式を使うif/else |
