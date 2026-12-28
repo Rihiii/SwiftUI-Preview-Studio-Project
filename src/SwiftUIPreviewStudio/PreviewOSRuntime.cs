@@ -114,6 +114,7 @@ internal sealed class PreviewOSRuntime
     public bool TabBarLensActive { get; private set; }
     public double TabBarLensX { get; private set; } = 0.5;
     public bool ControlCenterSliderActive { get; private set; }
+    public string? ControlCenterDetail { get; private set; }
     public PreviewOSLayoutSnapshot? LastLayout { get; private set; }
     public PreviewOSInputRouter Input { get; }
     public IReadOnlyList<PreviewOSAppSession> AppSessions => _appLifecycle.Sessions;
@@ -481,6 +482,7 @@ internal sealed class PreviewOSRuntime
         if (State != PreviewOSRuntimeState.Running ||
             DisplayMode is PreviewOSDisplayMode.ControlCenter or PreviewOSDisplayMode.LockScreen)
             return false;
+        ControlCenterDetail = null;
         DisplayMode = PreviewOSDisplayMode.ControlCenter;
         AddEvent("system.control_center.opened", "Control Center opened", Revision);
         SceneInvalidated?.Invoke();
@@ -695,36 +697,60 @@ internal sealed class PreviewOSRuntime
     {
         if (PreviewOSSystemCompositor.TryHitControlCenterToggle(x, y, out var control))
         {
-            switch (control)
-            {
-                case "wifi":
-                    WifiEnabled = !WifiEnabled;
-                    if (WifiEnabled) AirplaneModeEnabled = false;
-                    break;
-                case "bluetooth":
-                    BluetoothEnabled = !BluetoothEnabled;
-                    break;
-                case "airplane":
-                    AirplaneModeEnabled = !AirplaneModeEnabled;
-                    if (AirplaneModeEnabled) WifiEnabled = false;
-                    break;
-                case "focus":
-                    FocusEnabled = !FocusEnabled;
-                    break;
-                case "flashlight":
-                    FlashlightEnabled = !FlashlightEnabled;
-                    break;
-            }
-            Revision++;
-            SaveSystemSettings();
-            AddEvent("system.setting.changed", $"Control Center: {control}", Revision);
-            AddEvent("settings.synced", $"System setting synchronized: {control}", Revision);
-            SceneInvalidated?.Invoke();
+            ToggleControlCenterSetting(control);
             return;
         }
 
         if (IsControlCenterSlider(x, y))
             UpdateControlCenterSlider(x, y);
+    }
+
+    private void ToggleControlCenterSetting(string control)
+    {
+        switch (control)
+        {
+            case "wifi":
+                WifiEnabled = !WifiEnabled;
+                if (WifiEnabled) AirplaneModeEnabled = false;
+                break;
+            case "bluetooth":
+                BluetoothEnabled = !BluetoothEnabled;
+                break;
+            case "airplane":
+                AirplaneModeEnabled = !AirplaneModeEnabled;
+                if (AirplaneModeEnabled) WifiEnabled = false;
+                break;
+            case "focus":
+                FocusEnabled = !FocusEnabled;
+                break;
+            case "flashlight":
+                FlashlightEnabled = !FlashlightEnabled;
+                break;
+            default:
+                return;
+        }
+        Revision++;
+        SaveSystemSettings();
+        AddEvent("system.setting.changed", $"Control Center: {control}", Revision);
+        AddEvent("settings.synced", $"System setting synchronized: {control}", Revision);
+        SceneInvalidated?.Invoke();
+    }
+
+    private void HandleControlCenterDetailTap(double x, double y)
+    {
+        if (y is >= 0.10 and <= 0.23)
+        {
+            ControlCenterDetail = null;
+            AddEvent("system.control_center.detail.closed", "Closed connectivity details", Revision);
+            SceneInvalidated?.Invoke();
+            return;
+        }
+
+        if (y is >= 0.36 and <= 0.54 && ControlCenterDetail is "wifi" or "bluetooth")
+        {
+            ToggleControlCenterSetting(ControlCenterDetail);
+            return;
+        }
     }
 
     private void HandleSettingsDetailTap(double x, double y)
@@ -950,8 +976,26 @@ internal sealed class PreviewOSRuntime
         }
         else if (DisplayMode == PreviewOSDisplayMode.ControlCenter)
         {
-            if (isSwipe && startY >= 0.78 && input.DeltaY <= -0.08)
+            if (ControlCenterDetail is not null)
+            {
+                if (isSwipe && input.DeltaY <= -0.08 && startY >= 0.72)
+                    ControlCenterDetail = null;
+                else if (isTap)
+                    HandleControlCenterDetailTap(input.NormalizedX, input.NormalizedY);
+                if (input.Gesture == PreviewOSGesture.Swipe || isTap)
+                    SceneInvalidated?.Invoke();
+            }
+            else if (isSwipe && startY >= 0.78 && input.DeltaY <= -0.08)
                 DismissSystemOverlay();
+            else if (input.Gesture == PreviewOSGesture.LongPress &&
+                     PreviewOSSystemCompositor.TryHitControlCenterToggle(
+                         input.NormalizedX, input.NormalizedY, out var detailControl) &&
+                     detailControl is "wifi" or "bluetooth")
+            {
+                ControlCenterDetail = detailControl;
+                AddEvent("system.control_center.detail.opened", $"Opened {detailControl} details", Revision);
+                SceneInvalidated?.Invoke();
+            }
             else if (isTap)
                 ToggleControlCenterSetting(input.NormalizedX, input.NormalizedY);
         }
