@@ -109,6 +109,7 @@ internal sealed class PreviewOSRuntime
     public int SelectedTabIndex { get; private set; }
     public bool TabBarLensActive { get; private set; }
     public double TabBarLensX { get; private set; } = 0.5;
+    public bool ControlCenterSliderActive { get; private set; }
     public PreviewOSLayoutSnapshot? LastLayout { get; private set; }
     public PreviewOSInputRouter Input { get; }
     public IReadOnlyList<PreviewOSAppSession> AppSessions => _appLifecycle.Sessions;
@@ -626,6 +627,24 @@ internal sealed class PreviewOSRuntime
         return true;
     }
 
+    private static bool IsControlCenterSlider(double y)
+        => y is >= 0.35 and <= 0.43 or >= 0.44 and <= 0.52;
+
+    private void UpdateControlCenterSlider(double x, double y)
+    {
+        if (y is >= 0.35 and <= 0.43)
+            Brightness = Math.Clamp((x - 0.19) / 0.62, 0.05, 1);
+        else if (y is >= 0.44 and <= 0.52)
+            Volume = Math.Clamp((x - 0.19) / 0.62, 0, 1);
+        else
+            return;
+
+        Revision++;
+        SaveSystemSettings();
+        AddEvent("system.media.changed", "Brightness or volume changed", Revision);
+        SceneInvalidated?.Invoke();
+    }
+
     private void ToggleControlCenterSetting(double x, double y)
     {
         if (PreviewOSSystemCompositor.TryHitControlCenterToggle(x, y, out var control))
@@ -658,17 +677,8 @@ internal sealed class PreviewOSRuntime
             return;
         }
 
-        if (y is >= 0.35 and <= 0.43)
-            Brightness = Math.Clamp((x - 0.19) / 0.62, 0.05, 1);
-        else if (y is >= 0.44 and <= 0.52)
-            Volume = Math.Clamp((x - 0.19) / 0.62, 0, 1);
-        else
-            return;
-
-        Revision++;
-        SaveSystemSettings();
-        AddEvent("system.media.changed", "Brightness or volume changed", Revision);
-        SceneInvalidated?.Invoke();
+        if (IsControlCenterSlider(y))
+            UpdateControlCenterSlider(x, y);
     }
 
     private void HandleSettingsDetailTap(double x, double y)
@@ -761,6 +771,30 @@ internal sealed class PreviewOSRuntime
             ? $"{input.Phase}: {point}"
             : $"{input.Gesture}: {point}";
         AddEvent("input." + input.Phase.ToString().ToLowerInvariant(), message, Revision);
+
+        if (DisplayMode == PreviewOSDisplayMode.ControlCenter)
+        {
+            if (input.Phase == PreviewOSPointerPhase.Began &&
+                IsControlCenterSlider(input.NormalizedY))
+            {
+                ControlCenterSliderActive = true;
+                UpdateControlCenterSlider(input.NormalizedX, input.NormalizedY);
+            }
+            else if (input.Phase == PreviewOSPointerPhase.Moved && ControlCenterSliderActive)
+            {
+                UpdateControlCenterSlider(input.NormalizedX, input.NormalizedY);
+            }
+            else if (input.Phase == PreviewOSPointerPhase.Ended && ControlCenterSliderActive)
+            {
+                UpdateControlCenterSlider(input.NormalizedX, input.NormalizedY);
+                ControlCenterSliderActive = false;
+                return;
+            }
+            else if (input.Phase == PreviewOSPointerPhase.Cancelled)
+            {
+                ControlCenterSliderActive = false;
+            }
+        }
 
         var tabBarTopForPointer = (Device.HeightPoints - Device.SafeArea.Bottom -
             PreviewOSSystemCompositor.TabBarHeight) / Device.HeightPoints;
