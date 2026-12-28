@@ -1132,13 +1132,14 @@ Check(previewOSSystem.Input.PointerUp(26, 0.68 * 402, 0.55 * 874, volumeTapTime.
     "PreviewOS completes a volume slider tap");
 Check(previewOSSystem.Volume > initialVolume,
     "Control Center volume updates from the selected track position");
+var bluetoothBeforeTileTap = previewOSSystem.BluetoothEnabled;
 var bluetoothToggleTime = volumeTapTime.AddSeconds(1);
 Check(previewOSSystem.Input.PointerDown(27, 0.75 * 402, 0.145 * 874, 402, 874, bluetoothToggleTime),
     "PreviewOS accepts a Bluetooth tile tap");
 Check(previewOSSystem.Input.PointerUp(27, 0.75 * 402, 0.145 * 874, bluetoothToggleTime.AddMilliseconds(80)),
     "PreviewOS completes a Bluetooth tile tap");
-Check(!previewOSSystem.BluetoothEnabled,
-    "Control Center toggles Bluetooth independently");
+Check(previewOSSystem.BluetoothEnabled != bluetoothBeforeTileTap,
+    "Control Center toggles Bluetooth independently of Wi-Fi and other controls");
 var flashlightBefore = previewOSSystem.FlashlightEnabled;
 var flashlightTapTime = bluetoothToggleTime.AddSeconds(1);
 Check(previewOSSystem.Input.PointerDown(39, 0.25 * 402, 0.355 * 874, 402, 874, flashlightTapTime),
