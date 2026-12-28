@@ -276,8 +276,10 @@ internal sealed class PreviewOSRuntime
         {
             "settings" => "settings", "clock" => "clock", "calculator" => "calculator",
             "notes" => "notes", "photos" => "photos", "music" => "music",
-            "safari" => "safari", "camera" => "camera", _ => "settings"
+            "safari" => "safari", "camera" => "camera", "calendar" => "calendar",
+            "files" => "files", _ => string.Empty
         };
+        if (string.IsNullOrEmpty(appId)) return false;
         _appLifecycle.Launch(appId);
         DisplayMode = PreviewOSDisplayMode.SystemApp;
         AddEvent("system.app.opened", $"Opened {ActiveSystemAppName}", Revision);
@@ -289,6 +291,7 @@ internal sealed class PreviewOSRuntime
     {
         if (State != PreviewOSRuntimeState.Running || DisplayMode == PreviewOSDisplayMode.HomeScreen)
             return false;
+        _appLifecycle.ReturnHome();
         DisplayMode = PreviewOSDisplayMode.HomeScreen;
         AddEvent("system.home", "Returned to the PreviewOS home screen", Revision);
         SceneInvalidated?.Invoke();
@@ -306,13 +309,54 @@ internal sealed class PreviewOSRuntime
         return true;
     }
 
+    public bool ActivateAppSession(long sessionId)
+    {
+        if (State != PreviewOSRuntimeState.Running || !_appLifecycle.Activate(sessionId))
+            return false;
+        var session = _appLifecycle.Foreground!;
+        ActiveSystemAppName = session.Definition.DisplayName;
+        DisplayMode = session.Definition.Id == "preview-studio"
+            ? PreviewOSDisplayMode.App : PreviewOSDisplayMode.SystemApp;
+        AddEvent("app.foreground", $"Activated {session.Definition.DisplayName}", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool CloseAppSession(long sessionId)
+    {
+        if (State != PreviewOSRuntimeState.Running || !_appLifecycle.Close(sessionId))
+            return false;
+        if (_appLifecycle.Foreground is null)
+        {
+            var recent = _appLifecycle.MostRecentlyActivated();
+            if (recent is not null) _appLifecycle.Activate(recent.SessionId);
+        }
+        var foreground = _appLifecycle.Foreground;
+        if (foreground is null)
+            DisplayMode = PreviewOSDisplayMode.HomeScreen;
+        else
+        {
+            ActiveSystemAppName = foreground.Definition.DisplayName;
+            DisplayMode = foreground.Definition.Id == "preview-studio"
+                ? PreviewOSDisplayMode.App : PreviewOSDisplayMode.SystemApp;
+        }
+        AddEvent("app.closed", $"Closed session {sessionId}", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
     public bool DismissSystemOverlay()
     {
         if (State != PreviewOSRuntimeState.Running ||
             DisplayMode is not (PreviewOSDisplayMode.ControlCenter or
                 PreviewOSDisplayMode.NotificationCenter or PreviewOSDisplayMode.AppSwitcher))
             return false;
-        DisplayMode = PreviewOSDisplayMode.App;
+        var foreground = _appLifecycle.Foreground;
+        DisplayMode = foreground is null
+            ? PreviewOSDisplayMode.HomeScreen
+            : foreground.Definition.Id == "preview-studio"
+                ? PreviewOSDisplayMode.App : PreviewOSDisplayMode.SystemApp;
+        if (foreground is not null) ActiveSystemAppName = foreground.Definition.DisplayName;
         AddEvent("system.overlay.closed", "Returned to the foreground app", Revision);
         SceneInvalidated?.Invoke();
         return true;
@@ -484,8 +528,13 @@ internal sealed class PreviewOSRuntime
         }
         else if (DisplayMode == PreviewOSDisplayMode.AppSwitcher)
         {
-            if (isTap && input.NormalizedY is >= 0.16 and <= 0.82)
-                LaunchPreview();
+            if (isTap && PreviewOSSystemCompositor.TryHitAppSwitcherTarget(
+                    input.NormalizedX, input.NormalizedY, AppSessions,
+                    out var sessionId, out var closeSession))
+            {
+                if (closeSession) CloseAppSession(sessionId);
+                else ActivateAppSession(sessionId);
+            }
             else if (isSwipe && input.DeltaY >= 0.08)
                 ReturnHome();
         }
