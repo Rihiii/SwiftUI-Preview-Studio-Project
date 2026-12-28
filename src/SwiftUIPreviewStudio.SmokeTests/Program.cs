@@ -1071,16 +1071,16 @@ Check(previewOSSystem.Input.PointerUp(23, 0.25 * 402, 0.145 * 874, systemInputTi
 Check(!previewOSSystem.WifiEnabled,
     "Control Center tap toggles Wi-Fi state through the runtime");
 var initialBrightness = previewOSSystem.Brightness;
-Check(previewOSSystem.Input.PointerDown(25, 0.8 * 402, 0.39 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
+Check(previewOSSystem.Input.PointerDown(25, 0.32 * 402, 0.55 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
     "PreviewOS accepts a brightness slider tap");
-Check(previewOSSystem.Input.PointerUp(25, 0.8 * 402, 0.39 * 874, systemInputTime.AddMilliseconds(3310)),
+Check(previewOSSystem.Input.PointerUp(25, 0.32 * 402, 0.55 * 874, systemInputTime.AddMilliseconds(3310)),
     "PreviewOS completes a brightness slider tap");
 Check(previewOSSystem.Brightness > initialBrightness,
     "Control Center brightness updates from the selected track position");
 var initialVolume = previewOSSystem.Volume;
-Check(previewOSSystem.Input.PointerDown(26, 0.75 * 402, 0.46 * 874, 402, 874, systemInputTime.AddSeconds(3.4)),
+Check(previewOSSystem.Input.PointerDown(26, 0.68 * 402, 0.55 * 874, 402, 874, systemInputTime.AddSeconds(3.4)),
     "PreviewOS accepts a volume slider tap");
-Check(previewOSSystem.Input.PointerUp(26, 0.75 * 402, 0.46 * 874, systemInputTime.AddMilliseconds(3510)),
+Check(previewOSSystem.Input.PointerUp(26, 0.68 * 402, 0.55 * 874, systemInputTime.AddMilliseconds(3510)),
     "PreviewOS completes a volume slider tap");
 Check(previewOSSystem.Volume > initialVolume,
     "Control Center volume updates from the selected track position");
