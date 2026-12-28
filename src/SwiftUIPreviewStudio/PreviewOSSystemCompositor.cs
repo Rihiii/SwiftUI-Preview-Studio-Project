@@ -342,17 +342,51 @@ internal sealed class PreviewOSSystemCompositor
         DrawingContext dc, double width, double height, PreviewOSRuntime runtime, double scale)
     {
         var tabs = runtime.Root!.Children;
+        if (tabs.Count == 0) return;
+
         var bottomInset = runtime.Device.SafeArea.Bottom * scale;
         var barHeight = TabBarHeight * scale;
-        var bar = new Rect(0, height - bottomInset - barHeight, width, barHeight);
-        dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(238, 250, 250, 252)), null, bar);
-        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(45, 40, 45, 55)), 1),
-            new Point(0, bar.Top), new Point(width, bar.Top));
+        var horizontalInset = 16 * scale;
+        var bar = new Rect(horizontalInset, height - bottomInset - barHeight - 7 * scale,
+            width - horizontalInset * 2, barHeight);
+        var radius = barHeight / 2;
 
+        // Dark, translucent optical-glass base from the supplied iOS reference.
+        dc.DrawRoundedRectangle(
+            new SolidColorBrush(Color.FromArgb(72, 0, 0, 0)), null,
+            new Rect(bar.X, bar.Y + 3 * scale, bar.Width, bar.Height),
+            radius, radius);
+        var glassStops = new GradientStopCollection
+        {
+            new(Color.FromArgb(188, 42, 45, 57), 0),
+            new(Color.FromArgb(218, 16, 18, 27), 0.48),
+            new(Color.FromArgb(204, 29, 31, 43), 1)
+        };
+        dc.DrawRoundedRectangle(
+            new LinearGradientBrush(glassStops, new Point(0, 0), new Point(0, 1)),
+            new Pen(new SolidColorBrush(Color.FromArgb(112, 255, 255, 255)), 0.85 * scale),
+            bar, radius, radius);
+
+        var topSheen = new Rect(bar.X + 2 * scale, bar.Y + 1 * scale,
+            Math.Max(0, bar.Width - 4 * scale), bar.Height * 0.38);
+        dc.DrawRoundedRectangle(
+            new LinearGradientBrush(Color.FromArgb(52, 255, 255, 255),
+                Color.FromArgb(0, 255, 255, 255), 90),
+            null, topSheen, radius, radius);
+        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(105, 255, 255, 255)),
+                0.7 * scale),
+            new Point(bar.X + radius, bar.Y + 1 * scale),
+            new Point(bar.Right - radius, bar.Y + 1 * scale));
+        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(42, 255, 255, 255)),
+                0.7 * scale),
+            new Point(bar.X + radius, bar.Bottom - 1 * scale),
+            new Point(bar.Right - radius, bar.Bottom - 1 * scale));
+
+        var cellWidth = bar.Width / tabs.Count;
         for (var i = 0; i < tabs.Count; i++)
         {
             var selected = i == runtime.SelectedTabIndex;
-            var cell = new Rect(i * width / tabs.Count, bar.Top, width / tabs.Count, bar.Height);
+            var cell = new Rect(bar.X + i * cellWidth, bar.Y, cellWidth, bar.Height);
             var icon = tabs[i].IconName switch
             {
                 "house" or "house.fill" => "⌂",
@@ -361,20 +395,52 @@ internal sealed class PreviewOSSystemCompositor
                 "star" or "star.fill" => "★",
                 "person" or "person.fill" => "●",
                 "magnifyingglass" => "⌕",
+                "bookmark" or "bookmark.fill" => "▣",
+                "bell" or "bell.fill" => "♢",
                 _ => "●"
             };
-            var color = selected ? Color.FromRgb(0, 122, 255) : Color.FromRgb(110, 116, 126);
-            DrawText(dc, icon, new Rect(cell.X, cell.Y + 5 * scale, cell.Width, 22 * scale),
-                color, 18 * scale, true, TextAlignment.Center);
-            DrawText(dc, string.IsNullOrWhiteSpace(tabs[i].TabTitle) ? $"Tab {i + 1}" : tabs[i].TabTitle,
-                new Rect(cell.X + 2 * scale, cell.Y + 30 * scale, cell.Width - 4 * scale, 16 * scale),
-                color, 9 * scale, selected, TextAlignment.Center);
+            var foreground = selected
+                ? Color.FromRgb(116, 178, 255)
+                : Color.FromArgb(238, 247, 249, 255);
+            DrawText(dc, icon,
+                new Rect(cell.X, cell.Y + 5 * scale, cell.Width, 23 * scale),
+                foreground, 20 * scale, true, TextAlignment.Center);
+            DrawText(dc,
+                string.IsNullOrWhiteSpace(tabs[i].TabTitle) ? $"Tab {i + 1}" : tabs[i].TabTitle,
+                new Rect(cell.X + 2 * scale, cell.Y + 31 * scale,
+                    cell.Width - 4 * scale, 14 * scale),
+                selected ? Color.FromRgb(150, 195, 255) : Color.FromArgb(226, 255, 255, 255),
+                9 * scale, selected, TextAlignment.Center);
         }
 
-        if (runtime.TabBarLensActive && tabs.Count > 0)
+        if (runtime.TabBarLensActive)
         {
             var lensIndex = Math.Clamp((int)(runtime.TabBarLensX * tabs.Count), 0, tabs.Count - 1);
-            var lensIcon = tabs[lensIndex].IconName switch
+            var centerX = bar.X + Math.Clamp(runtime.TabBarLensX * bar.Width,
+                cellWidth / 2, bar.Width - cellWidth / 2);
+            var lensWidth = Math.Min(cellWidth + 5 * scale, bar.Width / tabs.Count + 8 * scale);
+            var lensRect = new Rect(centerX - lensWidth / 2, bar.Y + 3 * scale,
+                lensWidth, bar.Height - 6 * scale);
+            var lensStops = new GradientStopCollection
+            {
+                new(Color.FromArgb(94, 255, 255, 255), 0),
+                new(Color.FromArgb(44, 170, 204, 255), 0.52),
+                new(Color.FromArgb(70, 255, 255, 255), 1)
+            };
+            dc.DrawRoundedRectangle(
+                new LinearGradientBrush(lensStops, new Point(0, 0), new Point(0, 1)),
+                new Pen(new SolidColorBrush(Color.FromArgb(166, 255, 255, 255)),
+                    0.9 * scale),
+                lensRect, lensRect.Height / 2, lensRect.Height / 2);
+            dc.DrawRoundedRectangle(
+                new LinearGradientBrush(Color.FromArgb(48, 255, 255, 255),
+                    Color.FromArgb(0, 255, 255, 255), 90),
+                null,
+                new Rect(lensRect.X + 2 * scale, lensRect.Y + 1 * scale,
+                    Math.Max(1, lensRect.Width - 4 * scale), lensRect.Height * 0.45),
+                lensRect.Height / 2, lensRect.Height / 2);
+
+            var icon = tabs[lensIndex].IconName switch
             {
                 "house" or "house.fill" => "⌂",
                 "gear" or "gearshape" => "⚙",
@@ -382,18 +448,20 @@ internal sealed class PreviewOSSystemCompositor
                 "star" or "star.fill" => "★",
                 "person" or "person.fill" => "●",
                 "magnifyingglass" => "⌕",
+                "bookmark" or "bookmark.fill" => "▣",
+                "bell" or "bell.fill" => "♢",
                 _ => "●"
             };
-            var centerX = Math.Clamp(runtime.TabBarLensX * width, 31 * scale, width - 31 * scale);
-            var centerY = bar.Top + 4 * scale;
-            var lensRect = new Rect(centerX - 27 * scale, centerY - 32 * scale,
-                54 * scale, 54 * scale);
-            PreviewOSLiquidGlass.DrawPanel(dc, lensRect, 25 * scale, 1.5);
-            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(48, 255, 255, 255)), null,
-                new Point(centerX, centerY - 5 * scale), 23 * scale, 23 * scale);
-            DrawText(dc, lensIcon, new Rect(lensRect.X, lensRect.Y + 3 * scale,
-                lensRect.Width, 38 * scale), Color.FromRgb(0, 122, 255),
-                31 * scale, true, TextAlignment.Center);
+            DrawText(dc, icon,
+                new Rect(lensRect.X, lensRect.Y + 2 * scale,
+                    lensRect.Width, 28 * scale),
+                Color.FromRgb(158, 203, 255), 24 * scale, true, TextAlignment.Center);
+            DrawText(dc,
+                string.IsNullOrWhiteSpace(tabs[lensIndex].TabTitle)
+                    ? $"Tab {lensIndex + 1}" : tabs[lensIndex].TabTitle,
+                new Rect(lensRect.X + 1 * scale, lensRect.Y + 31 * scale,
+                    lensRect.Width - 2 * scale, 12 * scale),
+                Color.FromRgb(191, 220, 255), 8.5 * scale, true, TextAlignment.Center);
         }
     }
 
