@@ -714,6 +714,14 @@ appStateRuntime.Start();
 Check(appStateRuntime.ShowHomeScreen(), "PreviewOS opens its Home screen");
 Check(appStateRuntime.ChangeHomeScreenPage(1) && appStateRuntime.HomeScreenPage == 1,
     "Home screen supports a second app page");
+Check(appStateRuntime.BeginHomeScreenEditing(0) && appStateRuntime.HomeScreenEditing,
+    "long press enters Home Screen icon editing mode");
+var originalHomeOrder = appStateRuntime.CurrentHomeScreenApps.ToArray();
+Check(appStateRuntime.MoveHomeScreenApp(0, 1) &&
+      appStateRuntime.CurrentHomeScreenApps[1] == originalHomeOrder[0],
+    "Home Screen icons can be reordered within the active page");
+Check(appStateRuntime.EndHomeScreenEditing() && !appStateRuntime.HomeScreenEditing,
+    "Home Screen editing mode exits cleanly");
 Check(PreviewOSSystemCompositor.TryHitHomeSystemApp(0.12, 0.35, 1, out var pageOneApp) &&
       pageOneApp == "Clock", "second Home page hit testing launches the Clock icon");
 Check(appStateRuntime.ToggleDynamicIsland() && appStateRuntime.DynamicIslandExpanded,
