@@ -817,13 +817,16 @@ internal sealed class PreviewOSRuntime
                 BeginHomeScreenEditing(editSlot);
             else if (isTap && HomeScreenEditing)
                 EndHomeScreenEditing();
-            else if (isTap &&
-                     PreviewOSSystemCompositor.IsPreviewLaunchTarget(
+            else if (isTap && PreviewOSSystemCompositor.TryHitHomeScreenSlot(
+                         input.NormalizedX, input.NormalizedY, out var appSlot))
+            {
+                var appName = CurrentHomeScreenApps[appSlot];
+                if (appName == "Preview") LaunchPreview();
+                else LaunchSystemApp(appName);
+            }
+            else if (isTap && PreviewOSSystemCompositor.IsPreviewLaunchTarget(
                          input.NormalizedX, input.NormalizedY))
                 LaunchPreview();
-            else if (isTap && PreviewOSSystemCompositor.TryHitHomeSystemApp(
-                         input.NormalizedX, input.NormalizedY, HomeScreenPage, out var appName))
-                LaunchSystemApp(appName);
         }
         else if (DisplayMode == PreviewOSDisplayMode.ControlCenter)
         {
