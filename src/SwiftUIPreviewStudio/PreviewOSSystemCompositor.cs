@@ -120,9 +120,6 @@ internal sealed class PreviewOSSystemCompositor
 
         var panel = new Rect(12 * scale, 12 * scale,
             width - 24 * scale, height - 24 * scale);
-        var panelBrush = new LinearGradientBrush(
-            Color.FromArgb(232, 47, 58, 79),
-            Color.FromArgb(224, 27, 37, 58), 90);
         PreviewOSLiquidGlass.DrawPanel(dc, panel, 28 * scale, 1.4);
 
         DrawText(dc, "Control Center", new Rect(panel.X + 19 * scale,
@@ -147,16 +144,57 @@ internal sealed class PreviewOSSystemCompositor
             startY + tileHeight + gap, tileWidth, tileHeight),
             "Focus", "☾", runtime.FocusEnabled, scale);
 
-        var sliderY = startY + tileHeight * 2 + gap * 2 + 24 * scale;
-        DrawSliderTile(dc, new Rect(startX, sliderY, panel.Width - 38 * scale, 54 * scale),
+        var sliderTop = startY + tileHeight * 2 + gap * 2 + 20 * scale;
+        var sliderHeight = Math.Max(250 * scale, panel.Bottom - sliderTop - 62 * scale);
+        var sliderWidth = (panel.Width - 3 * gap - 38 * scale) / 2;
+        DrawVerticalSliderTile(dc, new Rect(startX, sliderTop, sliderWidth, sliderHeight),
             "Brightness", runtime.Brightness, scale, "☼");
-        DrawSliderTile(dc, new Rect(startX, sliderY + 64 * scale,
-            panel.Width - 38 * scale, 54 * scale),
-            "Volume", runtime.Volume, scale, "◖");
+        DrawVerticalSliderTile(dc, new Rect(startX + sliderWidth + gap, sliderTop,
+            sliderWidth, sliderHeight), "Volume", runtime.Volume, scale, "◖");
 
         DrawText(dc, "Swipe up to return to Preview", new Rect(panel.X + 18 * scale,
             panel.Bottom - 35 * scale, panel.Width - 36 * scale, 18 * scale),
             Color.FromRgb(205, 213, 229), 10 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawVerticalSliderTile(
+        DrawingContext dc, Rect rect, string title, double value, double scale, string glyph)
+    {
+        dc.DrawRoundedRectangle(
+            new LinearGradientBrush(Color.FromArgb(108, 255, 255, 255),
+                Color.FromArgb(43, 255, 255, 255), 90),
+            new Pen(new SolidColorBrush(Color.FromArgb(65, 255, 255, 255)), 0.8 * scale),
+            rect, 23 * scale, 23 * scale);
+
+        DrawText(dc, glyph, new Rect(rect.X, rect.Y + 15 * scale,
+            rect.Width, 30 * scale), Colors.White, 22 * scale, true, TextAlignment.Center);
+        DrawText(dc, title, new Rect(rect.X + 5 * scale, rect.Y + 49 * scale,
+            rect.Width - 10 * scale, 19 * scale), Colors.White, 10 * scale,
+            true, TextAlignment.Center);
+
+        var trackWidth = 42 * scale;
+        var trackHeight = Math.Max(120 * scale, rect.Height - 105 * scale);
+        var track = new Rect(rect.X + (rect.Width - trackWidth) / 2,
+            rect.Y + 78 * scale, trackWidth, trackHeight);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(85, 12, 18, 30)),
+            null, track, trackWidth / 2, trackWidth / 2);
+
+        var normalized = Math.Clamp(value, 0, 1);
+        var fillHeight = track.Height * normalized;
+        var fill = new Rect(track.X, track.Bottom - fillHeight, track.Width, fillHeight);
+        dc.DrawRoundedRectangle(
+            new LinearGradientBrush(Color.FromRgb(255, 255, 255),
+                Color.FromRgb(177, 211, 255), 90),
+            null, fill, trackWidth / 2, trackWidth / 2);
+
+        var thumbY = track.Bottom - track.Height * normalized;
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(230, 255, 255, 255)),
+            new Pen(new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)), 1 * scale),
+            new Point(track.X + track.Width / 2, thumbY),
+            6 * scale, 6 * scale);
+        DrawText(dc, $"{normalized:P0}", new Rect(rect.X, rect.Bottom - 27 * scale,
+            rect.Width, 17 * scale), Color.FromRgb(221, 230, 244),
+            10 * scale, true, TextAlignment.Center);
     }
 
     public void DrawSystemChrome(
