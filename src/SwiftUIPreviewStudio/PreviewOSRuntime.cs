@@ -79,6 +79,7 @@ internal sealed class PreviewOSRuntime
     public bool AirplaneModeEnabled { get; private set; }
     public bool FocusEnabled { get; private set; }
     public bool FlashlightEnabled { get; private set; }
+    public bool NotificationsEnabled { get; private set; } = true;
     public int BatteryPercent { get; private set; } = 86;
     public string ActiveSystemAppName { get; private set; } = "Settings";
     public double Brightness { get; private set; } = 0.82;
@@ -345,6 +346,52 @@ internal sealed class PreviewOSRuntime
         SceneInvalidated?.Invoke();
     }
 
+    private void HandleSettingsRow(string setting)
+    {
+        switch (setting)
+        {
+            case "wifi":
+                WifiEnabled = !WifiEnabled;
+                if (WifiEnabled) AirplaneModeEnabled = false;
+                break;
+            case "bluetooth":
+                BluetoothEnabled = !BluetoothEnabled;
+                break;
+            case "airplane":
+                AirplaneModeEnabled = !AirplaneModeEnabled;
+                if (AirplaneModeEnabled) WifiEnabled = false;
+                break;
+            case "focus":
+                FocusEnabled = !FocusEnabled;
+                break;
+            case "notifications":
+                NotificationsEnabled = !NotificationsEnabled;
+                break;
+            case "display":
+                ActiveSystemAppName = "Display & Brightness";
+                AddEvent("settings.navigation", "Opened Display & Brightness", Revision);
+                SceneInvalidated?.Invoke();
+                return;
+            case "general":
+                ActiveSystemAppName = "General";
+                AddEvent("settings.navigation", "Opened General", Revision);
+                SceneInvalidated?.Invoke();
+                return;
+            case "cellular":
+                AddEvent("settings.info", "Cellular settings are not connected to a carrier", Revision);
+                break;
+            case "battery":
+                AddEvent("settings.info", $"Battery level: {BatteryPercent}%", Revision);
+                break;
+            default:
+                return;
+        }
+
+        Revision++;
+        AddEvent("settings.changed", $"Settings row changed: {setting}", Revision);
+        SceneInvalidated?.Invoke();
+    }
+
     private void OnInputRouted(PreviewOSInputEvent input)
     {
         if (State != PreviewOSRuntimeState.Running) return;
@@ -434,6 +481,11 @@ internal sealed class PreviewOSRuntime
         {
             if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
                 ReturnHome();
+            else if (isTap && ActiveSystemAppName == "Settings" &&
+                     PreviewOSSystemCompositor.TryHitSettingsRow(input.NormalizedY, out var setting))
+            {
+                HandleSettingsRow(setting);
+            }
             else if (isTap && PreviewOSSystemCompositor.TryHitSystemAppAction(
                          input.NormalizedY, out var action))
             {
