@@ -260,6 +260,13 @@ public sealed class PreviewOSSurface : FrameworkElement
     protected override void OnTextInput(TextCompositionEventArgs e)
     {
         base.OnTextInput(e);
+        if (_runtime?.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+            _runtime.ActiveSystemAppName == "Notes")
+        {
+            if (!string.IsNullOrEmpty(e.Text)) _runtime.AppendNoteText(e.Text);
+            e.Handled = true;
+            return;
+        }
         if (_runtime?.DisplayMode != PreviewOSDisplayMode.App ||
             _focusedInput?.BindingKey is not string key ||
             _focusedInput.Type is not ("TextField" or "SecureField" or "TextEditor") ||
@@ -275,6 +282,13 @@ public sealed class PreviewOSSurface : FrameworkElement
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (_runtime?.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+            _runtime.ActiveSystemAppName == "Notes")
+        {
+            if (e.Key == Key.Back) _runtime.HandleNoteKey("Back");
+            else if (e.Key == Key.Enter) _runtime.HandleNoteKey("Enter");
+            return;
+        }
         if (_runtime?.DisplayMode != PreviewOSDisplayMode.App ||
             _focusedInput?.BindingKey is not string key ||
             _focusedInput.Type is not ("TextField" or "SecureField" or "TextEditor"))
