@@ -746,7 +746,7 @@ internal sealed class PreviewOSRuntime
             return;
         }
 
-        if (y is >= 0.36 and <= 0.54 && ControlCenterDetail is "wifi" or "bluetooth")
+        if (y is >= 0.36 and <= 0.54 && (ControlCenterDetail is "wifi" or "bluetooth"))
         {
             ToggleControlCenterSetting(ControlCenterDetail);
             return;
