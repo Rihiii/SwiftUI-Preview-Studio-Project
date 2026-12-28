@@ -659,6 +659,24 @@ finally
 
 
 // App-session lifecycle and live App Switcher hit targets.
+// Independent PreviewOS runtime: scene lifecycle, state bridge, layout and input.
+var previewOSSource = """
+import SwiftUI
+struct ContentView: View {
+    @State private var count = 0
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Count: \(count)")
+            Button("Add") {
+                count += 1
+            }
+            Spacer()
+        }
+    }
+}
+""";
+var previewOSRoot = new SwiftParser(previewOSSource).Parse();
+
 var sessionRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
 sessionRuntime.LoadScene(previewOSRoot);
 sessionRuntime.Start();
@@ -922,24 +940,7 @@ Check(stepperNode.Type == "Stepper" && stepperNode.BindingKey == "quantity", "St
 Check(stepperNode.MinimumValue == 1 && stepperNode.MaximumValue == 5, "Stepper lower and upper limits are parsed");
 
 
-// Independent PreviewOS runtime: scene lifecycle, state bridge, layout and input.
-var previewOSSource = """
-import SwiftUI
-struct ContentView: View {
-    @State private var count = 0
-    var body: some View {
-        VStack(spacing: 12) {
-            Text("Count: \(count)")
-            Button("Add") {
-                count += 1
-            }
-            Spacer()
-        }
-    }
-}
-""";
-var previewOSRoot = new SwiftParser(previewOSSource).Parse();
-var previewOSStack = previewOSRoot.Children[0];
+
 var previewOSButton = previewOSStack.Children.Single(node => node.Type == "Button");
 var previewOS = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
 Check(previewOS.State == PreviewOSRuntimeState.Stopped, "PreviewOS starts in stopped lifecycle state");
