@@ -70,6 +70,7 @@ struct ContentView: View {
     public MainWindow()
     {
         InitializeComponent();
+        PreviewOSSystemOverlay.Bind(_previewRuntime.System);
 
         _previewRuntime.StatusChanged += status =>
         {
