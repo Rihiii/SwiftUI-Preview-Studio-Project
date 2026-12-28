@@ -828,3 +828,65 @@ var stepperRoot = new SwiftParser(stepperSample).Parse();
 var stepperNode = stepperRoot.Children[0];
 Check(stepperNode.Type == "Stepper" && stepperNode.BindingKey == "quantity", "Stepper state binding is parsed");
 Check(stepperNode.MinimumValue == 1 && stepperNode.MaximumValue == 5, "Stepper lower and upper limits are parsed");
+
+
+// Independent PreviewOS runtime: scene lifecycle, state bridge, layout and input.
+var previewOSSource = """
+import SwiftUI
+struct ContentView: View {
+    @State private var count = 0
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Count: \(count)")
+            Button("Add") {
+                count += 1
+            }
+            Spacer()
+        }
+    }
+}
+""";
+var previewOSRoot = new SwiftParser(previewOSSource).Parse();
+var previewOSStack = previewOSRoot.Children[0];
+var previewOSButton = previewOSStack.Children.Single(node => node.Type == "Button");
+var previewOS = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOS.State == PreviewOSRuntimeState.Stopped, "PreviewOS starts in stopped lifecycle state");
+Check(previewOS.Device.Name == "iPhone 17 Pro" && previewOS.Device.Scale == 3, "PreviewOS device profile is available");
+previewOS.LoadScene(previewOSRoot);
+Check(previewOS.State == PreviewOSRuntimeState.Booting, "loading a scene enters booting state");
+previewOS.Start();
+Check(previewOS.State == PreviewOSRuntimeState.Running, "PreviewOS transitions to running");
+Check(previewOS.LastLayout is not null && previewOS.LastLayout.NodeCount >= 4, "PreviewOS creates an independent layout snapshot");
+Check(previewOS.LastLayout!.SafeAreaFrame.Y == 62, "PreviewOS applies the device top safe area");
+Check(previewOS.LastLayout.SafeAreaFrame.Height == 778, "PreviewOS applies the device bottom safe area");
+Check(previewOS.InvokeAction(previewOSButton), "PreviewOS routes button action into restricted state evaluator");
+Check(previewOSButton.StateStore?.TryGet("count", out var previewOSCount) == true &&
+      Convert.ToInt32(previewOSCount) == 1, "PreviewOS action updates @State without executing arbitrary Swift");
+Check(previewOS.SetBinding(previewOSButton.StateStore, "count", 9), "PreviewOS accepts state binding updates while running");
+Check(previewOSButton.StateStore?.TryGet("count", out previewOSCount) == true &&
+      Convert.ToInt32(previewOSCount) == 9, "PreviewOS binding bridge stores the new value");
+previewOS.Pause();
+Check(previewOS.State == PreviewOSRuntimeState.Paused, "PreviewOS can pause");
+Check(!previewOS.InvokeAction(previewOSButton), "paused PreviewOS rejects app actions");
+previewOS.Resume();
+Check(previewOS.State == PreviewOSRuntimeState.Running, "PreviewOS can resume");
+Check(previewOS.Events.Count >= 6, "PreviewOS keeps a bounded runtime event log");
+previewOS.Stop();
+Check(previewOS.State == PreviewOSRuntimeState.Stopped && previewOS.Root is null, "PreviewOS cleanly detaches a scene");
+
+var previewOSInput = new PreviewOSInputRouter();
+var previewOSInputEvents = new List<PreviewOSInputEvent>();
+previewOSInput.Routed += previewOSInputEvents.Add;
+var previewOSInputStart = DateTimeOffset.Parse("2026-12-28T09:00:00+09:00");
+Check(previewOSInput.PointerDown(1, 100, 200, 402, 874, previewOSInputStart), "PreviewOS accepts a normalized pointer-down");
+Check(previewOSInput.PointerUp(1, 100, 200, previewOSInputStart.AddMilliseconds(120)), "PreviewOS accepts pointer-up");
+Check(previewOSInputEvents.Last().Gesture == PreviewOSGesture.Tap, "PreviewOS recognizes a tap gesture");
+Check(Math.Abs(previewOSInputEvents.Last().NormalizedX - (100d / 402d)) < 0.0001, "PreviewOS maps host coordinates to device-relative points");
+Check(previewOSInput.PointerDown(2, 20, 20, 402, 874, previewOSInputStart), "PreviewOS starts a second pointer stream");
+Check(previewOSInput.PointerUp(2, 200, 20, previewOSInputStart.AddMilliseconds(180)), "PreviewOS ends a swipe pointer stream");
+Check(previewOSInputEvents.Last().Gesture == PreviewOSGesture.Swipe, "PreviewOS recognizes a swipe gesture");
+Check(previewOSInput.PointerDown(3, 50, 50, 402, 874, previewOSInputStart), "PreviewOS starts a long-press pointer stream");
+Check(previewOSInput.PointerUp(3, 50, 50, previewOSInputStart.AddMilliseconds(700)), "PreviewOS ends a long-press pointer stream");
+Check(previewOSInputEvents.Last().Gesture == PreviewOSGesture.LongPress, "PreviewOS recognizes a long press");
+Check(!previewOSInput.PointerDown(4, 0, 0, 0, 874, previewOSInputStart), "PreviewOS rejects invalid device dimensions");
+Check(previewOSInput.PointerCancel(99, previewOSInputStart) == false, "PreviewOS ignores cancellation for an unknown pointer");
