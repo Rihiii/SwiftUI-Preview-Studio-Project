@@ -314,6 +314,7 @@
          </Border>
          <Border x:Name="HomeIndicatorContainer" Grid.Row="3" Background="#FFFFFF" HorizontalAlignment="Center"
           VerticalAlignment="Center" Width="108" Height="4" CornerRadius="3" Margin="0,0,0,5"/>
+         <local:PreviewOSSystemOverlay x:Name="PreviewOSSystemOverlay" Grid.RowSpan="4" Panel.ZIndex="20"/>
         </Grid>
        </Border>
       </Border>
