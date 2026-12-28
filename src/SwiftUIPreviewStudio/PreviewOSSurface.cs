@@ -62,10 +62,8 @@ public sealed class PreviewOSSurface : FrameworkElement
         drawingContext.DrawRectangle(Background ?? Brushes.White, null, bounds);
         if (ActualWidth <= 0 || ActualHeight <= 0) return;
 
-        var safe = _snapshot?.SafeAreaFrame;
-        var logicalWidth = safe?.Width ?? _runtime?.Device.WidthPoints ?? 402;
-        var logicalHeight = safe?.Height ?? (_runtime is null ? 778 :
-            _runtime.Device.HeightPoints - _runtime.Device.SafeArea.Top - _runtime.Device.SafeArea.Bottom);
+        var logicalWidth = _runtime?.Device.WidthPoints ?? 402;
+        var logicalHeight = _runtime?.Device.HeightPoints ?? 874;
         _scaleX = ActualWidth / Math.Max(1, logicalWidth);
         _scaleY = ActualHeight / Math.Max(1, logicalHeight);
         drawingContext.PushClip(new RectangleGeometry(bounds));
@@ -78,9 +76,13 @@ public sealed class PreviewOSSurface : FrameworkElement
         {
             if (_snapshot is not null)
                 RenderNode(drawingContext, _snapshot.Root, null);
-            if (_runtime?.DisplayMode == PreviewOSDisplayMode.ControlCenter)
+            if (_runtime?.DisplayMode == PreviewOSDisplayMode.ControlCenter && _runtime is not null)
                 _systemCompositor.DrawControlCenter(drawingContext, ActualWidth, ActualHeight, _runtime);
         }
+
+        if (_runtime is not null)
+            _systemCompositor.DrawSystemChrome(
+                drawingContext, ActualWidth, ActualHeight, _runtime, PrefersLightContent);
 
         drawingContext.Pop();
     }
@@ -130,8 +132,8 @@ public sealed class PreviewOSSurface : FrameworkElement
         if (_snapshot is null) return Rect.Empty;
         var safe = _snapshot.SafeAreaFrame;
         return new Rect(
-            (frame.X - safe.X) * _scaleX,
-            (frame.Y - safe.Y) * _scaleY,
+            frame.X * _scaleX,
+            frame.Y * _scaleY,
             Math.Max(0, frame.Width * _scaleX),
             Math.Max(0, frame.Height * _scaleY));
     }
