@@ -528,6 +528,23 @@ internal sealed class PreviewOSSystemCompositor
             Color.FromRgb(70, 77, 91), 10 * scale, false, TextAlignment.Left);
     }
 
+    public static bool TryHitSettingsRow(double normalizedY, out string setting)
+    {
+        setting = string.Empty;
+        var y = normalizedY * PreviewOSDeviceProfile.IPhone17Pro.HeightPoints;
+        // Coordinates correspond to the grouped rows in the Settings surface.
+        if (y is >= 280 and < 318.5) setting = "wifi";
+        else if (y is >= 318.5 and < 357) setting = "bluetooth";
+        else if (y is >= 357 and < 395.5) setting = "cellular";
+        else if (y is >= 395.5 and < 434) setting = "airplane";
+        else if (y is >= 471 and < 509.8) setting = "display";
+        else if (y is >= 509.8 and < 548.6) setting = "notifications";
+        else if (y is >= 548.6 and < 587.4) setting = "focus";
+        else if (y is >= 587.4 and < 626.2) setting = "general";
+        else if (y is >= 626.2 and < 665) setting = "battery";
+        return setting.Length > 0;
+    }
+
     public static bool TryHitSystemAppAction(double normalizedY, out string action)
     {
         action = string.Empty;
