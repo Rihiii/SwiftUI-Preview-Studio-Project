@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.IO;
+using System.Text.Json;
 
 namespace SwiftUIPreviewStudio;
 
@@ -63,10 +65,18 @@ internal sealed class PreviewOSRuntime
     private const int MaximumEventHistory = 128;
     private readonly List<PreviewOSRuntimeEvent> _events = new();
     private readonly PreviewOSLayoutEngine _layoutEngine = new();
+    private readonly PreviewOSAppLifecycle _appLifecycle = new();
+    private readonly PreviewOSSystemAppState _systemApps = new();
+    private readonly string _settingsPath;
+    private static readonly JsonSerializerOptions SettingsJsonOptions = new() { WriteIndented = true };
 
-    public PreviewOSRuntime(PreviewOSDeviceProfile device)
+    public PreviewOSRuntime(PreviewOSDeviceProfile device, string? settingsPath = null)
     {
         Device = device ?? throw new ArgumentNullException(nameof(device));
+        _settingsPath = settingsPath ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SwiftUI Preview Studio", "PreviewOS", "settings.json");
+        LoadSystemSettings();
         Input = new PreviewOSInputRouter();
         Input.Routed += OnInputRouted;
     }
@@ -79,6 +89,7 @@ internal sealed class PreviewOSRuntime
     public bool AirplaneModeEnabled { get; private set; }
     public bool FocusEnabled { get; private set; }
     public bool FlashlightEnabled { get; private set; }
+    public bool NotificationsEnabled { get; private set; } = true;
     public int BatteryPercent { get; private set; } = 86;
     public string ActiveSystemAppName { get; private set; } = "Settings";
     public double Brightness { get; private set; } = 0.82;
@@ -88,7 +99,57 @@ internal sealed class PreviewOSRuntime
     public int SelectedTabIndex { get; private set; }
     public PreviewOSLayoutSnapshot? LastLayout { get; private set; }
     public PreviewOSInputRouter Input { get; }
+    public IReadOnlyList<PreviewOSAppSession> AppSessions => _appLifecycle.Sessions;
+    public PreviewOSAppSession? ForegroundApp => _appLifecycle.Foreground;
+    public PreviewOSSystemAppState SystemApps => _systemApps;
     public IReadOnlyList<PreviewOSRuntimeEvent> Events => _events;
+
+    private sealed record PersistedSystemSettings(
+        bool WifiEnabled, bool BluetoothEnabled, bool AirplaneModeEnabled, bool FocusEnabled,
+        bool FlashlightEnabled, bool NotificationsEnabled, double Brightness, double Volume);
+
+    private void LoadSystemSettings()
+    {
+        try
+        {
+            if (!File.Exists(_settingsPath)) return;
+            var saved = JsonSerializer.Deserialize<PersistedSystemSettings>(
+                File.ReadAllText(_settingsPath), SettingsJsonOptions);
+            if (saved is null) return;
+            WifiEnabled = saved.WifiEnabled;
+            BluetoothEnabled = saved.BluetoothEnabled;
+            AirplaneModeEnabled = saved.AirplaneModeEnabled;
+            FocusEnabled = saved.FocusEnabled;
+            FlashlightEnabled = saved.FlashlightEnabled;
+            NotificationsEnabled = saved.NotificationsEnabled;
+            Brightness = Math.Clamp(saved.Brightness, 0.05, 1);
+            Volume = Math.Clamp(saved.Volume, 0, 1);
+            if (AirplaneModeEnabled) WifiEnabled = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // A corrupt or unavailable preference file must never prevent the preview from starting.
+        }
+    }
+
+    private void SaveSystemSettings()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(_settingsPath);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            var saved = new PersistedSystemSettings(WifiEnabled, BluetoothEnabled,
+                AirplaneModeEnabled, FocusEnabled, FlashlightEnabled, NotificationsEnabled,
+                Brightness, Volume);
+            var temporary = _settingsPath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(saved, SettingsJsonOptions));
+            File.Move(temporary, _settingsPath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AddEvent("settings.persistence.failed", "Could not save PreviewOS preferences", Revision);
+        }
+    }
 
     public event Action<PreviewOSRuntimeStatus>? StatusChanged;
     public event Action? SceneInvalidated;
@@ -112,6 +173,8 @@ internal sealed class PreviewOSRuntime
             throw new InvalidOperationException("Load a preview scene before starting PreviewOS.");
 
         if (State == PreviewOSRuntimeState.Running) return;
+        if (_appLifecycle.Foreground is null)
+            _appLifecycle.Launch("preview-studio");
         TransitionTo(PreviewOSRuntimeState.Running, "PreviewOS is running");
         RefreshLayout();
         AddEvent("runtime.started", $"Booted {Device.Name} preview device", Revision);
@@ -202,6 +265,7 @@ internal sealed class PreviewOSRuntime
     {
         if (State != PreviewOSRuntimeState.Running || DisplayMode == PreviewOSDisplayMode.HomeScreen)
             return false;
+        _appLifecycle.ReturnHome();
         DisplayMode = PreviewOSDisplayMode.HomeScreen;
         AddEvent("system.home", "Returned to the PreviewOS home screen", Revision);
         SceneInvalidated?.Invoke();
@@ -212,6 +276,7 @@ internal sealed class PreviewOSRuntime
     {
         if (State != PreviewOSRuntimeState.Running || DisplayMode == PreviewOSDisplayMode.App)
             return false;
+        _appLifecycle.Launch("preview-studio");
         DisplayMode = PreviewOSDisplayMode.App;
         ActiveSystemAppName = "Preview Studio";
         AddEvent("app.foreground", "SwiftUI preview app became active", Revision);
@@ -266,6 +331,15 @@ internal sealed class PreviewOSRuntime
         if (State != PreviewOSRuntimeState.Running || string.IsNullOrWhiteSpace(appName))
             return false;
         ActiveSystemAppName = appName.Trim();
+        var appId = ActiveSystemAppName.ToLowerInvariant() switch
+        {
+            "settings" => "settings", "clock" => "clock", "calculator" => "calculator",
+            "notes" => "notes", "photos" => "photos", "music" => "music",
+            "safari" => "safari", "camera" => "camera", "calendar" => "calendar",
+            "files" => "files", _ => string.Empty
+        };
+        if (string.IsNullOrEmpty(appId)) return false;
+        _appLifecycle.Launch(appId);
         DisplayMode = PreviewOSDisplayMode.SystemApp;
         AddEvent("system.app.opened", $"Opened {ActiveSystemAppName}", Revision);
         SceneInvalidated?.Invoke();
@@ -276,6 +350,7 @@ internal sealed class PreviewOSRuntime
     {
         if (State != PreviewOSRuntimeState.Running || DisplayMode == PreviewOSDisplayMode.HomeScreen)
             return false;
+        _appLifecycle.ReturnHome();
         DisplayMode = PreviewOSDisplayMode.HomeScreen;
         AddEvent("system.home", "Returned to the PreviewOS home screen", Revision);
         SceneInvalidated?.Invoke();
@@ -293,14 +368,179 @@ internal sealed class PreviewOSRuntime
         return true;
     }
 
+    public bool ActivateAppSession(long sessionId)
+    {
+        if (State != PreviewOSRuntimeState.Running || !_appLifecycle.Activate(sessionId))
+            return false;
+        var session = _appLifecycle.Foreground!;
+        ActiveSystemAppName = session.Definition.DisplayName;
+        DisplayMode = session.Definition.Id == "preview-studio"
+            ? PreviewOSDisplayMode.App : PreviewOSDisplayMode.SystemApp;
+        AddEvent("app.foreground", $"Activated {session.Definition.DisplayName}", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool CloseAppSession(long sessionId)
+    {
+        if (State != PreviewOSRuntimeState.Running || !_appLifecycle.Close(sessionId))
+            return false;
+        if (_appLifecycle.Foreground is null)
+        {
+            var recent = _appLifecycle.MostRecentlyActivated();
+            if (recent is not null) _appLifecycle.Activate(recent.SessionId);
+        }
+        var foreground = _appLifecycle.Foreground;
+        if (foreground is null)
+            DisplayMode = PreviewOSDisplayMode.HomeScreen;
+        else
+        {
+            ActiveSystemAppName = foreground.Definition.DisplayName;
+            DisplayMode = foreground.Definition.Id == "preview-studio"
+                ? PreviewOSDisplayMode.App : PreviewOSDisplayMode.SystemApp;
+        }
+        AddEvent("app.closed", $"Closed session {sessionId}", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
     public bool DismissSystemOverlay()
     {
         if (State != PreviewOSRuntimeState.Running ||
             DisplayMode is not (PreviewOSDisplayMode.ControlCenter or
                 PreviewOSDisplayMode.NotificationCenter or PreviewOSDisplayMode.AppSwitcher))
             return false;
-        DisplayMode = PreviewOSDisplayMode.App;
+        var foreground = _appLifecycle.Foreground;
+        DisplayMode = foreground is null
+            ? PreviewOSDisplayMode.HomeScreen
+            : foreground.Definition.Id == "preview-studio"
+                ? PreviewOSDisplayMode.App : PreviewOSDisplayMode.SystemApp;
+        if (foreground is not null) ActiveSystemAppName = foreground.Definition.DisplayName;
         AddEvent("system.overlay.closed", "Returned to the foreground app", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool HandleSystemAppTap(double normalizedX, double normalizedY)
+    {
+        if (State != PreviewOSRuntimeState.Running || DisplayMode != PreviewOSDisplayMode.SystemApp)
+            return false;
+        var changed = false;
+        switch (ActiveSystemAppName)
+        {
+            case "Calculator":
+            {
+                if (normalizedY is < 0.25 or > 0.80 || normalizedX is < 0.08 or > 0.92) return false;
+                var column = Math.Clamp((int)((normalizedX - 0.08) / 0.21), 0, 3);
+                var row = Math.Clamp((int)((normalizedY - 0.28) / 0.115), 0, 3);
+                var key = new[,] {
+                    { "AC", "+/-", "%", "÷" },
+                    { "7", "8", "9", "×" },
+                    { "4", "5", "6", "−" },
+                    { "1", "2", "3", "+" }
+                }[row, column];
+                if (normalizedY >= 0.74) key = column < 2 ? "0" : column == 2 ? "." : "=";
+                changed = _systemApps.PressCalculator(key);
+                break;
+            }
+            case "Clock":
+                if (normalizedY is >= 0.35 and <= 0.49) { _systemApps.ToggleStopwatch(); changed = true; }
+                else if (normalizedY is >= 0.50 and <= 0.62) { _systemApps.ResetStopwatch(); changed = true; }
+                break;
+            case "Notes":
+                if (normalizedY is >= 0.14 and <= 0.24) { _systemApps.AddNote(); changed = true; }
+                break;
+            case "Music":
+                if (normalizedY is >= 0.34 and <= 0.55) { _systemApps.ToggleMusic(); changed = true; }
+                break;
+            case "Photos":
+                if (normalizedY is >= 0.24 and <= 0.76)
+                {
+                    var col = Math.Clamp((int)(normalizedX * 3), 0, 2);
+                    var row = Math.Clamp((int)((normalizedY - 0.24) / 0.18), 0, 2);
+                    _systemApps.SelectPhoto(row * 3 + col);
+                    changed = true;
+                }
+                break;
+            case "Calendar":
+                if (normalizedY is >= 0.19 and <= 0.29)
+                {
+                    _systemApps.ChangeCalendarMonth(normalizedX < 0.5 ? -1 : 1);
+                    changed = true;
+                }
+                else if (normalizedY is >= 0.34 and <= 0.68)
+                {
+                    var day = Math.Clamp((int)((normalizedY - 0.34) / 0.34 * 31) + 1, 1, 31);
+                    _systemApps.SelectCalendarDay(day);
+                    changed = true;
+                }
+                break;
+            case "Files":
+                if (normalizedY is >= 0.23 and <= 0.62)
+                {
+                    var row = Math.Clamp((int)((normalizedY - 0.23) / 0.13), 0, 3);
+                    _systemApps.OpenFilesFolder(new[] { "iCloud Drive", "ダウンロード", "書類", "最近削除した項目" }[row]);
+                    changed = true;
+                }
+                else if (normalizedY is >= 0.65 and <= 0.75)
+                {
+                    _systemApps.NavigateFilesBack();
+                    changed = true;
+                }
+                break;
+            case "Safari":
+                if (normalizedY is >= 0.17 and <= 0.27)
+                {
+                    _systemApps.SetSafariAddress("previewos.local");
+                    changed = true;
+                }
+                else if (normalizedY is >= 0.70 and <= 0.82)
+                {
+                    if (normalizedX >= 0.72) _systemApps.AddSafariTab();
+                    else if (normalizedX <= 0.28) _systemApps.CloseSafariTab();
+                    else _systemApps.SetSafariAddress("previewos.local");
+                    changed = true;
+                }
+                break;
+            case "Camera":
+                if (normalizedY is >= 0.68 and <= 0.83)
+                {
+                    if (normalizedX >= 0.72) _systemApps.ToggleCameraGrid();
+                    else _systemApps.CapturePhoto();
+                    changed = true;
+                }
+                break;
+        }
+        if (changed)
+        {
+            Revision++;
+            AddEvent("system.app.interaction", $"Interacted with {ActiveSystemAppName}", Revision);
+            SceneInvalidated?.Invoke();
+        }
+        return changed;
+    }
+
+    public bool AppendNoteText(string text)
+    {
+        if (DisplayMode != PreviewOSDisplayMode.SystemApp || ActiveSystemAppName != "Notes" ||
+            string.IsNullOrEmpty(text)) return false;
+        _systemApps.UpdateSelectedNote(_systemApps.SelectedNoteTitle, _systemApps.SelectedNoteBody + text);
+        Revision++;
+        AddEvent("notes.edited", "Note text entered", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool HandleNoteKey(string key)
+    {
+        if (DisplayMode != PreviewOSDisplayMode.SystemApp || ActiveSystemAppName != "Notes") return false;
+        var body = _systemApps.SelectedNoteBody;
+        if (key == "Back" && body.Length > 0) body = body[..^1];
+        else if (key == "Enter") body += Environment.NewLine;
+        else return false;
+        _systemApps.UpdateSelectedNote(_systemApps.SelectedNoteTitle, body);
+        Revision++;
+        AddEvent("notes.edited", "Note text edited", Revision);
         SceneInvalidated?.Invoke();
         return true;
     }
@@ -329,7 +569,10 @@ internal sealed class PreviewOSRuntime
                     FlashlightEnabled = !FlashlightEnabled;
                     break;
             }
+            Revision++;
+            SaveSystemSettings();
             AddEvent("system.setting.changed", $"Control Center: {control}", Revision);
+            AddEvent("settings.synced", $"System setting synchronized: {control}", Revision);
             SceneInvalidated?.Invoke();
             return;
         }
@@ -341,7 +584,90 @@ internal sealed class PreviewOSRuntime
         else
             return;
 
+        Revision++;
+        SaveSystemSettings();
         AddEvent("system.media.changed", "Brightness or volume changed", Revision);
+        SceneInvalidated?.Invoke();
+    }
+
+    private void HandleSettingsDetailTap(double x, double y)
+    {
+        if (y is >= 0.14 and <= 0.24)
+        {
+            ActiveSystemAppName = "Settings";
+            Revision++;
+            AddEvent("settings.navigation", "Returned to Settings", Revision);
+            SceneInvalidated?.Invoke();
+            return;
+        }
+        if (ActiveSystemAppName == "Display & Brightness" && y is >= 0.32 and <= 0.46)
+        {
+            Brightness = Math.Clamp((x - 0.18) / 0.64, 0.05, 1);
+            Revision++;
+            SaveSystemSettings();
+            AddEvent("settings.changed", "Brightness changed from Settings", Revision);
+            AddEvent("system.setting.changed", "Brightness synchronized with Control Center", Revision);
+            SceneInvalidated?.Invoke();
+        }
+        else if (ActiveSystemAppName == "Display & Brightness" && y is >= 0.48 and <= 0.58)
+        {
+            FocusEnabled = !FocusEnabled;
+            Revision++;
+            SaveSystemSettings();
+            AddEvent("settings.changed", "Display preview option toggled", Revision);
+            SceneInvalidated?.Invoke();
+        }
+        else if (ActiveSystemAppName == "General" && y is >= 0.28 and <= 0.42)
+        {
+            Revision++;
+            AddEvent("settings.info", "PreviewOS is up to date (simulated)", Revision);
+            SceneInvalidated?.Invoke();
+        }
+    }
+    private void HandleSettingsRow(string setting)
+    {
+        switch (setting)
+        {
+            case "wifi":
+                WifiEnabled = !WifiEnabled;
+                if (WifiEnabled) AirplaneModeEnabled = false;
+                break;
+            case "bluetooth":
+                BluetoothEnabled = !BluetoothEnabled;
+                break;
+            case "airplane":
+                AirplaneModeEnabled = !AirplaneModeEnabled;
+                if (AirplaneModeEnabled) WifiEnabled = false;
+                break;
+            case "focus":
+                FocusEnabled = !FocusEnabled;
+                break;
+            case "notifications":
+                NotificationsEnabled = !NotificationsEnabled;
+                break;
+            case "display":
+                ActiveSystemAppName = "Display & Brightness";
+                AddEvent("settings.navigation", "Opened Display & Brightness", Revision);
+                SceneInvalidated?.Invoke();
+                return;
+            case "general":
+                ActiveSystemAppName = "General";
+                AddEvent("settings.navigation", "Opened General", Revision);
+                SceneInvalidated?.Invoke();
+                return;
+            case "cellular":
+                AddEvent("settings.info", "Cellular settings are not connected to a carrier", Revision);
+                break;
+            case "battery":
+                AddEvent("settings.info", $"Battery level: {BatteryPercent}%", Revision);
+                break;
+            default:
+                return;
+        }
+
+        Revision++;
+        SaveSystemSettings();
+        AddEvent("settings.changed", $"Settings row changed: {setting}", Revision);
         SceneInvalidated?.Invoke();
     }
 
@@ -425,8 +751,13 @@ internal sealed class PreviewOSRuntime
         }
         else if (DisplayMode == PreviewOSDisplayMode.AppSwitcher)
         {
-            if (isTap && input.NormalizedY is >= 0.16 and <= 0.82)
-                LaunchPreview();
+            if (isTap && PreviewOSSystemCompositor.TryHitAppSwitcherTarget(
+                    input.NormalizedX, input.NormalizedY, AppSessions,
+                    out var sessionId, out var closeSession))
+            {
+                if (closeSession) CloseAppSession(sessionId);
+                else ActivateAppSession(sessionId);
+            }
             else if (isSwipe && input.DeltaY >= 0.08)
                 ReturnHome();
         }
@@ -434,6 +765,15 @@ internal sealed class PreviewOSRuntime
         {
             if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
                 ReturnHome();
+            else if (isTap && (ActiveSystemAppName == "Display & Brightness" || ActiveSystemAppName == "General"))
+                HandleSettingsDetailTap(input.NormalizedX, input.NormalizedY);
+            else if (isTap && ActiveSystemAppName != "Settings")
+                HandleSystemAppTap(input.NormalizedX, input.NormalizedY);
+            else if (isTap && ActiveSystemAppName == "Settings" &&
+                     PreviewOSSystemCompositor.TryHitSettingsRow(input.NormalizedY, out var setting))
+            {
+                HandleSettingsRow(setting);
+            }
             else if (isTap && PreviewOSSystemCompositor.TryHitSystemAppAction(
                          input.NormalizedY, out var action))
             {

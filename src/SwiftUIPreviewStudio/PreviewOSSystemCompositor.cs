@@ -177,12 +177,39 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, DateTime.Now.ToString("H:mm", CultureInfo.CurrentCulture),
             new Rect(25 * scale, 15 * scale, 52 * scale, 22 * scale),
             foreground, 12 * scale, true, TextAlignment.Left);
-        DrawText(dc, "●  5G  ▰", new Rect(width - 88 * scale, 15 * scale,
-            66 * scale, 22 * scale), foreground, 10 * scale, true, TextAlignment.Right);
+        // iPhone-like status indicators: cellular bars, Wi-Fi glyph and a live battery meter.
+        var statusRight = width - 18 * scale;
+        var battery = new Rect(statusRight - 27 * scale, 18 * scale, 23 * scale, 11 * scale);
+        dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(foreground), 1.15 * scale),
+            battery, 3 * scale, 3 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(foreground), null,
+            new Rect(battery.Right + 1.5 * scale, battery.Y + 3 * scale,
+                2 * scale, 5 * scale), 1 * scale, 1 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(foreground), null,
+            new Rect(battery.X + 1.5 * scale, battery.Y + 1.5 * scale,
+                Math.Max(1, (battery.Width - 3 * scale) * runtime.BatteryPercent / 100d),
+                battery.Height - 3 * scale), 1.5 * scale, 1.5 * scale);
+
+        var signalX = statusRight - 78 * scale;
+        for (var bar = 0; bar < 4; bar++)
+        {
+            var barHeight = (4 + bar * 2.1) * scale;
+            dc.DrawRoundedRectangle(new SolidColorBrush(foreground), null,
+                new Rect(signalX + bar * 4.2 * scale, 28 * scale - barHeight,
+                    2.7 * scale, barHeight), 1 * scale, 1 * scale);
+        }
+        DrawText(dc, runtime.WifiEnabled && !runtime.AirplaneModeEnabled ? "◔" : "×",
+            new Rect(statusRight - 57 * scale, 13 * scale, 18 * scale, 19 * scale),
+            foreground, 13 * scale, true, TextAlignment.Center);
 
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(5, 6, 8)), null,
-            new Rect((width - 104 * scale) / 2, 7 * scale, 104 * scale, 30 * scale),
+            new Rect((width - 112 * scale) / 2, 7 * scale, 112 * scale, 31 * scale),
             17 * scale, 17 * scale);
+        // Subtle sensor/camera glint on the Dynamic Island.
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(150, 30, 38, 55)), null,
+            new Point(width / 2 + 43 * scale, 22.5 * scale), 5 * scale, 5 * scale);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(80, 94, 113, 148)), null,
+            new Point(width / 2 + 43 * scale, 22.5 * scale), 2.2 * scale, 2.2 * scale);
 
         if (runtime.DisplayMode == PreviewOSDisplayMode.App &&
             runtime.Root?.Type == "TabView" && runtime.Root.Children.Count > 0)
@@ -230,7 +257,7 @@ internal sealed class PreviewOSSystemCompositor
         }
     }
 
-    public void DrawLockScreen(DrawingContext dc, double width, double height)
+    public void DrawLockScreen(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
     {
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
         var wallpaper = new LinearGradientBrush(
@@ -270,8 +297,19 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, "プレビュー端末はロック中です。", new Rect(notification.X + 15 * scale,
             notification.Y + 38 * scale, notification.Width - 30 * scale, 24 * scale),
             Colors.White, 13 * scale, false, TextAlignment.Left);
-        DrawText(dc, "タップ、または上にスワイプしてロック解除",
-            new Rect(20 * scale, height - 92 * scale, width - 40 * scale, 22 * scale),
+        // Lock-screen glanceable widgets and camera / flashlight quick actions.
+        var widgetY = height - 222 * scale;
+        var widgetWidth = (width - 42 * scale) / 2;
+        DrawLockWidget(dc, new Rect(14 * scale, widgetY, widgetWidth, 72 * scale),
+            "WEATHER", "☀  18°", "晴れ", scale);
+        DrawLockWidget(dc, new Rect(28 * scale + widgetWidth, widgetY, widgetWidth, 72 * scale),
+            "BATTERY", $"▰  {runtime.BatteryPercent}%", "PreviewOS", scale);
+        DrawLockQuickAction(dc, new Rect(34 * scale, height - 137 * scale,
+            52 * scale, 52 * scale), "ϟ", scale);
+        DrawLockQuickAction(dc, new Rect(width - 86 * scale, height - 137 * scale,
+            52 * scale, 52 * scale), "◉", scale);
+        DrawText(dc, "上にスワイプしてロック解除",
+            new Rect(20 * scale, height - 69 * scale, width - 40 * scale, 22 * scale),
             Color.FromArgb(235, 255, 255, 255), 10 * scale, true, TextAlignment.Center);
     }
 
@@ -301,74 +339,554 @@ internal sealed class PreviewOSSystemCompositor
             Color.FromRgb(211, 220, 235), 10 * scale, false, TextAlignment.Center);
     }
 
-    public void DrawAppSwitcher(DrawingContext dc, double width, double height)
+    public void DrawAppSwitcher(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
     {
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
         dc.DrawRectangle(new LinearGradientBrush(
             Color.FromRgb(10, 13, 22), Color.FromRgb(38, 46, 65), 45),
             null, new Rect(0, 0, width, height));
-        DrawText(dc, "App Switcher", new Rect(18 * scale, 78 * scale,
+        DrawText(dc, "App Switcher", new Rect(18 * scale, 65 * scale,
             width - 36 * scale, 28 * scale), Colors.White, 21 * scale, true, TextAlignment.Center);
+        DrawText(dc, $"{runtime.AppSessions.Count} 個のアプリ", new Rect(18 * scale, 96 * scale,
+            width - 36 * scale, 18 * scale), Color.FromRgb(185, 197, 216),
+            10 * scale, false, TextAlignment.Center);
 
-        var card = new Rect(31 * scale, 145 * scale, width - 62 * scale, 480 * scale);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(245, 247, 251)),
-            new Pen(new SolidColorBrush(Color.FromArgb(115, 255, 255, 255)), 1),
-            card, 30 * scale, 30 * scale);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(17, 26, 43)), null,
-            new Rect(card.X + 7 * scale, card.Y + 7 * scale,
-                card.Width - 14 * scale, 76 * scale), 24 * scale, 24 * scale);
-        DrawText(dc, "◈  Preview Studio", new Rect(card.X + 20 * scale,
-            card.Y + 28 * scale, card.Width - 40 * scale, 24 * scale),
-            Colors.White, 16 * scale, true, TextAlignment.Left);
-        dc.DrawRoundedRectangle(new LinearGradientBrush(
-            Color.FromRgb(226, 235, 249), Color.FromRgb(249, 250, 252), 90),
-            null, new Rect(card.X + 12 * scale, card.Y + 94 * scale,
-                card.Width - 24 * scale, card.Height - 106 * scale), 20 * scale, 20 * scale);
-        DrawText(dc, "SwiftUI App Preview", new Rect(card.X + 20 * scale,
-            card.Y + 230 * scale, card.Width - 40 * scale, 28 * scale),
-            Color.FromRgb(50, 61, 82), 17 * scale, true, TextAlignment.Center);
-        DrawText(dc, "カードをタップしてアプリへ戻る",
-            new Rect(18 * scale, height - 104 * scale, width - 36 * scale, 24 * scale),
-            Color.FromRgb(225, 231, 242), 11 * scale, false, TextAlignment.Center);
+        var sessions = runtime.AppSessions.OrderByDescending(x => x.LastActivatedAt).Take(4).ToArray();
+        if (sessions.Length == 0)
+        {
+            DrawText(dc, "起動中のアプリはありません", new Rect(20 * scale, 360 * scale,
+                width - 40 * scale, 32 * scale), Colors.White, 14 * scale, false, TextAlignment.Center);
+        }
+        else
+        {
+            var cardX = 24 * scale;
+            var cardWidth = width - 48 * scale;
+            var cardHeight = Math.Min(142 * scale, (height - 235 * scale) / sessions.Length);
+            var gap = 9 * scale;
+            var firstY = 132 * scale;
+            for (var i = 0; i < sessions.Length; i++)
+            {
+                var session = sessions[i];
+                var y = firstY + i * (cardHeight + gap);
+                var card = new Rect(cardX, y, cardWidth, cardHeight);
+                var active = session.State == PreviewOSAppSessionState.Active;
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(245, 247, 251)),
+                    new Pen(new SolidColorBrush(active
+                        ? Color.FromRgb(76, 151, 255) : Color.FromRgb(215, 220, 230)), active ? 2 : 0.8),
+                    card, 22 * scale, 22 * scale);
+                var iconRect = new Rect(card.X + 13 * scale, card.Y + 13 * scale,
+                    36 * scale, 36 * scale);
+                var accent = (Color)ColorConverter.ConvertFromString(session.Definition.AccentColor);
+                dc.DrawRoundedRectangle(new SolidColorBrush(accent), null, iconRect, 10 * scale, 10 * scale);
+                DrawText(dc, session.Definition.Glyph, iconRect, Colors.White, 17 * scale,
+                    true, TextAlignment.Center);
+                DrawText(dc, session.Definition.DisplayName, new Rect(card.X + 60 * scale,
+                    card.Y + 16 * scale, card.Width - 110 * scale, 27 * scale),
+                    Color.FromRgb(25, 32, 45), 14 * scale, true, TextAlignment.Left);
+                DrawText(dc, active ? "使用中" : "一時停止中", new Rect(card.X + 60 * scale,
+                    card.Y + 43 * scale, card.Width - 110 * scale, 18 * scale),
+                    Color.FromRgb(105, 115, 132), 9 * scale, false, TextAlignment.Left);
+                var close = new Rect(card.Right - 43 * scale, card.Y + 12 * scale,
+                    30 * scale, 30 * scale);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(225, 229, 236)), null,
+                    new Point(close.X + close.Width / 2, close.Y + close.Height / 2),
+                    15 * scale, 15 * scale);
+                DrawText(dc, "×", close, Color.FromRgb(72, 79, 92), 17 * scale,
+                    false, TextAlignment.Center);
+                var preview = new Rect(card.X + 12 * scale, card.Y + 59 * scale,
+                    card.Width - 24 * scale, Math.Max(28 * scale, card.Height - 70 * scale));
+                dc.DrawRoundedRectangle(new LinearGradientBrush(
+                    Color.FromRgb(230, 236, 246), Color.FromRgb(249, 250, 252), 90),
+                    null, preview, 12 * scale, 12 * scale);
+                DrawText(dc, session.Definition.DisplayName == "Preview Studio"
+                    ? "SwiftUI App Preview" : $"{session.Definition.DisplayName} • PreviewOS",
+                    new Rect(preview.X + 10 * scale, preview.Y + 8 * scale,
+                        preview.Width - 20 * scale, Math.Max(18 * scale, preview.Height - 16 * scale)),
+                    Color.FromRgb(66, 76, 96), 10 * scale, false, TextAlignment.Center);
+            }
+        }
+        DrawText(dc, "カードをタップして切り替え、× で終了",
+            new Rect(18 * scale, height - 73 * scale, width - 36 * scale, 20 * scale),
+            Color.FromRgb(225, 231, 242), 10 * scale, false, TextAlignment.Center);
+    }
+
+    public static bool TryHitAppSwitcherTarget(
+        double normalizedX, double normalizedY, IReadOnlyList<PreviewOSAppSession> sessions,
+        out long sessionId, out bool closeSession)
+    {
+        sessionId = 0;
+        closeSession = false;
+        if (sessions.Count == 0 || normalizedY < 0.15 || normalizedY > 0.82)
+            return false;
+        var ordered = sessions.OrderByDescending(x => x.LastActivatedAt).Take(4).ToArray();
+        const double firstY = 132d / 874d;
+        const double cardHeight = 142d / 874d;
+        const double gap = 9d / 874d;
+        var row = (int)Math.Floor((normalizedY - firstY) / (cardHeight + gap));
+        if (row < 0 || row >= ordered.Length) return false;
+        var withinRow = (normalizedY - firstY) - row * (cardHeight + gap);
+        if (withinRow < 0 || withinRow > cardHeight) return false;
+        sessionId = ordered[row].SessionId;
+        closeSession = normalizedX >= 0.82;
+        return true;
     }
 
     public void DrawSystemApp(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
     {
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
-        dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(244, 246, 250)),
-            null, new Rect(0, 0, width, height));
-        DrawText(dc, runtime.ActiveSystemAppName, new Rect(22 * scale, 76 * scale,
-            width - 44 * scale, 42 * scale), Color.FromRgb(25, 31, 43),
-            31 * scale, true, TextAlignment.Left);
+        var background = Color.FromRgb(242, 243, 248);
+        dc.DrawRectangle(new SolidColorBrush(background), null, new Rect(0, 0, width, height));
 
-        var rows = new[]
+        if (runtime.ActiveSystemAppName == "Display & Brightness" || runtime.ActiveSystemAppName == "General")
         {
-            ("Lock Screen", "端末をロックする", "◉"),
-            ("Home Screen", "ホーム画面へ戻る", "⌂"),
-            ("Preview Studio", "アプリプレビューへ戻る", "◈"),
-            (runtime.ActiveSystemAppName, "プレビュー専用のシステムアプリ画面です。", "⚙")
-        };
-        var y = 142 * scale;
-        foreach (var row in rows)
-        {
-            var rect = new Rect(14 * scale, y, width - 28 * scale, 76 * scale);
-            dc.DrawRoundedRectangle(Brushes.White,
-                new Pen(new SolidColorBrush(Color.FromRgb(224, 228, 236)), 1),
-                rect, 15 * scale, 15 * scale);
-            DrawText(dc, row.Item3, new Rect(rect.X + 13 * scale, rect.Y + 14 * scale,
-                38 * scale, 42 * scale), Color.FromRgb(36, 119, 221),
-                22 * scale, true, TextAlignment.Center);
-            DrawText(dc, row.Item1, new Rect(rect.X + 61 * scale, rect.Y + 12 * scale,
-                rect.Width - 75 * scale, 22 * scale), Color.FromRgb(35, 42, 55),
-                13 * scale, true, TextAlignment.Left);
-            DrawText(dc, row.Item2, new Rect(rect.X + 61 * scale, rect.Y + 38 * scale,
-                rect.Width - 75 * scale, 19 * scale), Color.FromRgb(111, 119, 133),
-                10 * scale, false, TextAlignment.Left);
-            y += 88 * scale;
+            DrawSettingsDetail(dc, width, runtime, scale);
         }
-        DrawText(dc, "行をタップして操作します。", new Rect(20 * scale,
-            height - 74 * scale, width - 40 * scale, 18 * scale),
-            Color.FromRgb(110, 119, 136), 10 * scale, false, TextAlignment.Center);
+        else if (runtime.ActiveSystemAppName == "Settings")
+        {
+            DrawText(dc, "設定", new Rect(20 * scale, 66 * scale,
+                width - 40 * scale, 42 * scale), Color.FromRgb(18, 19, 23),
+                32 * scale, true, TextAlignment.Left);
+            DrawSettingsSearch(dc, new Rect(16 * scale, 116 * scale,
+                width - 32 * scale, 39 * scale), scale);
+            DrawSettingsProfile(dc, new Rect(16 * scale, 168 * scale,
+                width - 32 * scale, 74 * scale), scale);
+            DrawSettingsSectionTitle(dc, "接続", 258 * scale, scale);
+            DrawSettingsGroup(dc, new Rect(16 * scale, 280 * scale,
+                width - 32 * scale, 154 * scale), scale,
+                new[] { ("◉", "Wi-Fi", runtime.WifiEnabled ? "接続済み" : "未接続"),
+                        ("ᛒ", "Bluetooth", runtime.BluetoothEnabled ? "オン" : "オフ"),
+                        ("▣", "モバイル通信", "プレビュー用"),
+                        ("✈", "機内モード", runtime.AirplaneModeEnabled ? "オン" : "オフ") });
+            DrawSettingsSectionTitle(dc, "システム", 449 * scale, scale);
+            DrawSettingsGroup(dc, new Rect(16 * scale, 471 * scale,
+                width - 32 * scale, 194 * scale), scale,
+                new[] { ("◐", "画面表示と明るさ", "自動"),
+                        ("🔔", "通知", runtime.NotificationsEnabled ? "オン" : "オフ"),
+                        ("☾", "集中モード", runtime.FocusEnabled ? "オン" : "オフ"),
+                        ("⌁", "一般", "情報・ソフトウェアアップデート"),
+                        ("▰", "バッテリー", $"{runtime.BatteryPercent}%") });
+            DrawSettingsSectionTitle(dc, "プレビュー端末", 681 * scale, scale);
+            DrawSettingsGroup(dc, new Rect(16 * scale, 703 * scale,
+                width - 32 * scale, 76 * scale), scale,
+                new[] { ("◈", "Preview Studio", "実行中") });
+        }
+        else
+        {
+            DrawText(dc, runtime.ActiveSystemAppName, new Rect(22 * scale, 72 * scale,
+                width - 44 * scale, 38 * scale), Color.FromRgb(25, 31, 43),
+                29 * scale, true, TextAlignment.Left);
+            switch (runtime.ActiveSystemAppName)
+            {
+                case "Calculator": DrawCalculator(dc, width, height, runtime, scale); break;
+                case "Clock": DrawClock(dc, width, height, runtime, scale); break;
+                case "Notes": DrawNotes(dc, width, height, runtime, scale); break;
+                case "Music": DrawMusic(dc, width, height, runtime, scale); break;
+                case "Photos": DrawPhotos(dc, width, height, runtime, scale); break;
+                case "Calendar": DrawCalendar(dc, width, height, runtime, scale); break;
+                case "Files": DrawFiles(dc, width, height, runtime, scale); break;
+                case "Safari": DrawSafari(dc, width, height, runtime, scale); break;
+                case "Camera": DrawCamera(dc, width, height, runtime, scale); break;
+                default: DrawGenericSystemAppContent(dc, width, height, runtime.ActiveSystemAppName, scale); break;
+            }
+        }
+
+        DrawText(dc, "下端から上にスワイプしてホームへ",
+            new Rect(18 * scale, height - 65 * scale, width - 36 * scale, 18 * scale),
+            Color.FromRgb(110, 119, 136), 9.5 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawSettingsDetail(DrawingContext dc, double width, PreviewOSRuntime runtime, double scale)
+    {
+        DrawText(dc, "‹  設定", new Rect(18 * scale, 72 * scale, width - 36 * scale, 30 * scale),
+            Color.FromRgb(40, 125, 226), 15 * scale, true, TextAlignment.Left);
+        DrawText(dc, runtime.ActiveSystemAppName, new Rect(20 * scale, 122 * scale, width - 40 * scale, 38 * scale),
+            Color.FromRgb(25, 31, 43), 26 * scale, true, TextAlignment.Left);
+        if (runtime.ActiveSystemAppName == "Display & Brightness")
+        {
+            DrawSettingsGroup(dc, new Rect(16 * scale, 190 * scale, width - 32 * scale, 110 * scale), scale,
+                new[] { ("☼", "明るさ", $"{runtime.Brightness:P0}"), ("◐", "外観", "ライト") });
+            var slider = new Rect(34 * scale, 345 * scale, width - 68 * scale, 18 * scale);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(205, 210, 218)), null, slider, 9 * scale, 9 * scale);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(42, 126, 235)), null,
+                new Rect(slider.X, slider.Y, slider.Width * runtime.Brightness, slider.Height), 9 * scale, 9 * scale);
+            dc.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(125, 132, 143)), 1),
+                new Point(slider.X + slider.Width * runtime.Brightness, slider.Y + slider.Height / 2), 10 * scale, 10 * scale);
+            DrawText(dc, "画面の明るさをタップして変更", new Rect(24 * scale, 375 * scale, width - 48 * scale, 24 * scale),
+                Color.FromRgb(105, 111, 122), 11 * scale, false, TextAlignment.Center);
+            DrawSettingsGroup(dc, new Rect(16 * scale, 430 * scale, width - 32 * scale, 72 * scale), scale,
+                new[] { ("☾", "集中モード", runtime.FocusEnabled ? "オン" : "オフ") });
+        }
+        else
+        {
+            DrawSettingsGroup(dc, new Rect(16 * scale, 190 * scale, width - 32 * scale, 150 * scale), scale,
+                new[] { ("ℹ", "ソフトウェアアップデート", "PreviewOS 26.12"), ("▣", "情報", "PreviewOS Runtime") });
+            DrawText(dc, "アップデートを確認", new Rect(22 * scale, 380 * scale, width - 44 * scale, 48 * scale),
+                Color.FromRgb(42, 126, 235), 14 * scale, true, TextAlignment.Center);
+            DrawText(dc, "この画面はPreviewOSの設定デモです。", new Rect(22 * scale, 445 * scale, width - 44 * scale, 30 * scale),
+                Color.FromRgb(112, 118, 130), 11 * scale, false, TextAlignment.Center);
+        }
+    }
+    private static void DrawSettingsSearch(DrawingContext dc, Rect rect, double scale)
+    {
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(226, 227, 233)),
+            null, rect, 11 * scale, 11 * scale);
+        DrawText(dc, "⌕  検索", new Rect(rect.X + 11 * scale, rect.Y + 3 * scale,
+            rect.Width - 22 * scale, rect.Height - 6 * scale),
+            Color.FromRgb(125, 128, 137), 14 * scale, false, TextAlignment.Left);
+    }
+
+    private static void DrawSettingsProfile(DrawingContext dc, Rect rect, double scale)
+    {
+        dc.DrawRoundedRectangle(Brushes.White,
+            new Pen(new SolidColorBrush(Color.FromRgb(228, 229, 234)), 0.7),
+            rect, 14 * scale, 14 * scale);
+        dc.DrawEllipse(new LinearGradientBrush(Color.FromRgb(102, 178, 255),
+            Color.FromRgb(44, 104, 210), 45), null,
+            new Point(rect.X + 36 * scale, rect.Y + rect.Height / 2), 23 * scale, 23 * scale);
+        DrawText(dc, "●", new Rect(rect.X + 17 * scale, rect.Y + 15 * scale,
+            38 * scale, 35 * scale), Colors.White, 20 * scale, true, TextAlignment.Center);
+        DrawText(dc, "PreviewOS User", new Rect(rect.X + 70 * scale, rect.Y + 14 * scale,
+            rect.Width - 100 * scale, 22 * scale), Color.FromRgb(28, 31, 38),
+            14 * scale, true, TextAlignment.Left);
+        DrawText(dc, "Apple Account のプレビュー", new Rect(rect.X + 70 * scale,
+            rect.Y + 39 * scale, rect.Width - 100 * scale, 17 * scale),
+            Color.FromRgb(125, 128, 137), 10 * scale, false, TextAlignment.Left);
+        DrawText(dc, "›", new Rect(rect.Right - 27 * scale, rect.Y + 19 * scale,
+            15 * scale, 30 * scale), Color.FromRgb(164, 166, 173),
+            22 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawSettingsSectionTitle(DrawingContext dc, string title,
+        double y, double scale)
+    {
+        DrawText(dc, title, new Rect(22 * scale, y, 340 * scale, 18 * scale),
+            Color.FromRgb(93, 96, 105), 11 * scale, true, TextAlignment.Left);
+    }
+
+    private static void DrawSettingsGroup(DrawingContext dc, Rect rect, double scale,
+        IReadOnlyList<(string Icon, string Title, string Detail)> rows)
+    {
+        dc.DrawRoundedRectangle(Brushes.White,
+            new Pen(new SolidColorBrush(Color.FromRgb(230, 231, 236)), 0.7),
+            rect, 13 * scale, 13 * scale);
+        var rowHeight = rect.Height / rows.Count;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var rowY = rect.Y + i * rowHeight;
+            if (i > 0)
+                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(232, 233, 237)), 0.7),
+                    new Point(rect.X + 48 * scale, rowY),
+                    new Point(rect.Right - 12 * scale, rowY));
+            DrawText(dc, rows[i].Icon, new Rect(rect.X + 10 * scale, rowY + 3 * scale,
+                29 * scale, rowHeight - 6 * scale), Color.FromRgb(54, 124, 226),
+                15 * scale, true, TextAlignment.Center);
+            DrawText(dc, rows[i].Title, new Rect(rect.X + 47 * scale, rowY + 3 * scale,
+                rect.Width * 0.48, rowHeight - 6 * scale), Color.FromRgb(29, 31, 37),
+                11 * scale, false, TextAlignment.Left);
+            DrawText(dc, rows[i].Detail, new Rect(rect.Right - 112 * scale, rowY + 3 * scale,
+                88 * scale, rowHeight - 6 * scale), Color.FromRgb(139, 141, 149),
+                9 * scale, false, TextAlignment.Right);
+            DrawText(dc, "›", new Rect(rect.Right - 19 * scale, rowY + 3 * scale,
+                12 * scale, rowHeight - 6 * scale), Color.FromRgb(183, 185, 191),
+                16 * scale, false, TextAlignment.Center);
+        }
+    }
+
+    private static void DrawCalculator(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        DrawText(dc, state.CalculatorExpression, new Rect(24 * scale, 135 * scale,
+            width - 48 * scale, 24 * scale), Color.FromRgb(120, 126, 139),
+            12 * scale, false, TextAlignment.Right);
+        DrawText(dc, state.CalculatorDisplay, new Rect(24 * scale, 160 * scale,
+            width - 48 * scale, 70 * scale), Color.FromRgb(24, 28, 36),
+            48 * scale, false, TextAlignment.Right);
+        string[,] keys = {
+            { "AC", "+/-", "%", "÷" }, { "7", "8", "9", "×" },
+            { "4", "5", "6", "−" }, { "1", "2", "3", "+" }, { "0", ".", "=", "=" }
+        };
+        for (var row = 0; row < 5; row++)
+        for (var col = 0; col < 4; col++)
+        {
+            if (row == 4 && col == 3) continue;
+            var rect = new Rect((18 + col * 94) * scale, (270 + row * 78) * scale,
+                (row == 4 && col == 0 ? 184 : 86) * scale, 68 * scale);
+            var key = keys[row, col];
+            var op = key is "÷" or "×" or "−" or "+" or "=";
+            var utility = row == 0;
+            var fill = op ? Color.FromRgb(246, 158, 54) :
+                utility ? Color.FromRgb(202, 207, 216) : Color.FromRgb(62, 68, 79);
+            dc.DrawRoundedRectangle(new SolidColorBrush(fill), null, rect, 34 * scale, 34 * scale);
+            DrawText(dc, key, rect, utility ? Color.FromRgb(26, 30, 38) : Colors.White,
+                22 * scale, false, TextAlignment.Center);
+        }
+    }
+
+    private static void DrawClock(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var elapsed = state.StopwatchElapsed;
+        DrawText(dc, "ストップウォッチ", new Rect(22 * scale, 145 * scale,
+            width - 44 * scale, 28 * scale), Color.FromRgb(87, 94, 108),
+            14 * scale, false, TextAlignment.Center);
+        DrawText(dc, $"{(int)elapsed.TotalMinutes:00}:{elapsed.Seconds:00}.{elapsed.Milliseconds / 10:00}",
+            new Rect(18 * scale, 245 * scale, width - 36 * scale, 78 * scale),
+            Color.FromRgb(24, 29, 38), 43 * scale, false, TextAlignment.Center);
+        var start = new Rect(55 * scale, 390 * scale, 126 * scale, 54 * scale);
+        var reset = new Rect(220 * scale, 390 * scale, 126 * scale, 54 * scale);
+        dc.DrawEllipse(new SolidColorBrush(state.StopwatchRunning
+            ? Color.FromRgb(255, 225, 225) : Color.FromRgb(221, 246, 229)), null,
+            new Point(start.X + start.Width / 2, start.Y + start.Height / 2), 58 * scale, 27 * scale);
+        DrawText(dc, state.StopwatchRunning ? "停止" : "開始", start,
+            state.StopwatchRunning ? Color.FromRgb(210, 58, 58) : Color.FromRgb(36, 145, 78),
+            16 * scale, true, TextAlignment.Center);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(232, 235, 241)), null,
+            new Point(reset.X + reset.Width / 2, reset.Y + reset.Height / 2), 58 * scale, 27 * scale);
+        DrawText(dc, "リセット", reset, Color.FromRgb(62, 70, 84),
+            14 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawNotes(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var card = new Rect(16 * scale, 136 * scale, width - 32 * scale, 580 * scale);
+        dc.DrawRoundedRectangle(Brushes.White, null, card, 18 * scale, 18 * scale);
+        DrawText(dc, "+  新規メモ", new Rect(card.Right - 132 * scale, card.Y + 12 * scale,
+            112 * scale, 28 * scale), Color.FromRgb(38, 123, 225),
+            12 * scale, true, TextAlignment.Right);
+        DrawText(dc, state.SelectedNoteTitle, new Rect(card.X + 18 * scale, card.Y + 55 * scale,
+            card.Width - 36 * scale, 34 * scale), Color.FromRgb(35, 39, 48),
+            22 * scale, true, TextAlignment.Left);
+        DrawText(dc, state.SelectedNoteBody.Length == 0 ? "ここをクリックして入力できます" :
+            state.SelectedNoteBody, new Rect(card.X + 18 * scale, card.Y + 100 * scale,
+            card.Width - 36 * scale, 260 * scale), Color.FromRgb(72, 78, 90),
+            14 * scale, false, TextAlignment.Left);
+        DrawText(dc, "キーボードで入力 • Enterで改行 • Backspaceで削除",
+            new Rect(card.X + 18 * scale, card.Bottom - 42 * scale,
+            card.Width - 36 * scale, 24 * scale), Color.FromRgb(145, 150, 160),
+            9 * scale, false, TextAlignment.Left);
+    }
+
+    private static void DrawMusic(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var card = new Rect(22 * scale, 170 * scale, width - 44 * scale, 410 * scale);
+        dc.DrawRoundedRectangle(new LinearGradientBrush(
+            Color.FromRgb(242, 120, 154), Color.FromRgb(117, 64, 150), 45),
+            null, card, 22 * scale, 22 * scale);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(55, 255, 255, 255)), null,
+            new Point(width / 2, card.Y + 132 * scale), 76 * scale, 76 * scale);
+        DrawText(dc, "♫", new Rect(width / 2 - 55 * scale, card.Y + 78 * scale,
+            110 * scale, 110 * scale), Colors.White, 62 * scale, true, TextAlignment.Center);
+        DrawText(dc, state.MusicTrack, new Rect(card.X + 20 * scale, card.Y + 245 * scale,
+            card.Width - 40 * scale, 28 * scale), Colors.White, 17 * scale, true, TextAlignment.Center);
+        DrawText(dc, "PreviewOS • ローカルデモ", new Rect(card.X + 20 * scale,
+            card.Y + 276 * scale, card.Width - 40 * scale, 20 * scale),
+            Color.FromRgb(247, 226, 237), 10 * scale, false, TextAlignment.Center);
+        DrawText(dc, state.MusicPlaying ? "Ⅱ  一時停止" : "▶  再生",
+            new Rect(card.X + 40 * scale, card.Y + 325 * scale, card.Width - 80 * scale, 48 * scale),
+            Colors.White, 19 * scale, true, TextAlignment.Center);
+        DrawText(dc, state.MusicPlaying ? "再生中（音声出力は未接続）" : "停止中",
+            new Rect(24 * scale, card.Bottom + 28 * scale, width - 48 * scale, 22 * scale),
+            Color.FromRgb(105, 111, 124), 10 * scale, false, TextAlignment.Center);
+    }
+
+
+    private static void DrawPhotos(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        DrawText(dc, "ライブラリ", new Rect(20 * scale, 130 * scale, width - 40 * scale, 24 * scale),
+            Color.FromRgb(80, 85, 96), 13 * scale, true, TextAlignment.Left);
+        for (var i = 0; i < 12; i++)
+        {
+            var col = i % 3;
+            var row = i / 3;
+            var rect = new Rect((16 + col * 118) * scale, (164 + row * 118) * scale,
+                110 * scale, 108 * scale);
+            var hue = i * 21;
+            var colorA = Color.FromRgb((byte)(70 + hue % 130), (byte)(120 + hue % 90), (byte)(170 + hue % 70));
+            var colorB = Color.FromRgb((byte)(190 - hue % 90), (byte)(90 + hue % 100), (byte)(120 + hue % 80));
+            dc.DrawRoundedRectangle(new LinearGradientBrush(colorA, colorB, 45), null, rect, 12 * scale, 12 * scale);
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(100, 255, 255, 255)), null,
+                new Point(rect.X + rect.Width * 0.68, rect.Y + rect.Height * 0.35), 20 * scale, 20 * scale);
+            if (state.PhotoSelectedIndex == i)
+                dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(35, 126, 245)), 3 * scale),
+                    rect, 12 * scale, 12 * scale);
+        }
+        DrawText(dc, $"選択中：写真 {state.PhotoSelectedIndex + 1} / {state.PhotoCount}",
+            new Rect(20 * scale, 650 * scale, width - 40 * scale, 24 * scale),
+            Color.FromRgb(70, 77, 91), 11 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawCalendar(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        DrawText(dc, state.CalendarMonth.ToString("yyyy年 M月", CultureInfo.CurrentCulture),
+            new Rect(22 * scale, 142 * scale, width - 44 * scale, 36 * scale),
+            Color.FromRgb(28, 32, 40), 24 * scale, true, TextAlignment.Center);
+        DrawText(dc, "‹", new Rect(20 * scale, 190 * scale, 55 * scale, 42 * scale),
+            Color.FromRgb(38, 123, 225), 27 * scale, true, TextAlignment.Center);
+        DrawText(dc, "›", new Rect((width - 75 * scale), 190 * scale, 55 * scale, 42 * scale),
+            Color.FromRgb(38, 123, 225), 27 * scale, true, TextAlignment.Center);
+        var names = new[] { "日", "月", "火", "水", "木", "金", "土" };
+        for (var col = 0; col < 7; col++)
+            DrawText(dc, names[col], new Rect((18 + col * 49) * scale, 245 * scale, 42 * scale, 24 * scale),
+                Color.FromRgb(120, 126, 138), 11 * scale, true, TextAlignment.Center);
+        var offset = (int)new DateTime(state.CalendarMonth.Year, state.CalendarMonth.Month, 1).DayOfWeek;
+        var days = DateTime.DaysInMonth(state.CalendarMonth.Year, state.CalendarMonth.Month);
+        for (var day = 1; day <= days; day++)
+        {
+            var index = offset + day - 1;
+            var col = index % 7;
+            var row = index / 7;
+            var rect = new Rect((18 + col * 49) * scale, (278 + row * 54) * scale, 42 * scale, 42 * scale);
+            if (day == state.CalendarSelectedDay)
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(43, 125, 235)), null,
+                    new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2), 19 * scale, 19 * scale);
+            DrawText(dc, day.ToString(CultureInfo.InvariantCulture), rect,
+                day == state.CalendarSelectedDay ? Colors.White : Color.FromRgb(35, 40, 49),
+                12 * scale, day == state.CalendarSelectedDay, TextAlignment.Center);
+        }
+        DrawText(dc, $"選択日：{state.CalendarMonth.Month}月{state.CalendarSelectedDay}日",
+            new Rect(22 * scale, 640 * scale, width - 44 * scale, 30 * scale),
+            Color.FromRgb(75, 82, 96), 13 * scale, true, TextAlignment.Center);
+    }
+
+    private static void DrawFiles(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        DrawText(dc, state.FilesCurrentFolder, new Rect(20 * scale, 136 * scale, width - 40 * scale, 28 * scale),
+            Color.FromRgb(34, 39, 48), 20 * scale, true, TextAlignment.Left);
+        var rows = new[] { "iCloud Drive", "ダウンロード", "書類", "最近削除した項目" };
+        var icons = new[] { "☁", "↓", "▤", "⌫" };
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var rect = new Rect(16 * scale, (184 + i * 76) * scale, width - 32 * scale, 66 * scale);
+            dc.DrawRoundedRectangle(Brushes.White, null, rect, 12 * scale, 12 * scale);
+            DrawText(dc, icons[i], new Rect(rect.X + 14 * scale, rect.Y + 8 * scale, 42 * scale, 48 * scale),
+                Color.FromRgb(54, 143, 226), 23 * scale, true, TextAlignment.Center);
+            DrawText(dc, rows[i], new Rect(rect.X + 66 * scale, rect.Y + 8 * scale, rect.Width - 90 * scale, 48 * scale),
+                Color.FromRgb(38, 43, 52), 13 * scale, false, TextAlignment.Left);
+            DrawText(dc, "›", new Rect(rect.Right - 26 * scale, rect.Y + 8 * scale, 18 * scale, 48 * scale),
+                Color.FromRgb(155, 160, 170), 20 * scale, false, TextAlignment.Center);
+        }
+        DrawText(dc, "‹  戻る", new Rect(20 * scale, 510 * scale, 100 * scale, 36 * scale),
+            Color.FromRgb(40, 125, 226), 13 * scale, true, TextAlignment.Left);
+    }
+
+    private static void DrawSafari(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var address = new Rect(18 * scale, 140 * scale, width - 36 * scale, 42 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(231, 234, 239)), null, address, 12 * scale, 12 * scale);
+        DrawText(dc, "⌕  " + state.SafariAddress, new Rect(address.X + 12 * scale, address.Y + 7 * scale,
+            address.Width - 24 * scale, 28 * scale), Color.FromRgb(56, 62, 73), 12 * scale, false, TextAlignment.Left);
+        var page = new Rect(18 * scale, 198 * scale, width - 36 * scale, 390 * scale);
+        dc.DrawRoundedRectangle(Brushes.White, null, page, 16 * scale, 16 * scale);
+        DrawText(dc, "PreviewOS", new Rect(page.X + 20 * scale, page.Y + 50 * scale,
+            page.Width - 40 * scale, 38 * scale), Color.FromRgb(32, 108, 204), 27 * scale, true, TextAlignment.Center);
+        DrawText(dc, "ブラウザUIプレビュー", new Rect(page.X + 20 * scale, page.Y + 100 * scale,
+            page.Width - 40 * scale, 25 * scale), Color.FromRgb(55, 62, 75), 15 * scale, true, TextAlignment.Center);
+        DrawText(dc, "外部サイトへの通信は行いません。\nアドレス・タブ状態の操作を確認できます。",
+            new Rect(page.X + 25 * scale, page.Y + 150 * scale, page.Width - 50 * scale, 72 * scale),
+            Color.FromRgb(115, 121, 133), 11 * scale, false, TextAlignment.Center);
+        DrawText(dc, "‹       ›       □ " + state.SafariTabCount + "       ＋",
+            new Rect(28 * scale, 610 * scale, width - 56 * scale, 42 * scale),
+            Color.FromRgb(50, 113, 190), 16 * scale, true, TextAlignment.Center);
+        DrawText(dc, "タブ数：" + state.SafariTabCount,
+            new Rect(20 * scale, 660 * scale, width - 40 * scale, 20 * scale),
+            Color.FromRgb(125, 130, 141), 10 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawCamera(DrawingContext dc, double width, double height,
+        PreviewOSRuntime runtime, double scale)
+    {
+        var state = runtime.SystemApps;
+        var view = new Rect(12 * scale, 135 * scale, width - 24 * scale, 510 * scale);
+        dc.DrawRoundedRectangle(new LinearGradientBrush(
+            Color.FromRgb(62, 76, 91), Color.FromRgb(20, 25, 34), 90), null, view, 18 * scale, 18 * scale);
+        if (state.CameraGridEnabled)
+        {
+            for (var i = 1; i <= 2; i++)
+            {
+                var x = view.X + view.Width * i / 3;
+                var y = view.Y + view.Height * i / 3;
+                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(100, 255, 255, 255)), 1),
+                    new Point(x, view.Y), new Point(x, view.Bottom));
+                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(100, 255, 255, 255)), 1),
+                    new Point(view.X, y), new Point(view.Right, y));
+            }
+        }
+        DrawText(dc, "PreviewOS Camera", new Rect(view.X + 15 * scale, view.Y + 20 * scale,
+            view.Width - 30 * scale, 26 * scale), Colors.White, 15 * scale, true, TextAlignment.Center);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(245, 245, 245)), new Pen(Brushes.Gray, 2 * scale),
+            new Point(width / 2, 610 * scale), 28 * scale, 28 * scale);        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(56, 65, 79)), null,
+            new Rect(width - 94 * scale, 590 * scale, 70 * scale, 38 * scale), 10 * scale, 10 * scale);
+        DrawText(dc, "格子", new Rect(width - 94 * scale, 590 * scale, 70 * scale, 38 * scale),
+            Colors.White, 11 * scale, true, TextAlignment.Center);
+        DrawText(dc, "撮影 " + state.CameraCaptureCount + " 枚     " +
+            (state.CameraGridEnabled ? "グリッド ON" : "グリッド OFF"),
+            new Rect(18 * scale, 660 * scale, width - 36 * scale, 22 * scale),
+            Colors.White, 10 * scale, false, TextAlignment.Center);
+        DrawText(dc, "実カメラ映像は未接続", new Rect(20 * scale, 350 * scale, width - 40 * scale, 24 * scale),
+            Color.FromRgb(225, 230, 237), 12 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawGenericSystemAppContent(DrawingContext dc, double width,
+        double height, string appName, double scale)
+    {
+        var card = new Rect(16 * scale, 140 * scale, width - 32 * scale, 190 * scale);
+        dc.DrawRoundedRectangle(Brushes.White, null, card, 18 * scale, 18 * scale);
+        var headline = appName switch
+        {
+            "Calendar" => DateTime.Now.ToString("M月 d日 dddd", CultureInfo.CurrentCulture),
+            "General" => "情報とソフトウェアアップデート",
+            "Display & Brightness" => "外観と画面の明るさ",
+            "Photos" => "ライブラリ",
+            "Safari" => "お気に入り",
+            "Files" => "最近使った項目",
+            "Music" => "今すぐ聴こう",
+            "Camera" => "カメラ",
+            _ => appName
+        };
+        DrawText(dc, headline, new Rect(card.X + 18 * scale, card.Y + 20 * scale,
+            card.Width - 36 * scale, 30 * scale), Color.FromRgb(30, 34, 42),
+            19 * scale, true, TextAlignment.Left);
+        DrawText(dc, appName == "Camera" ? "カメラプレビューは未接続です" :
+            "このアプリのプレビュー画面", new Rect(card.X + 18 * scale,
+            card.Y + 65 * scale, card.Width - 36 * scale, 24 * scale),
+            Color.FromRgb(115, 120, 132), 11 * scale, false, TextAlignment.Left);
+        var secondary = new Rect(16 * scale, 346 * scale, width - 32 * scale, 92 * scale);
+        dc.DrawRoundedRectangle(Brushes.White, null, secondary, 15 * scale, 15 * scale);
+        DrawText(dc, "コンテンツはPreviewOS内で表示されます",
+            new Rect(secondary.X + 16 * scale, secondary.Y + 16 * scale,
+                secondary.Width - 32 * scale, 22 * scale),
+            Color.FromRgb(70, 77, 91), 10 * scale, false, TextAlignment.Left);
+    }
+
+    public static bool TryHitSettingsRow(double normalizedY, out string setting)
+    {
+        setting = string.Empty;
+        var y = normalizedY * PreviewOSDeviceProfile.IPhone17Pro.HeightPoints;
+        // Coordinates correspond to the grouped rows in the Settings surface.
+        if (y is >= 280 and < 318.5) setting = "wifi";
+        else if (y is >= 318.5 and < 357) setting = "bluetooth";
+        else if (y is >= 357 and < 395.5) setting = "cellular";
+        else if (y is >= 395.5 and < 434) setting = "airplane";
+        else if (y is >= 471 and < 509.8) setting = "display";
+        else if (y is >= 509.8 and < 548.6) setting = "notifications";
+        else if (y is >= 548.6 and < 587.4) setting = "focus";
+        else if (y is >= 587.4 and < 626.2) setting = "general";
+        else if (y is >= 626.2 and < 665) setting = "battery";
+        return setting.Length > 0;
     }
 
     public static bool TryHitSystemAppAction(double normalizedY, out string action)
@@ -398,6 +916,33 @@ internal sealed class PreviewOSSystemCompositor
             else appName = "Camera";
         }
         return appName.Length > 0;
+    }
+
+    private static void DrawLockWidget(DrawingContext dc, Rect rect, string title,
+        string value, string subtitle, double scale)
+    {
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(74, 255, 255, 255)),
+            new Pen(new SolidColorBrush(Color.FromArgb(75, 255, 255, 255)), 1),
+            rect, 17 * scale, 17 * scale);
+        DrawText(dc, title, new Rect(rect.X + 10 * scale, rect.Y + 7 * scale,
+            rect.Width - 20 * scale, 12 * scale), Color.FromRgb(220, 229, 245),
+            8 * scale, true, TextAlignment.Left);
+        DrawText(dc, value, new Rect(rect.X + 10 * scale, rect.Y + 22 * scale,
+            rect.Width - 20 * scale, 25 * scale), Colors.White,
+            18 * scale, true, TextAlignment.Left);
+        DrawText(dc, subtitle, new Rect(rect.X + 10 * scale, rect.Y + 49 * scale,
+            rect.Width - 20 * scale, 14 * scale), Color.FromRgb(224, 230, 242),
+            8 * scale, false, TextAlignment.Left);
+    }
+
+    private static void DrawLockQuickAction(DrawingContext dc, Rect rect,
+        string glyph, double scale)
+    {
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(84, 12, 18, 30)),
+            new Pen(new SolidColorBrush(Color.FromArgb(95, 255, 255, 255)), 1),
+            new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2),
+            rect.Width / 2, rect.Height / 2);
+        DrawText(dc, glyph, rect, Colors.White, 22 * scale, true, TextAlignment.Center);
     }
 
     private static void DrawNotificationCard(
