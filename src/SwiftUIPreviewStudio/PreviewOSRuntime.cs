@@ -291,12 +291,16 @@ internal sealed class PreviewOSRuntime
             else if (input.Gesture == PreviewOSGesture.Swipe &&
                      startY <= 0.10 && startX >= 0.72 && input.DeltaY >= 0.10)
                 ShowControlCenter();
-            else if (input.Gesture == PreviewOSGesture.Tap &&
-                     Root?.Type == "TabView" && input.NormalizedY >= 0.84)
+            else if (input.Gesture == PreviewOSGesture.Tap && Root?.Type == "TabView")
             {
-                var tab = Math.Clamp((int)(input.NormalizedX * Root.Children.Count), 0,
-                    Math.Max(0, Root.Children.Count - 1));
-                SelectTab(tab);
+                var tabBarTop = (Device.HeightPoints - Device.SafeArea.Bottom -
+                    PreviewOSSystemCompositor.TabBarHeight) / Device.HeightPoints;
+                if (input.NormalizedY >= tabBarTop && Root.Children.Count > 0)
+                {
+                    var tab = Math.Clamp((int)(input.NormalizedX * Root.Children.Count), 0,
+                        Root.Children.Count - 1);
+                    SelectTab(tab);
+                }
             }
         }
         else if (DisplayMode == PreviewOSDisplayMode.HomeScreen)
