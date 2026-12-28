@@ -1102,6 +1102,24 @@ Check(previewOSSystem.Input.PointerUp(29, 0.75 * 402, 0.245 * 874, systemInputTi
     "PreviewOS completes a Focus tile tap");
 Check(previewOSSystem.FocusEnabled,
     "Control Center toggles Focus mode state");
+Check(previewOSSystem.Input.PointerDown(30, 0.75 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(4.2)),
+    "PreviewOS accepts a second Focus tile tap");
+Check(previewOSSystem.Input.PointerUp(30, 0.75 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(4310)),
+    "PreviewOS completes a second Focus tile tap");
+Check(!previewOSSystem.FocusEnabled,
+    "Control Center can disable Focus mode after enabling it");
+Check(previewOSSystem.Input.PointerDown(31, 0.25 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(4.4)),
+    "PreviewOS accepts an Airplane Mode disable tap");
+Check(previewOSSystem.Input.PointerUp(31, 0.25 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(4510)),
+    "PreviewOS completes an Airplane Mode disable tap");
+Check(!previewOSSystem.AirplaneModeEnabled,
+    "Airplane Mode can be switched off independently");
+Check(previewOSSystem.Input.PointerDown(32, 0.25 * 402, 0.145 * 874, 402, 874, systemInputTime.AddSeconds(4.6)),
+    "PreviewOS accepts a Wi-Fi re-enable tap");
+Check(previewOSSystem.Input.PointerUp(32, 0.25 * 402, 0.145 * 874, systemInputTime.AddMilliseconds(4710)),
+    "PreviewOS completes a Wi-Fi re-enable tap");
+Check(previewOSSystem.WifiEnabled && !previewOSSystem.AirplaneModeEnabled,
+    "Wi-Fi can be re-enabled after Airplane Mode is disabled");
 
 // Advanced PreviewOS system surfaces: notification flow, app switcher,
 // home-screen app launch, system Settings and lock/unlock lifecycle.
