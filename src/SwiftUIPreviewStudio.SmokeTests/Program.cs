@@ -928,6 +928,8 @@ previewOSSystem.LoadScene(previewOSRoot);
 previewOSSystem.Start();
 var systemInputTime = DateTimeOffset.Parse("2026-12-28T09:10:00+09:00");
 Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.App, "PreviewOS opens a loaded preview in the app foreground");
+Check(previewOSSystem.ForegroundApp?.Definition.Id == "preview-studio",
+    "starting PreviewOS registers the initial Preview Studio app session");
 Check(previewOSSystem.Input.PointerDown(20, 200, 0.95 * 874, 402, 874, systemInputTime),
     "PreviewOS accepts a bottom-edge home gesture start");
 Check(previewOSSystem.Input.PointerUp(20, 200, 0.70 * 874, systemInputTime.AddMilliseconds(180)),
