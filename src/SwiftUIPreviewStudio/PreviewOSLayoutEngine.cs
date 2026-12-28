@@ -48,7 +48,13 @@ internal sealed class PreviewOSLayoutEngine
             Math.Max(0, device.WidthPoints - insets.Left - insets.Right),
             Math.Max(0, device.HeightPoints - insets.Top - insets.Bottom));
 
-        var rootLayout = Arrange(root, safeFrame, isRoot: true);
+        // SwiftParser adds a one-child VStack as a neutral host wrapper for
+        // non-TabView roots. Remove that wrapper for layout so the actual
+        // app root receives the full safe-area proposal (and Spacer can expand).
+        var effectiveRoot = root.Type == "VStack" && root.Children.Count == 1
+            ? root.Children[0]
+            : root;
+        var rootLayout = Arrange(effectiveRoot, safeFrame, isRoot: true);
         var count = CountNodes(rootLayout);
 
         return new PreviewOSLayoutSnapshot(
