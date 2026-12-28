@@ -226,7 +226,7 @@ internal sealed class PreviewOSLayoutEngine
             {
                 width = childSizes.Length == 0 ? 0 : childSizes.Max(size => size.Width);
                 height = childSizes.Sum(size => size.Height) +
-                    Math.Max(0, node.Children.Count - 1) * Math.Max(0, node.Spacing ?? 8);
+                    Math.Max(0, measureChildren.Length - 1) * Math.Max(0, node.Spacing ?? 8);
             }
         }
         else
