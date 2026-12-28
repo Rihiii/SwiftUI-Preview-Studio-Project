@@ -426,7 +426,7 @@ internal sealed class PreviewOSRuntime
 
     public bool ShowNotificationCenter()
     {
-        if (State != PreviewOSRuntimeState.Running ||
+        if (State != PreviewOSRuntimeState.Running || !NotificationsEnabled ||
             DisplayMode is PreviewOSDisplayMode.NotificationCenter or PreviewOSDisplayMode.LockScreen)
             return false;
         DisplayMode = PreviewOSDisplayMode.NotificationCenter;
