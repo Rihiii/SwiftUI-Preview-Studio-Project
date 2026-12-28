@@ -747,6 +747,20 @@ Check(appStateRuntime.ToggleDynamicIsland() && appStateRuntime.DynamicIslandExpa
     "Dynamic Island expands from its interactive runtime state");
 Check(appStateRuntime.ToggleDynamicIsland() && !appStateRuntime.DynamicIslandExpanded,
     "Dynamic Island collapses back to its compact state");
+Check(appStateRuntime.ToggleDynamicIsland() && appStateRuntime.DynamicIslandExpanded,
+    "Dynamic Island opens its expanded media surface");
+var initialIslandTrack = appStateRuntime.CurrentMusicTrack;
+Check(appStateRuntime.ChangeMusicTrack(1) &&
+      appStateRuntime.CurrentMusicTrack != initialIslandTrack && appStateRuntime.MusicPlaying,
+    "Dynamic Island next-track action changes the active track and starts playback");
+Check(appStateRuntime.ToggleMusicPlayback() && !appStateRuntime.MusicPlaying,
+    "Dynamic Island playback control pauses music");
+Check(appStateRuntime.ToggleMusicPlayback() && appStateRuntime.MusicPlaying,
+    "Dynamic Island playback control resumes music");
+Check(appStateRuntime.ChangeMusicTrack(-1) && appStateRuntime.CurrentMusicTrack == initialIslandTrack,
+    "Dynamic Island previous-track action returns to the prior track");
+Check(appStateRuntime.ToggleDynamicIsland() && !appStateRuntime.DynamicIslandExpanded,
+    "Dynamic Island media surface collapses after interaction");
 Check(appStateRuntime.LaunchSystemApp("Calculator"), "Calculator opens as a system app");
 Check(appStateRuntime.HandleSystemAppTap(0.18, 0.437), "Calculator accepts a 7 key tap");
 Check(appStateRuntime.HandleSystemAppTap(0.85, 0.615), "Calculator accepts an addition key tap");
