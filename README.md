@@ -8,7 +8,7 @@ Windows 10/11向けのSwiftソースエディター、iPhone風プレビュー�
 
 アプリ内に、SwiftUIプレビュー専用の独自ランタイム **PreviewOS** の基盤を追加しています。端末プロファイル、シーンの起動・停止、状態更新、レイアウト計算、タップ／スワイプ／長押し入力を独立して扱います。
 
-現時点のCanvas描画は引き続きWPFを使用しています。次の段階で独自描画サーフェスとシステムコンポジターに置き換え、AppleのSwiftUI / UIKitに依存しないプレビュー環境を拡張します。これはApple製iOSそのものを起動する仮想マシンではなく、iOS風のアプリプレビュー環境です。
+アプリ内容はPreviewOSのレイアウト結果を単一DrawingContextサーフェスへ直接描画します。SwiftUI ViewごとにWPF ButtonやTextBlockを生成する方式から切り替えました。WPFはWindows上のホストウィンドウやIDE、端末外枠・タブバーなどに残しています。次はシステムコンポジター、スクロール、タッチ入力、アニメーションを拡張します。これはApple製iOSそのものを起動する仮想マシンではなく、iOS風のアプリプレビュー環境です。
 
 詳細: [PreviewOS Runtime設計書](docs/PREVIEW_OS_RUNTIME.md)
 
