@@ -1159,6 +1159,15 @@ Check(advancedSystemRuntime.Input.PointerUp(52, 0.25 * 402, 0.14 * 874, advanced
 Check(advancedSystemRuntime.WifiEnabled != wifiBeforeControlCenterTap && advancedSystemRuntime.Events.Any(item => item.Kind == "settings.synced"), "Control Center updates shared Wi-Fi state and records synchronization");
 
 
+Check(advancedSystemRuntime.Input.PointerDown(44, 0.50 * 402, 0.90 * 874,
+        402, 874, advancedSystemTime.AddMilliseconds(4900)),
+    "Control Center dismissal swipe begins before testing the Settings lock action");
+Check(advancedSystemRuntime.Input.PointerUp(44, 0.50 * 402, 0.70 * 874,
+        advancedSystemTime.AddMilliseconds(5000)),
+    "Control Center dismissal swipe restores the foreground Settings app");
+Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+      advancedSystemRuntime.ActiveSystemAppName == "Settings",
+    "Dismissing Control Center restores the Settings foreground app");
 Check(PreviewOSSystemCompositor.TryHitSystemAppAction(0.20, out var lockAction) &&
       lockAction == "lock",
     "PreviewOS Settings hit testing exposes the Lock Device action");
