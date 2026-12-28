@@ -266,6 +266,31 @@ internal sealed class PreviewOSSystemCompositor
                 new Rect(cell.X + 2 * scale, cell.Y + 30 * scale, cell.Width - 4 * scale, 16 * scale),
                 color, 9 * scale, selected, TextAlignment.Center);
         }
+
+        if (runtime.TabBarLensActive && tabs.Count > 0)
+        {
+            var lensIndex = Math.Clamp((int)(runtime.TabBarLensX * tabs.Count), 0, tabs.Count - 1);
+            var lensIcon = tabs[lensIndex].IconName switch
+            {
+                "house" or "house.fill" => "⌂",
+                "gear" or "gearshape" => "⚙",
+                "heart" or "heart.fill" => "♥",
+                "star" or "star.fill" => "★",
+                "person" or "person.fill" => "●",
+                "magnifyingglass" => "⌕",
+                _ => "●"
+            };
+            var centerX = Math.Clamp(runtime.TabBarLensX * width, 31 * scale, width - 31 * scale);
+            var centerY = bar.Top + 4 * scale;
+            var lensRect = new Rect(centerX - 27 * scale, centerY - 32 * scale,
+                54 * scale, 54 * scale);
+            PreviewOSLiquidGlass.DrawPanel(dc, lensRect, 25 * scale, 1.5);
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(48, 255, 255, 255)), null,
+                new Point(centerX, centerY - 5 * scale), 23 * scale, 23 * scale);
+            DrawText(dc, lensIcon, new Rect(lensRect.X, lensRect.Y + 3 * scale,
+                lensRect.Width, 38 * scale), Color.FromRgb(0, 122, 255),
+                31 * scale, true, TextAlignment.Center);
+        }
     }
 
     public void DrawLockScreen(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
