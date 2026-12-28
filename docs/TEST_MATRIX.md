@@ -19,6 +19,11 @@ This document separates automated smoke coverage from manual acceptance. Expecte
 | A-11 | Navigation | NavigationStack, NavigationLink destination and back history are handled |
 | A-12 | Animation | Common animation duration and conditional transition modifiers are captured |
 | A-13 | Export | ZIP contains original Swift files, updated editor content, app entry point, XcodeGen workflow and asset catalogs |
+| A-14 | System compositor frame | Full screen, status bar, Dynamic Island, app viewport and home indicator rectangles use the selected device profile |
+| A-15 | System surfaces | App Preview, Home, Lock Screen, Notification Center, Control Center, App Switcher and lightweight system-app surfaces transition correctly |
+| A-16 | Edge gestures | Top-left swipe opens notifications; top-right swipe opens Control Center; bottom swipe opens Home or App Switcher |
+| A-17 | System settings | Wi-Fi, Bluetooth, airplane mode, Focus, flashlight, brightness, volume and battery values remain within valid ranges |
+| A-18 | System history / animation | Surface and settings changes enter bounded history; transition progress stays normalized |
 
 ## Manual Windows acceptance
 
@@ -34,6 +39,12 @@ This document separates automated smoke coverage from manual acceptance. Expecte
 | W-08 | Use nested stacks, shapes, gradients and glass styles | Layout remains inside the rounded phone viewport and text is readable |
 | W-09 | Save a file and reopen it | Latest source is retained |
 | W-10 | Export a project ZIP | Original source and assets are preserved and latest editor contents are included |
+| W-11 | Swipe down from the upper-left edge | Notification Center appears; swipe up or tap close dismisses it |
+| W-12 | Swipe down from the upper-right edge | Control Center appears and controls can be toggled |
+| W-13 | Change brightness / volume sliders | System values update and remain visible when the panel is reopened |
+| W-14 | Swipe up from the bottom edge | Home screen appears; tap Preview Studio to return to the app |
+| W-15 | Long-swipe up from the bottom edge | App Switcher appears and can return to the preview |
+| W-16 | Open Settings from Home | Lightweight system-app placeholder appears and can return Home or Preview Studio |
 
 ## Exported iOS project acceptance
 
