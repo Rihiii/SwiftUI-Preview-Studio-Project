@@ -189,9 +189,9 @@ public sealed class PreviewOSSurface : FrameworkElement
                 if (pressed.BindingKey is not null &&
                     TryGetNumericBinding(pressed, out var current))
                 {
-                    var frame = ToViewRect(FindLayoutNode(_snapshot?.Root, pressed)?.Frame ??
+                    var stepperFrame = ToViewRect(FindLayoutNode(_snapshot?.Root, pressed)?.Frame ??
                         default);
-                    var direction = point.X < frame.Left + frame.Width / 2 ? -1 : 1;
+                    var direction = point.X < stepperFrame.Left + stepperFrame.Width / 2 ? -1 : 1;
                     var next = current + direction;
                     if (pressed.MinimumValue is double min) next = Math.Max(min, next);
                     if (pressed.MaximumValue is double max) next = Math.Min(max, next);
