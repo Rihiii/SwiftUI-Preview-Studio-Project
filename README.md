@@ -4,6 +4,14 @@ Windows 10/11向けのSwiftソースエディター、iPhone風プレビュー�
 
 > **重要:** Apple公式のSwiftUIランタイム、Xcode、iOS Simulator、Swiftコンパイラーではありません。Tree-sitterでSwiftファイル全体の構文を解析し、プレビュー対象のViewサブセットを独自のパーサーとWPFで描画します。任意のSwiftコードをコンパイル・実行するものではありません。
 
+## PreviewOSランタイム（開発開始）
+
+アプリ内に、SwiftUIプレビュー専用の独自ランタイム **PreviewOS** の基盤を追加しています。端末プロファイル、シーンの起動・停止、状態更新、レイアウト計算、タップ／スワイプ／長押し入力を独立して扱います。
+
+アプリ内容はPreviewOSのレイアウト結果を単一DrawingContextサーフェスへ直接描画します。SwiftUI ViewごとにWPF ButtonやTextBlockを生成する方式から切り替えました。WPFはWindows上のホストウィンドウやIDE、端末外枠・タブバーなどに残しています。次はシステムコンポジター、スクロール、タッチ入力、アニメーションを拡張します。これはApple製iOSそのものを起動する仮想マシンではなく、iOS風のアプリプレビュー環境です。
+
+詳細: [PreviewOS Runtime設計書](docs/PREVIEW_OS_RUNTIME.md)
+
 ## 主な機能
 
 - Xcode風3ペインUI（Project Navigator / Swift Editor / Canvas）

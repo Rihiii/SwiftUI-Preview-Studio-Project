@@ -828,3 +828,209 @@ var stepperRoot = new SwiftParser(stepperSample).Parse();
 var stepperNode = stepperRoot.Children[0];
 Check(stepperNode.Type == "Stepper" && stepperNode.BindingKey == "quantity", "Stepper state binding is parsed");
 Check(stepperNode.MinimumValue == 1 && stepperNode.MaximumValue == 5, "Stepper lower and upper limits are parsed");
+
+
+// Independent PreviewOS runtime: scene lifecycle, state bridge, layout and input.
+var previewOSSource = """
+import SwiftUI
+struct ContentView: View {
+    @State private var count = 0
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Count: \(count)")
+            Button("Add") {
+                count += 1
+            }
+            Spacer()
+        }
+    }
+}
+""";
+var previewOSRoot = new SwiftParser(previewOSSource).Parse();
+var previewOSStack = previewOSRoot.Children[0];
+var previewOSButton = previewOSStack.Children.Single(node => node.Type == "Button");
+var previewOS = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOS.State == PreviewOSRuntimeState.Stopped, "PreviewOS starts in stopped lifecycle state");
+Check(previewOS.Device.Name == "iPhone 17 Pro" && previewOS.Device.Scale == 3, "PreviewOS device profile is available");
+previewOS.LoadScene(previewOSRoot);
+Check(previewOS.State == PreviewOSRuntimeState.Booting, "loading a scene enters booting state");
+previewOS.Start();
+Check(previewOS.State == PreviewOSRuntimeState.Running, "PreviewOS transitions to running");
+Check(previewOS.LastLayout is not null && previewOS.LastLayout.NodeCount >= 4, "PreviewOS creates an independent layout snapshot");
+Check(previewOS.LastLayout!.SafeAreaFrame.Y == 62, "PreviewOS applies the device top safe area");
+Check(previewOS.LastLayout.SafeAreaFrame.Height == 778, "PreviewOS applies the device bottom safe area");
+Check(previewOS.InvokeAction(previewOSButton), "PreviewOS routes button action into restricted state evaluator");
+Check(previewOSButton.StateStore?.TryGet("count", out var previewOSCount) == true &&
+      Convert.ToInt32(previewOSCount) == 1, "PreviewOS action updates @State without executing arbitrary Swift");
+Check(previewOS.SetBinding(previewOSButton.StateStore, "count", 9), "PreviewOS accepts state binding updates while running");
+Check(previewOSButton.StateStore?.TryGet("count", out previewOSCount) == true &&
+      Convert.ToInt32(previewOSCount) == 9, "PreviewOS binding bridge stores the new value");
+previewOS.Pause();
+Check(previewOS.State == PreviewOSRuntimeState.Paused, "PreviewOS can pause");
+Check(!previewOS.InvokeAction(previewOSButton), "paused PreviewOS rejects app actions");
+previewOS.Resume();
+Check(previewOS.State == PreviewOSRuntimeState.Running, "PreviewOS can resume");
+Check(previewOS.Events.Count >= 6, "PreviewOS keeps a bounded runtime event log");
+previewOS.Stop();
+Check(previewOS.State == PreviewOSRuntimeState.Stopped && previewOS.Root is null, "PreviewOS cleanly detaches a scene");
+
+var previewOSInput = new PreviewOSInputRouter();
+var previewOSInputEvents = new List<PreviewOSInputEvent>();
+previewOSInput.Routed += previewOSInputEvents.Add;
+var previewOSInputStart = DateTimeOffset.Parse("2026-12-28T09:00:00+09:00");
+Check(previewOSInput.PointerDown(1, 100, 200, 402, 874, previewOSInputStart), "PreviewOS accepts a normalized pointer-down");
+Check(previewOSInput.PointerUp(1, 100, 200, previewOSInputStart.AddMilliseconds(120)), "PreviewOS accepts pointer-up");
+Check(previewOSInputEvents.Last().Gesture == PreviewOSGesture.Tap, "PreviewOS recognizes a tap gesture");
+Check(Math.Abs(previewOSInputEvents.Last().NormalizedX - (100d / 402d)) < 0.0001, "PreviewOS maps host coordinates to device-relative points");
+Check(previewOSInput.PointerDown(2, 20, 20, 402, 874, previewOSInputStart), "PreviewOS starts a second pointer stream");
+Check(previewOSInput.PointerUp(2, 200, 20, previewOSInputStart.AddMilliseconds(180)), "PreviewOS ends a swipe pointer stream");
+Check(previewOSInputEvents.Last().Gesture == PreviewOSGesture.Swipe, "PreviewOS recognizes a swipe gesture");
+Check(previewOSInput.PointerDown(3, 50, 50, 402, 874, previewOSInputStart), "PreviewOS starts a long-press pointer stream");
+Check(previewOSInput.PointerUp(3, 50, 50, previewOSInputStart.AddMilliseconds(700)), "PreviewOS ends a long-press pointer stream");
+Check(previewOSInputEvents.Last().Gesture == PreviewOSGesture.LongPress, "PreviewOS recognizes a long press");
+Check(!previewOSInput.PointerDown(4, 0, 0, 0, 874, previewOSInputStart), "PreviewOS rejects invalid device dimensions");
+Check(previewOSInput.PointerCancel(99, previewOSInputStart) == false, "PreviewOS ignores cancellation for an unknown pointer");
+
+
+var previewOSTabRoot = new UiNode { Type = "TabView" };
+var firstTab = new UiNode { Type = "VStack", TabTitle = "Home" };
+firstTab.Children.Add(new UiNode { Type = "Text", Text = "Home content" });
+var secondTab = new UiNode { Type = "VStack", TabTitle = "Settings" };
+secondTab.Children.Add(new UiNode { Type = "Text", Text = "Settings content" });
+previewOSTabRoot.Children.Add(firstTab);
+previewOSTabRoot.Children.Add(secondTab);
+var previewOSTabRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+previewOSTabRuntime.LoadScene(previewOSTabRoot);
+previewOSTabRuntime.Start();
+Check(previewOSTabRuntime.LastLayout?.Root.Source == firstTab, "PreviewOS lays out the initially selected TabView screen");
+Check(previewOSTabRuntime.SelectTab(1), "PreviewOS changes the active tab");
+Check(previewOSTabRuntime.SelectedTabIndex == 1, "PreviewOS owns the selected tab index");
+Check(previewOSTabRuntime.LastLayout?.Root.Source == secondTab, "PreviewOS lays out only the selected TabView screen");
+
+var previewOSConditionalState = new PreviewStateStore();
+previewOSConditionalState.Set("isReady", true);
+var previewOSConditional = new UiNode
+{
+    Type = "Conditional",
+    ConditionExpression = "isReady",
+    StateStore = previewOSConditionalState
+};
+var previewOSReadyBranch = new UiNode { Type = "VStack" };
+previewOSReadyBranch.Children.Add(new UiNode { Type = "Text", Text = "Ready" });
+var previewOSLoadingBranch = new UiNode { Type = "VStack" };
+previewOSLoadingBranch.Children.Add(new UiNode { Type = "Text", Text = "Loading" });
+previewOSConditional.Children.Add(previewOSReadyBranch);
+previewOSConditional.Children.Add(previewOSLoadingBranch);
+var previewOSConditionSnapshot = new PreviewOSLayoutEngine().Layout(
+    previewOSConditional, PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOSConditionSnapshot.Root.Source == previewOSReadyBranch,
+    "PreviewOS resolves the active if/else branch before layout");
+
+var previewOSForEachStore = new PreviewStateStore();
+previewOSForEachStore.Set("items", new List<object?> { "A", "B", "C" });
+var previewOSForEach = new UiNode
+{
+    Type = "ForEach",
+    CollectionKey = "items",
+    ItemVariable = "item",
+    StateStore = previewOSForEachStore
+};
+previewOSForEach.Children.Add(new UiNode { Type = "Text", Text = "Item" });
+var previewOSForEachSnapshot = new PreviewOSLayoutEngine().Layout(
+    previewOSForEach, PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOSForEachSnapshot.Root.Children.Count == 3,
+    "PreviewOS expands static collection items into repeated layout nodes");
+
+
+var previewOSFullBleedRoot = new UiNode
+{
+    Type = "Color",
+    IgnoresSafeArea = true,
+    ForegroundColor = "#121212"
+};
+var previewOSFullBleed = new PreviewOSLayoutEngine().Layout(
+    previewOSFullBleedRoot, PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOSFullBleed.SafeAreaFrame.Y == 0 && previewOSFullBleed.SafeAreaFrame.Height == 874,
+    "PreviewOS removes safe-area insets for a root ignoresSafeArea view");
+
+var previewOSNavigation = new UiNode
+{
+    Type = "NavigationStack",
+    NavigationContext = new PreviewNavigationContext()
+};
+var previewOSNavigationInitial = new UiNode { Type = "VStack" };
+previewOSNavigationInitial.Children.Add(new UiNode { Type = "Text", Text = "Initial" });
+var previewOSNavigationDestination = new UiNode { Type = "VStack" };
+previewOSNavigationDestination.Children.Add(new UiNode { Type = "Text", Text = "Destination" });
+previewOSNavigation.Children.Add(previewOSNavigationInitial);
+previewOSNavigation.NavigationContext.Navigate(previewOSNavigationDestination);
+var previewOSNavigationLayout = new PreviewOSLayoutEngine().Layout(
+    previewOSNavigation, PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOSNavigationLayout.Root.Children[0].Source == previewOSNavigationDestination,
+    "PreviewOS lays out the active navigation destination");
+
+
+static IEnumerable<PreviewOSLayoutNode> EnumeratePreviewOSNodes(PreviewOSLayoutNode node)
+{
+    yield return node;
+    foreach (var child in node.Children)
+        foreach (var nested in EnumeratePreviewOSNodes(child))
+            yield return nested;
+}
+
+var previewOSTextSample = """
+ZStack {
+    LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
+        .ignoresSafeArea()
+    VStack(spacing: 18) {
+        Image(systemName: "sparkles")
+            .font(.system(size: 42))
+        Text("Hello, iPhone 17 Pro")
+            .font(.title.bold())
+        Text("SwiftUI Preview Studio")
+            .foregroundStyle(.secondary)
+        HStack {
+            Image(systemName: "waveform")
+            Text("Liquid Glass")
+        }
+        .padding()
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+        Button("Get Started") { }
+    }
+    .padding()
+}
+""";
+var previewOSTextRoot = new SwiftParser(previewOSTextSample).Parse();
+var previewOSTextLayout = new PreviewOSLayoutEngine().Layout(
+    previewOSTextRoot, PreviewOSDeviceProfile.IPhone17Pro);
+var previewOSTextNodes = EnumeratePreviewOSNodes(previewOSTextLayout.Root).ToArray();
+var previewOSTextViews = previewOSTextNodes.Where(item => item.Source.Type == "Text").ToArray();
+Check(previewOSTextViews.Any(item => item.Source.Text == "Hello, iPhone 17 Pro"),
+    "PreviewOS parser preserves the sample title text");
+Check(previewOSTextViews.Any(item => item.Source.Text == "SwiftUI Preview Studio"),
+    "PreviewOS parser preserves the sample subtitle text");
+Check(previewOSTextViews.Any(item => item.Source.Text == "Liquid Glass"),
+    "PreviewOS parser preserves glass-card text");
+foreach (var item in previewOSTextViews)
+    Console.WriteLine($"PREVIEWOS_TEXT_FRAME: '{item.Source.Text}' {item.Frame.X:0.0},{item.Frame.Y:0.0} {item.Frame.Width:0.0}x{item.Frame.Height:0.0}");
+Check(previewOSTextViews.All(item => item.Frame.Width > 0 && item.Frame.Height > 0),
+    "PreviewOS gives all visible text nodes non-zero layout frames");
+Check(previewOSTextViews.All(item => item.Frame.Y >= 0 && item.Frame.Y < 874),
+    "PreviewOS places text nodes inside the device logical screen");
+
+
+var previewOSFullBleedStack = new UiNode { Type = "ZStack" };
+var previewOSFullBleedGradient = new UiNode { Type = "LinearGradient", IgnoresSafeArea = true };
+var previewOSSafeContent = new UiNode { Type = "Text", Text = "Safe content" };
+previewOSFullBleedStack.Children.Add(previewOSFullBleedGradient);
+previewOSFullBleedStack.Children.Add(previewOSSafeContent);
+var previewOSFullBleedLayout = new PreviewOSLayoutEngine().Layout(
+    previewOSFullBleedStack, PreviewOSDeviceProfile.IPhone17Pro);
+var previewOSGradientLayout = previewOSFullBleedLayout.Root.Children[0];
+Check(previewOSFullBleedLayout.SafeAreaFrame.Y == 62,
+    "PreviewOS preserves the app's safe-area proposal while laying out full-bleed children");
+Check(previewOSGradientLayout.Frame.X == 0 && previewOSGradientLayout.Frame.Y == 0 &&
+      previewOSGradientLayout.Frame.Width == 402 && previewOSGradientLayout.Frame.Height == 874,
+    "A nested ignoresSafeArea gradient expands to the full iPhone screen");
+Check(previewOSFullBleedLayout.Root.Children[1].Frame.Y == 62,
+    "Ordinary ZStack content remains inside the safe area");

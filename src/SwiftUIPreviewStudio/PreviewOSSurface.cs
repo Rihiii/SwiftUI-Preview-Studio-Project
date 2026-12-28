@@ -1,0 +1,474 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace SwiftUIPreviewStudio;
+
+/// <summary>
+/// Single-surface PreviewOS renderer. SwiftUI preview nodes are painted into one
+/// drawing surface instead of being translated into one WPF control per View.
+/// All geometry comes from the PreviewOS logical-point layout snapshot.
+/// </summary>
+public sealed class PreviewOSSurface : FrameworkElement
+{
+    private PreviewOSLayoutSnapshot? _snapshot;
+    private Action<UiNode>? _actionInvoked;
+    private UiNode? _pressedTarget;
+    private double _scaleX = 1;
+    private double _scaleY = 1;
+    public bool PrefersLightContent { get; set; }
+    private Brush _background = Brushes.White;
+
+    public Brush Background
+    {
+        get => _background;
+        set
+        {
+            _background = value ?? Brushes.Transparent;
+            InvalidateVisual();
+        }
+    }
+
+    public PreviewOSSurface()
+    {
+        Focusable = true;
+        ClipToBounds = true;
+        Cursor = Cursors.Arrow;
+        Background = Brushes.White;
+        SnapsToDevicePixels = true;
+    }
+
+    internal void SetScene(PreviewOSLayoutSnapshot? snapshot, Action<UiNode>? actionInvoked = null)
+    {
+        _snapshot = snapshot;
+        _actionInvoked = actionInvoked;
+        _pressedTarget = null;
+        InvalidateVisual();
+    }
+
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        base.OnRender(drawingContext);
+        var bounds = new Rect(0, 0, ActualWidth, ActualHeight);
+        drawingContext.DrawRectangle(Background ?? Brushes.White, null, bounds);
+        if (_snapshot is null || ActualWidth <= 0 || ActualHeight <= 0) return;
+
+        var safe = _snapshot.SafeAreaFrame;
+        _scaleX = ActualWidth / Math.Max(1, safe.Width);
+        _scaleY = ActualHeight / Math.Max(1, safe.Height);
+        drawingContext.PushClip(new RectangleGeometry(bounds));
+        RenderNode(drawingContext, _snapshot.Root, null);
+        drawingContext.Pop();
+    }
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        Focus();
+        _pressedTarget = FindActionTarget(_snapshot?.Root, e.GetPosition(this));
+        if (_pressedTarget is not null)
+        {
+            Cursor = Cursors.Hand;
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        var pressed = _pressedTarget;
+        _pressedTarget = null;
+        Cursor = Cursors.Arrow;
+
+        if (pressed is null || _actionInvoked is null) return;
+        var released = FindActionTarget(_snapshot?.Root, e.GetPosition(this));
+        if (!ReferenceEquals(pressed, released)) return;
+
+        _actionInvoked(pressed);
+        e.Handled = true;
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _pressedTarget = null;
+            Cursor = Cursors.Arrow;
+        }
+    }
+
+    private Rect ToViewRect(PreviewOSRect frame)
+    {
+        if (_snapshot is null) return Rect.Empty;
+        var safe = _snapshot.SafeAreaFrame;
+        return new Rect(
+            (frame.X - safe.X) * _scaleX,
+            (frame.Y - safe.Y) * _scaleY,
+            Math.Max(0, frame.Width * _scaleX),
+            Math.Max(0, frame.Height * _scaleY));
+    }
+
+    private void RenderNode(DrawingContext dc, PreviewOSLayoutNode layoutNode, string? inheritedForeground)
+    {
+        var node = layoutNode.Source;
+        var frame = ToViewRect(layoutNode.Frame);
+        if (frame.IsEmpty || frame.Width <= 0 || frame.Height <= 0) return;
+
+        if (node.BackgroundColor is not null)
+            dc.DrawRoundedRectangle(ParseBrush(node.BackgroundColor), null, frame,
+                node.CornerRadius.GetValueOrDefault(0) * Math.Min(_scaleX, _scaleY),
+                node.CornerRadius.GetValueOrDefault(0) * Math.Min(_scaleX, _scaleY));
+
+        var childForeground = node.IsGlass ? "#26364A" : inheritedForeground;
+
+        if (node.IsGlass)
+        {
+            var glassStops = new GradientStopCollection
+            {
+                new(Color.FromArgb(205, 255, 255, 255), 0),
+                new(Color.FromArgb(140, 222, 235, 250), 0.52),
+                new(Color.FromArgb(190, 255, 255, 255), 1)
+            };
+            var glass = new LinearGradientBrush(glassStops, new Point(0, 0), new Point(0, 1));
+            dc.DrawRoundedRectangle(glass,
+                new Pen(new SolidColorBrush(Color.FromArgb(175, 255, 255, 255)), 1),
+                frame, 18, 18);
+        }
+
+        switch (node.Type)
+        {
+            case "Text":
+                DrawText(dc, node.StateStore?.ResolveText(node.Text) ?? node.Text,
+                    frame, inheritedForeground ?? node.ForegroundColor ?? "#17191D",
+                    node.FontSize ?? 16, node.IsBold, node.IsItalic, node.TextAlignment);
+                break;
+
+            case "Label":
+                DrawText(dc, $"{Symbol(node.SystemImage)}  {node.Text}", frame,
+                    inheritedForeground ?? node.ForegroundColor ?? "#252A32",
+                    node.FontSize ?? 15, node.IsBold, node.IsItalic, node.TextAlignment);
+                break;
+
+            case "Button":
+                var buttonFill = ParseBrush(node.BackgroundColor ?? "#087AFF");
+                var buttonRadius = Math.Max(8, node.CornerRadius ?? 11) * Math.Min(_scaleX, _scaleY);
+                dc.DrawRoundedRectangle(buttonFill,
+                    new Pen(new SolidColorBrush(Color.FromArgb(45, 0, 0, 0)), 0.7),
+                    frame, buttonRadius, buttonRadius);
+                if (layoutNode.Children.Count == 0)
+                {
+                    DrawText(dc, node.StateStore?.ResolveText(node.Text) ?? node.Text, frame,
+                        node.ForegroundColor ?? "#FFFFFF", node.FontSize ?? 15,
+                        true, node.IsItalic, "center");
+                }
+                else
+                {
+                    foreach (var child in layoutNode.Children)
+                        RenderNode(dc, child, node.ForegroundColor ?? "#FFFFFF");
+                }
+                break;
+
+            case "Image":
+                DrawText(dc, Symbol(node.SystemImage.Length > 0 ? node.SystemImage : node.Text),
+                    frame, inheritedForeground ?? node.ForegroundColor ?? "#3978D6",
+                    node.FontSize ?? 27, true, false, "center");
+                break;
+
+            case "LinearGradient":
+            case "RadialGradient":
+            case "AngularGradient":
+                dc.DrawRectangle(CreateGradient(node), null, frame);
+                break;
+
+            case "Color":
+                dc.DrawRectangle(ParseBrush(node.ForegroundColor ?? node.BackgroundColor ?? "#2874C8"),
+                    null, frame);
+                break;
+
+            case "Circle":
+            case "Ellipse":
+                DrawShape(dc, frame, node, ellipse: true);
+                break;
+
+            case "Capsule":
+            case "RoundedRectangle":
+            case "UnevenRoundedRectangle":
+                var radius = node.Type == "Capsule"
+                    ? Math.Min(frame.Width, frame.Height) / 2
+                    : (node.CornerRadius ?? 16) * Math.Min(_scaleX, _scaleY);
+                dc.DrawRoundedRectangle(
+                    ParseBrush(node.BackgroundColor ?? "#DCE7F7"),
+                    CreateStroke(node), frame, radius, radius);
+                break;
+
+            case "Rectangle":
+            case "Path":
+                DrawShape(dc, frame, node, ellipse: false);
+                break;
+
+            case "Divider":
+                var linePen = new Pen(ParseBrush(node.ForegroundColor ?? "#D7D9DE"),
+                    Math.Max(1, _scaleY));
+                dc.DrawLine(linePen, new Point(frame.Left, frame.Top + frame.Height / 2),
+                    new Point(frame.Right, frame.Top + frame.Height / 2));
+                break;
+
+            case "Toggle":
+                DrawToggle(dc, node, frame, inheritedForeground);
+                break;
+
+            case "Slider":
+                DrawSlider(dc, node, frame);
+                break;
+
+            case "ProgressView":
+            case "Gauge":
+                DrawProgress(dc, node, frame);
+                break;
+
+            case "TextField":
+            case "SecureField":
+            case "Picker":
+            case "DatePicker":
+            case "Stepper":
+            case "TextEditor":
+                DrawInputPlaceholder(dc, node, frame);
+                break;
+
+            case "AsyncImage":
+                dc.DrawRoundedRectangle(ParseBrush("#E7EBF1"), null, frame, 10, 10);
+                DrawText(dc, "▧  " + (node.Text.Length > 0 ? node.Text : "Image preview"),
+                    frame, "#667085", 13, false, false, "center");
+                break;
+
+            case "ContentUnavailableView":
+                DrawText(dc, "▧  " + (node.Text.Length > 0 ? node.Text : "No Content"),
+                    frame, "#667085", 17, true, false, "center");
+                break;
+
+            case "ShareLink":
+            case "EditButton":
+            case "Link":
+                DrawText(dc, node.Text.Length > 0 ? node.Text : node.Type,
+                    frame, inheritedForeground ?? "#087AFF", 14, true, false, "center");
+                break;
+        }
+
+        var isButtonWithChildren = node.Type == "Button" && layoutNode.Children.Count > 0;
+        if (!isButtonWithChildren)
+        {
+            if (node.Type == "ScrollView")
+            {
+                dc.PushClip(new RectangleGeometry(frame));
+                foreach (var child in layoutNode.Children) RenderNode(dc, child, childForeground);
+                dc.Pop();
+            }
+            else
+            {
+                foreach (var child in layoutNode.Children) RenderNode(dc, child, childForeground);
+            }
+        }
+    }
+
+    private void DrawText(
+        DrawingContext dc,
+        string text,
+        Rect frame,
+        string color,
+        double fontSize,
+        bool bold,
+        bool italic,
+        string alignment)
+    {
+        if (string.IsNullOrEmpty(text) || frame.Width <= 0 || frame.Height <= 0) return;
+        color = ResolveForeground(color);
+        var typeface = new Typeface(
+            new FontFamily("Segoe UI"),
+            italic ? FontStyles.Italic : FontStyles.Normal,
+            bold ? FontWeights.SemiBold : FontWeights.Normal,
+            FontStretches.Normal);
+        var formatted = new FormattedText(
+            text,
+            CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,
+            typeface,
+            Math.Max(7, fontSize * _scaleY),
+            ParseBrush(color),
+            VisualTreeHelper.GetDpi(this).PixelsPerDip)
+        {
+            MaxTextWidth = Math.Max(1, frame.Width),
+            MaxTextHeight = Math.Max(frame.Height, Math.Max(1, fontSize * _scaleY * 1.8)),
+            Trimming = TextTrimming.CharacterEllipsis,
+            TextAlignment = alignment switch
+            {
+                "center" => TextAlignment.Center,
+                "trailing" => TextAlignment.Right,
+                _ => TextAlignment.Left
+            }
+        };
+        dc.DrawText(formatted, new Point(frame.Left + 2, frame.Top + Math.Max(0, (frame.Height - formatted.Height) / 2)));
+    }
+
+    private string ResolveForeground(string color)
+    {
+        if (!PrefersLightContent) return color;
+        return color.ToUpperInvariant() switch
+        {
+            "#17191D" or "#252A32" => "#F8FAFC",
+            "#6B7280" or "#667085" => "#D0D5DD",
+            _ => color
+        };
+    }
+
+    private static Brush ParseBrush(string value)
+    {
+        try
+        {
+            var brush = (Brush)new BrushConverter().ConvertFromString(value)!;
+            brush.Freeze();
+            return brush;
+        }
+        catch
+        {
+            return Brushes.Transparent;
+        }
+    }
+
+    private static Pen? CreateStroke(UiNode node)
+    {
+        if (node.StrokeColor is null) return null;
+        var pen = new Pen(ParseBrush(node.StrokeColor), Math.Max(0.5, node.StrokeWidth ?? 1));
+        pen.Freeze();
+        return pen;
+    }
+
+    private static void DrawShape(DrawingContext dc, Rect frame, UiNode node, bool ellipse)
+    {
+        var fill = ParseBrush(node.BackgroundColor ?? "#DCE7F7");
+        var stroke = CreateStroke(node);
+        if (ellipse) dc.DrawEllipse(fill, stroke, new Point(frame.Left + frame.Width / 2, frame.Top + frame.Height / 2), frame.Width / 2, frame.Height / 2);
+        else dc.DrawRectangle(fill, stroke, frame);
+    }
+
+    private static Brush CreateGradient(UiNode node)
+    {
+        var colors = node.GradientColors.Count > 0
+            ? node.GradientColors
+            : new List<string> { "#5856D6", "#000000" };
+        var stops = new GradientStopCollection();
+        for (var index = 0; index < colors.Count; index++)
+        {
+            var offset = colors.Count <= 1 ? 0 : index / (double)(colors.Count - 1);
+            var parsed = ((SolidColorBrush)ParseBrush(colors[index])).Color;
+            stops.Add(new GradientStop(parsed, offset));
+        }
+
+        var brush = new LinearGradientBrush(stops, new Point(0, 0), new Point(0, 1));
+        brush.Freeze();
+        return brush;
+    }
+
+    private void DrawToggle(DrawingContext dc, UiNode node, Rect frame, string? foreground)
+    {
+        var isOn = node.BindingKey is not null &&
+            node.StateStore?.TryGet(node.BindingKey, out var value) == true &&
+            value is bool enabled && enabled;
+        var track = new Rect(frame.Right - 48 * _scaleX, frame.Top + frame.Height / 2 - 12 * _scaleY,
+            42 * _scaleX, 24 * _scaleY);
+        dc.DrawRoundedRectangle(ParseBrush(isOn ? "#34C759" : "#AEB4BE"), null, track, 12, 12);
+        var thumbX = isOn ? track.Right - 12 * _scaleX : track.Left + 12 * _scaleX;
+        dc.DrawEllipse(Brushes.White, null, new Point(thumbX, track.Top + track.Height / 2),
+            10 * _scaleX, 10 * _scaleY);
+        DrawText(dc, node.Text, new Rect(frame.Left, frame.Top, Math.Max(0, frame.Width - 58 * _scaleX), frame.Height),
+            foreground ?? "#252A32", 14, false, false, "leading");
+    }
+
+    private void DrawSlider(DrawingContext dc, UiNode node, Rect frame)
+    {
+        var value = 0.5;
+        if (node.BindingKey is not null &&
+            node.StateStore?.TryGet(node.BindingKey, out var stored) == true &&
+            double.TryParse(Convert.ToString(stored, CultureInfo.InvariantCulture),
+                NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed))
+            value = parsed;
+
+        var minimum = node.MinimumValue ?? 0;
+        var maximum = node.MaximumValue ?? 1;
+        var ratio = maximum <= minimum ? 0 : Math.Clamp((value - minimum) / (maximum - minimum), 0, 1);
+        var y = frame.Top + frame.Height / 2;
+        var left = frame.Left + 6 * _scaleX;
+        var right = frame.Right - 6 * _scaleX;
+        dc.DrawLine(new Pen(ParseBrush("#CDD2DA"), 4 * _scaleY), new Point(left, y), new Point(right, y));
+        dc.DrawLine(new Pen(ParseBrush("#087AFF"), 4 * _scaleY), new Point(left, y), new Point(left + (right - left) * ratio, y));
+        dc.DrawEllipse(Brushes.White, new Pen(ParseBrush("#087AFF"), 2 * _scaleY),
+            new Point(left + (right - left) * ratio, y), 8 * _scaleX, 8 * _scaleY);
+    }
+
+    private void DrawProgress(DrawingContext dc, UiNode node, Rect frame)
+    {
+        var ratio = 0.62;
+        if (node.BindingKey is not null &&
+            node.StateStore?.TryGet(node.BindingKey, out var stored) == true &&
+            double.TryParse(Convert.ToString(stored, CultureInfo.InvariantCulture),
+                NumberStyles.Any, CultureInfo.InvariantCulture, out var value))
+            ratio = node.Type == "ProgressView" && node.MaximumValue is double max && max > 0
+                ? Math.Clamp(value / max, 0, 1) : Math.Clamp(value, 0, 1);
+
+        var track = new Rect(frame.Left, frame.Top + frame.Height / 2 - 4 * _scaleY,
+            frame.Width, 8 * _scaleY);
+        dc.DrawRoundedRectangle(ParseBrush("#E5E7EB"), null, track, 4, 4);
+        dc.DrawRoundedRectangle(ParseBrush("#087AFF"), null,
+            new Rect(track.Left, track.Top, track.Width * ratio, track.Height), 4, 4);
+    }
+
+    private void DrawInputPlaceholder(DrawingContext dc, UiNode node, Rect frame)
+    {
+        var isText = node.Type is "TextField" or "SecureField" or "TextEditor";
+        var fill = ParseBrush("#FFFFFF");
+        dc.DrawRoundedRectangle(fill, new Pen(ParseBrush("#D4D8E0"), 1), frame, 8, 8);
+        var value = node.BindingKey is not null &&
+            node.StateStore?.TryGet(node.BindingKey, out var stored) == true
+            ? Convert.ToString(stored) ?? node.Text
+            : node.Text;
+        if (string.IsNullOrWhiteSpace(value)) value = isText ? "Enter text…" : node.Type;
+        DrawText(dc, value, new Rect(frame.Left + 10 * _scaleX, frame.Top + 4 * _scaleY,
+                Math.Max(0, frame.Width - 20 * _scaleX), Math.Max(0, frame.Height - 8 * _scaleY)),
+            "#667085", 13, false, false, "leading");
+    }
+
+    private UiNode? FindActionTarget(PreviewOSLayoutNode? node, Point point)
+    {
+        if (node is null) return null;
+        for (var index = node.Children.Count - 1; index >= 0; index--)
+        {
+            var nested = FindActionTarget(node.Children[index], point);
+            if (nested is not null) return nested;
+        }
+
+        if (node.Source.Type != "Button") return null;
+        return ToViewRect(node.Frame).Contains(point) ? node.Source : null;
+    }
+
+    private static string Symbol(string name) => name switch
+    {
+        "house" or "house.fill" => "⌂",
+        "gear" or "gearshape" => "⚙",
+        "sparkles" => "✦",
+        "heart" or "heart.fill" => "♥",
+        "person" or "person.fill" => "●",
+        "star" or "star.fill" => "★",
+        "waveform" => "≋",
+        "bell" => "♢",
+        "magnifyingglass" => "⌕",
+        "chevron.right" => "›",
+        "calendar" => "▦",
+        "chart.bar" => "▥",
+        "book" => "▤",
+        "bolt" => "ϟ",
+        "cloud" => "☁",
+        "" => "✧",
+        _ => name
+    };
+}
