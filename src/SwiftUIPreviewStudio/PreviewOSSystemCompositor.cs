@@ -122,6 +122,12 @@ internal sealed class PreviewOSSystemCompositor
             width - 24 * scale, height - 24 * scale);
         PreviewOSLiquidGlass.DrawPanel(dc, panel, 28 * scale, 1.4);
 
+        if (runtime.ControlCenterDetail is "wifi" or "bluetooth")
+        {
+            DrawControlCenterDetail(dc, panel, scale, runtime);
+            return;
+        }
+
         DrawText(dc, "Control Center", new Rect(panel.X + 19 * scale,
             panel.Y + 45 * scale, panel.Width - 38 * scale, 24 * scale),
             Colors.White, 18 * scale, true, TextAlignment.Left);
@@ -155,6 +161,40 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, "Swipe up to return to Preview", new Rect(panel.X + 18 * scale,
             panel.Bottom - 35 * scale, panel.Width - 36 * scale, 18 * scale),
             Color.FromRgb(205, 213, 229), 10 * scale, false, TextAlignment.Center);
+    }
+
+    private static void DrawControlCenterDetail(
+        DrawingContext dc, Rect panel, double scale, PreviewOSRuntime runtime)
+    {
+        var isWifi = runtime.ControlCenterDetail == "wifi";
+        var title = isWifi ? "Wi-Fi" : "Bluetooth";
+        var enabled = isWifi ? runtime.WifiEnabled : runtime.BluetoothEnabled;
+        var glyph = isWifi ? "◉" : "ᛒ";
+        DrawText(dc, "‹  Control Center", new Rect(panel.X + 20 * scale,
+            panel.Y + 28 * scale, panel.Width - 40 * scale, 26 * scale),
+            Color.FromRgb(190, 215, 255), 13 * scale, true, TextAlignment.Left);
+        DrawText(dc, glyph, new Rect(panel.X + 24 * scale, panel.Y + 105 * scale,
+            panel.Width - 48 * scale, 62 * scale), Colors.White, 46 * scale, true, TextAlignment.Center);
+        DrawText(dc, title, new Rect(panel.X + 24 * scale, panel.Y + 171 * scale,
+            panel.Width - 48 * scale, 34 * scale), Colors.White, 24 * scale, true, TextAlignment.Center);
+        DrawText(dc, enabled ? "Connected" : "Off", new Rect(panel.X + 24 * scale,
+            panel.Y + 207 * scale, panel.Width - 48 * scale, 22 * scale),
+            enabled ? Color.FromRgb(119, 220, 177) : Color.FromRgb(198, 205, 218),
+            12 * scale, false, TextAlignment.Center);
+
+        var action = new Rect(panel.X + 28 * scale, panel.Y + 265 * scale,
+            panel.Width - 56 * scale, 62 * scale);
+        DrawToggleTile(dc, action, enabled ? $"Turn {title} Off" : $"Turn {title} On",
+            glyph, enabled, scale);
+        DrawText(dc, isWifi
+                ? "Manage the simulated wireless connection for this PreviewOS device."
+                : "Manage simulated nearby accessories. No host Bluetooth device is changed.",
+            new Rect(panel.X + 34 * scale, panel.Y + 360 * scale,
+                panel.Width - 68 * scale, 70 * scale),
+            Color.FromRgb(202, 211, 228), 11 * scale, false, TextAlignment.Center);
+        DrawText(dc, "Tap the control above to change its state", new Rect(panel.X + 24 * scale,
+            panel.Bottom - 55 * scale, panel.Width - 48 * scale, 20 * scale),
+            Color.FromRgb(185, 197, 218), 10 * scale, false, TextAlignment.Center);
     }
 
     private static void DrawVerticalSliderTile(
