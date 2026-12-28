@@ -410,7 +410,7 @@ internal sealed class PreviewOSSystemCompositor
             DrawSettingsGroup(dc, new Rect(16 * scale, 471 * scale,
                 width - 32 * scale, 194 * scale), scale,
                 new[] { ("◐", "画面表示と明るさ", "自動"),
-                        ("🔔", "通知", "プレビュー"),
+                        ("🔔", "通知", runtime.NotificationsEnabled ? "オン" : "オフ"),
                         ("☾", "集中モード", runtime.FocusEnabled ? "オン" : "オフ"),
                         ("⌁", "一般", "情報・ソフトウェアアップデート"),
                         ("▰", "バッテリー", $"{runtime.BatteryPercent}%") });
@@ -506,6 +506,8 @@ internal sealed class PreviewOSSystemCompositor
         var headline = appName switch
         {
             "Calendar" => DateTime.Now.ToString("M月 d日 dddd", CultureInfo.CurrentCulture),
+            "General" => "情報とソフトウェアアップデート",
+            "Display & Brightness" => "外観と画面の明るさ",
             "Photos" => "ライブラリ",
             "Safari" => "お気に入り",
             "Files" => "最近使った項目",
