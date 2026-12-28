@@ -719,6 +719,7 @@ struct ContentView: View {
                 () =>
                 {
                     _selectedTab = index;
+                    _previewRuntime.SelectTab(index);
                     PreviewContent.Children.Clear();
                     RenderNode(root);
                 }));
