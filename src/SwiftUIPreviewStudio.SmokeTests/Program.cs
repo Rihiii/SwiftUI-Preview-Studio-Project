@@ -1532,10 +1532,32 @@ try
     persistentRuntime.Input.PointerUp(92, 0.50 * 402, 0.39 * 874, tapTime.AddSeconds(1).AddMilliseconds(80));
     var savedBrightness = persistentRuntime.Brightness;
 
+    Check(persistentRuntime.ShowHomeScreen(), "PreviewOS returns to Home before saving its layout");
+    Check(persistentRuntime.BeginHomeScreenEditing(0), "Home Screen edit mode starts on page one");
+    Check(persistentRuntime.MoveHomeScreenApp(0, 1), "Home Screen app icons can be reordered on page one");
+    Check(persistentRuntime.EndHomeScreenEditing(), "Home Screen edit mode ends after page-one reorder");
+    Check(persistentRuntime.CurrentHomeScreenApps[0] == "Calendar",
+        "Home Screen page-one reorder is reflected immediately");
+    Check(persistentRuntime.ChangeHomeScreenPage(1), "PreviewOS changes to Home Screen page two");
+    Check(persistentRuntime.BeginHomeScreenEditing(0), "Home Screen edit mode starts on page two");
+    Check(persistentRuntime.MoveHomeScreenApp(0, 1), "Home Screen app icons can be reordered on page two");
+    Check(persistentRuntime.EndHomeScreenEditing(), "Home Screen page-two edit mode ends");
+
     var restoredRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro, previewOSSettingsPath);
     Check(!restoredRuntime.WifiEnabled, "Wi-Fi setting restores from the local preferences file");
     Check(Math.Abs(restoredRuntime.Brightness - savedBrightness) < 0.001,
         "Brightness restores from the local preferences file");
+    restoredRuntime.LoadScene(previewOSRoot);
+    restoredRuntime.Start();
+    Check(restoredRuntime.HomeScreenPage == 1,
+        "Last active Home Screen page restores after a PreviewOS restart");
+    Check(restoredRuntime.CurrentHomeScreenApps[0] == "Calculator" &&
+          restoredRuntime.CurrentHomeScreenApps[1] == "Clock",
+        "Page-two icon order restores after a PreviewOS restart");
+    Check(restoredRuntime.ChangeHomeScreenPage(-1), "Restored Home Screen can navigate back to page one");
+    Check(restoredRuntime.CurrentHomeScreenApps[0] == "Calendar" &&
+          restoredRuntime.CurrentHomeScreenApps[1] == "Preview",
+        "Page-one icon order also restores independently");
 }
 finally
 {
