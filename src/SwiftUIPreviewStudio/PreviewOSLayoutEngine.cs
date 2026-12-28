@@ -38,19 +38,8 @@ internal sealed class PreviewOSLayoutEngine
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(device);
 
-        var insets = root.IgnoresSafeArea
-            ? new PreviewOSSafeAreaInsets(0, 0, 0, 0)
-            : device.SafeArea;
-
-        var safeFrame = new PreviewOSRect(
-            insets.Left,
-            insets.Top,
-            Math.Max(0, device.WidthPoints - insets.Left - insets.Right),
-            Math.Max(0, device.HeightPoints - insets.Top - insets.Bottom));
-
         // SwiftParser adds a one-child VStack as a neutral host wrapper for
-        // non-TabView roots. Remove that wrapper for layout so the actual
-        // app root receives the full safe-area proposal (and Spacer can expand).
+        // non-TabView roots. Remove it before resolving device insets.
         var effectiveRoot = root.Type == "VStack" && root.Children.Count == 1
             ? root.Children[0]
             : root;
@@ -58,6 +47,16 @@ internal sealed class PreviewOSLayoutEngine
             effectiveRoot = effectiveRoot.Children[Math.Clamp(selectedTabIndex, 0, effectiveRoot.Children.Count - 1)];
         if (effectiveRoot.Type == "Conditional")
             effectiveRoot = ResolveConditional(effectiveRoot) ?? effectiveRoot;
+
+        var insets = effectiveRoot.IgnoresSafeArea
+            ? new PreviewOSSafeAreaInsets(0, 0, 0, 0)
+            : device.SafeArea;
+        var safeFrame = new PreviewOSRect(
+            insets.Left,
+            insets.Top,
+            Math.Max(0, device.WidthPoints - insets.Left - insets.Right),
+            Math.Max(0, device.HeightPoints - insets.Top - insets.Bottom));
+
         var rootLayout = Arrange(effectiveRoot, safeFrame, isRoot: true);
         var count = CountNodes(rootLayout);
 
@@ -149,6 +148,12 @@ internal sealed class PreviewOSLayoutEngine
 
     private static IEnumerable<UiNode> GetActiveChildren(UiNode node)
     {
+        if (node.Type == "NavigationStack" && node.NavigationContext?.Current is UiNode destination)
+        {
+            yield return destination;
+            yield break;
+        }
+
         if (node.Type == "Conditional")
         {
             var branch = node.StateStore?.EvaluateCondition(node.ConditionExpression) == true ? 0 : 1;
