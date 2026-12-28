@@ -57,6 +57,8 @@ internal sealed class PreviewOSRuntime
     {
         Device = device ?? throw new ArgumentNullException(nameof(device));
         Input = new PreviewOSInputRouter();
+        System = new PreviewOSSystemCompositor(device);
+        System.StateChanged += _ => SceneInvalidated?.Invoke();
         Input.Routed += OnInputRouted;
     }
 
@@ -67,6 +69,7 @@ internal sealed class PreviewOSRuntime
     public int SelectedTabIndex { get; private set; }
     public PreviewOSLayoutSnapshot? LastLayout { get; private set; }
     public PreviewOSInputRouter Input { get; }
+    public PreviewOSSystemCompositor System { get; }
     public IReadOnlyList<PreviewOSRuntimeEvent> Events => _events;
 
     public event Action<PreviewOSRuntimeStatus>? StatusChanged;
@@ -178,6 +181,13 @@ internal sealed class PreviewOSRuntime
     private void OnInputRouted(PreviewOSInputEvent input)
     {
         if (State != PreviewOSRuntimeState.Running) return;
+
+        if (System.HandleGesture(input))
+        {
+            AddEvent("system.gesture", $"System surface changed to {System.Surface}", Revision);
+            return;
+        }
+
         var point = string.Create(CultureInfo.InvariantCulture,
             $"({input.NormalizedX:P0}, {input.NormalizedY:P0})");
         var message = input.Gesture == PreviewOSGesture.None
