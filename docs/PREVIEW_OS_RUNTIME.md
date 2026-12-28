@@ -34,7 +34,10 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 - SwiftUI Viewを単一DrawingContextサーフェスへ描く独自レンダラーの初版（Text / Button / Label / Image placeholder / Shape / Color / Gradient / Material風ガラス / 基本入力表示）
 - PreviewOS Canvas上のButtonヒットテストとアクション配送
 - 独立したホーム画面（壁紙、日付・時刻、Widget風カード、アプリアイコン、Dock）
-- ステータス表示、Dynamic Island、ホームインジケーターの全画面合成
+- 電波バー・Wi-Fi・バッテリー残量を表示するステータスバー、センサーハイライト付きDynamic Island、ホームインジケーター
+- ロック画面の時計・日付・天気／バッテリーのグランスウィジェット・クイックアクション
+- 前後のカードを描くApp Switcher初版
+- システム画面／状態変更時の短いイーズ付きフェード・スライド遷移
 - TabViewのタブバーを独立描画し、入力ルーターから選択状態を更新
 - 下端スワイプによるホーム画面への復帰、Previewアイコンからのアプリ再表示
 - 右上スワイプによるControl Center表示と、Wi-Fi / Bluetooth / 機内モード / 集中モードの状態切り替え
@@ -77,6 +80,9 @@ UiNode / Layout Snapshotを入力として、SwiftUI Viewを単一DrawingContext
 Swift構文の意味解析とView / Modifier / Binding / Environmentの互換サブセットを広げ、再現テストを増やす。
 
 ## 参考資料
+
+- [Open-source references and licensing](OPEN_SOURCE_REFERENCES.md)
+- [SwiftUI-CrossPreview (MIT)](https://github.com/EhsanAzish80/SwiftUI-CrossPreview)
 
 - [vphone-windows repository](https://github.com/atomsprout/vphone-windows)
 - [vphone-windows: How it works](https://github.com/atomsprout/vphone-windows/blob/main/docs/how-it-works.md)
