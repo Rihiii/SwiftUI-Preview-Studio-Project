@@ -1111,74 +1111,85 @@ Check(previewOSSystem.Input.PointerUp(38, 0.50 * 402, 0.06 * 874, bluetoothDetai
 Check(previewOSSystem.ControlCenterDetail is null,
     "Bluetooth detail back navigation restores the Control Center overview");
 var initialBrightness = previewOSSystem.Brightness;
-Check(previewOSSystem.Input.PointerDown(25, 0.32 * 402, 0.55 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
-    "PreviewOS accepts a brightness slider tap");
-Check(previewOSSystem.Input.PointerUp(25, 0.32 * 402, 0.55 * 874, systemInputTime.AddMilliseconds(3310)),
+var brightnessTapTime = bluetoothDetailStart.AddSeconds(3);
+Check(previewOSSystem.Input.PointerDown(25, 0.32 * 402, 0.48 * 874, 402, 874, brightnessTapTime),
+    "PreviewOS accepts a brightness slider tap at a higher track position");
+Check(previewOSSystem.Input.PointerUp(25, 0.32 * 402, 0.48 * 874, brightnessTapTime.AddMilliseconds(80)),
     "PreviewOS completes a brightness slider tap");
 Check(previewOSSystem.Brightness > initialBrightness,
     "Control Center brightness updates from the selected track position");
 var initialVolume = previewOSSystem.Volume;
-Check(previewOSSystem.Input.PointerDown(26, 0.68 * 402, 0.55 * 874, 402, 874, systemInputTime.AddSeconds(3.4)),
+var volumeTapTime = brightnessTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(26, 0.68 * 402, 0.48 * 874, 402, 874, volumeTapTime),
     "PreviewOS accepts a volume slider tap");
-Check(previewOSSystem.Input.PointerUp(26, 0.68 * 402, 0.55 * 874, systemInputTime.AddMilliseconds(3510)),
+Check(previewOSSystem.Input.PointerUp(26, 0.68 * 402, 0.48 * 874, volumeTapTime.AddMilliseconds(80)),
     "PreviewOS completes a volume slider tap");
 Check(previewOSSystem.Volume > initialVolume,
     "Control Center volume updates from the selected track position");
-Check(previewOSSystem.Input.PointerDown(27, 0.75 * 402, 0.145 * 874, 402, 874, systemInputTime.AddSeconds(3.6)),
+var bluetoothToggleTime = volumeTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(27, 0.75 * 402, 0.145 * 874, 402, 874, bluetoothToggleTime),
     "PreviewOS accepts a Bluetooth tile tap");
-Check(previewOSSystem.Input.PointerUp(27, 0.75 * 402, 0.145 * 874, systemInputTime.AddMilliseconds(3710)),
+Check(previewOSSystem.Input.PointerUp(27, 0.75 * 402, 0.145 * 874, bluetoothToggleTime.AddMilliseconds(80)),
     "PreviewOS completes a Bluetooth tile tap");
 Check(!previewOSSystem.BluetoothEnabled,
     "Control Center toggles Bluetooth independently");
 var flashlightBefore = previewOSSystem.FlashlightEnabled;
-Check(previewOSSystem.Input.PointerDown(39, 0.25 * 402, 0.355 * 874, 402, 874, systemInputTime.AddSeconds(3.7)),
+var flashlightTapTime = bluetoothToggleTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(39, 0.25 * 402, 0.355 * 874, 402, 874, flashlightTapTime),
     "Control Center accepts a Flashlight quick-control tap");
-Check(previewOSSystem.Input.PointerUp(39, 0.25 * 402, 0.355 * 874, systemInputTime.AddMilliseconds(3810)),
+Check(previewOSSystem.Input.PointerUp(39, 0.25 * 402, 0.355 * 874, flashlightTapTime.AddMilliseconds(80)),
     "Control Center completes a Flashlight quick-control tap");
 Check(previewOSSystem.FlashlightEnabled != flashlightBefore,
     "Flashlight quick control updates its persisted PreviewOS state");
 var notificationsBefore = previewOSSystem.NotificationsEnabled;
-Check(previewOSSystem.Input.PointerDown(40, 0.75 * 402, 0.355 * 874, 402, 874, systemInputTime.AddSeconds(3.9)),
+var notificationsTapTime = flashlightTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(40, 0.75 * 402, 0.355 * 874, 402, 874, notificationsTapTime),
     "Control Center accepts a Notifications quick-control tap");
-Check(previewOSSystem.Input.PointerUp(40, 0.75 * 402, 0.355 * 874, systemInputTime.AddMilliseconds(4010)),
+Check(previewOSSystem.Input.PointerUp(40, 0.75 * 402, 0.355 * 874, notificationsTapTime.AddMilliseconds(80)),
     "Control Center completes a Notifications quick-control tap");
 Check(previewOSSystem.NotificationsEnabled != notificationsBefore,
     "Notifications quick control updates its persisted PreviewOS state");
 Check(!previewOSSystem.ShowNotificationCenter(),
     "Disabling notifications suppresses the simulated Notification Center surface");
-Check(previewOSSystem.Input.PointerDown(41, 0.75 * 402, 0.355 * 874, 402, 874, systemInputTime.AddSeconds(4.1)),
+var notificationsRestoreTime = notificationsTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(41, 0.75 * 402, 0.355 * 874, 402, 874, notificationsRestoreTime),
     "Control Center accepts a Notifications re-enable tap");
-Check(previewOSSystem.Input.PointerUp(41, 0.75 * 402, 0.355 * 874, systemInputTime.AddMilliseconds(4210)),
+Check(previewOSSystem.Input.PointerUp(41, 0.75 * 402, 0.355 * 874, notificationsRestoreTime.AddMilliseconds(80)),
     "Control Center completes a Notifications re-enable tap");
 Check(previewOSSystem.NotificationsEnabled,
     "Notifications can be re-enabled from Control Center");
-Check(previewOSSystem.Input.PointerDown(28, 0.25 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(3.8)),
+var airplaneTapTime = notificationsRestoreTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(28, 0.25 * 402, 0.245 * 874, 402, 874, airplaneTapTime),
     "PreviewOS accepts an Airplane Mode tile tap");
-Check(previewOSSystem.Input.PointerUp(28, 0.25 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(3910)),
+Check(previewOSSystem.Input.PointerUp(28, 0.25 * 402, 0.245 * 874, airplaneTapTime.AddMilliseconds(80)),
     "PreviewOS completes an Airplane Mode tile tap");
 Check(previewOSSystem.AirplaneModeEnabled && !previewOSSystem.WifiEnabled,
     "Airplane Mode enables and disables Wi-Fi in the preview system state");
-Check(previewOSSystem.Input.PointerDown(29, 0.75 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(4.0)),
+var focusTapTime = airplaneTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(29, 0.75 * 402, 0.245 * 874, 402, 874, focusTapTime),
     "PreviewOS accepts a Focus tile tap");
-Check(previewOSSystem.Input.PointerUp(29, 0.75 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(4110)),
+Check(previewOSSystem.Input.PointerUp(29, 0.75 * 402, 0.245 * 874, focusTapTime.AddMilliseconds(80)),
     "PreviewOS completes a Focus tile tap");
 Check(previewOSSystem.FocusEnabled,
     "Control Center toggles Focus mode state");
-Check(previewOSSystem.Input.PointerDown(30, 0.75 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(4.2)),
+var focusDisableTime = focusTapTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(30, 0.75 * 402, 0.245 * 874, 402, 874, focusDisableTime),
     "PreviewOS accepts a second Focus tile tap");
-Check(previewOSSystem.Input.PointerUp(30, 0.75 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(4310)),
+Check(previewOSSystem.Input.PointerUp(30, 0.75 * 402, 0.245 * 874, focusDisableTime.AddMilliseconds(80)),
     "PreviewOS completes a second Focus tile tap");
 Check(!previewOSSystem.FocusEnabled,
     "Control Center can disable Focus mode after enabling it");
-Check(previewOSSystem.Input.PointerDown(31, 0.25 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(4.4)),
+var airplaneDisableTime = focusDisableTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(31, 0.25 * 402, 0.245 * 874, 402, 874, airplaneDisableTime),
     "PreviewOS accepts an Airplane Mode disable tap");
-Check(previewOSSystem.Input.PointerUp(31, 0.25 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(4510)),
+Check(previewOSSystem.Input.PointerUp(31, 0.25 * 402, 0.245 * 874, airplaneDisableTime.AddMilliseconds(80)),
     "PreviewOS completes an Airplane Mode disable tap");
 Check(!previewOSSystem.AirplaneModeEnabled,
     "Airplane Mode can be switched off independently");
-Check(previewOSSystem.Input.PointerDown(32, 0.25 * 402, 0.145 * 874, 402, 874, systemInputTime.AddSeconds(4.6)),
+var wifiRestoreTime = airplaneDisableTime.AddSeconds(1);
+Check(previewOSSystem.Input.PointerDown(32, 0.25 * 402, 0.145 * 874, 402, 874, wifiRestoreTime),
     "PreviewOS accepts a Wi-Fi re-enable tap");
-Check(previewOSSystem.Input.PointerUp(32, 0.25 * 402, 0.145 * 874, systemInputTime.AddMilliseconds(4710)),
+Check(previewOSSystem.Input.PointerUp(32, 0.25 * 402, 0.145 * 874, wifiRestoreTime.AddMilliseconds(80)),
     "PreviewOS completes a Wi-Fi re-enable tap");
 Check(previewOSSystem.WifiEnabled && !previewOSSystem.AirplaneModeEnabled,
     "Wi-Fi can be re-enabled after Airplane Mode is disabled");
