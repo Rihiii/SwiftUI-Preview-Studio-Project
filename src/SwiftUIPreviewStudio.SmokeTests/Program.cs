@@ -695,7 +695,7 @@ appStateRuntime.Start();
 Check(appStateRuntime.LaunchSystemApp("Calculator"), "Calculator opens as a system app");
 Check(appStateRuntime.HandleSystemAppTap(0.18, 0.395), "Calculator accepts a 7 key tap");
 Check(appStateRuntime.HandleSystemAppTap(0.82, 0.625), "Calculator accepts an addition key tap");
-Check(appStateRuntime.HandleSystemAppTap(0.18, 0.51), "Calculator accepts a 5 key tap");
+Check(appStateRuntime.HandleSystemAppTap(0.39, 0.51), "Calculator accepts a 5 key tap");
 Check(appStateRuntime.HandleSystemAppTap(0.60, 0.74), "Calculator accepts equals");
 Check(appStateRuntime.SystemApps.CalculatorDisplay == "12",
     "Calculator evaluates 7 + 5 and retains the result");
