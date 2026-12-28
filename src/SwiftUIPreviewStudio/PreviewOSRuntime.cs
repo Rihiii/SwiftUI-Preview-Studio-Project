@@ -64,6 +64,7 @@ internal sealed class PreviewOSRuntime
     public PreviewOSRuntimeState State { get; private set; } = PreviewOSRuntimeState.Stopped;
     public UiNode? Root { get; private set; }
     public long Revision { get; private set; }
+    public int SelectedTabIndex { get; private set; }
     public PreviewOSLayoutSnapshot? LastLayout { get; private set; }
     public PreviewOSInputRouter Input { get; }
     public IReadOnlyList<PreviewOSRuntimeEvent> Events => _events;
@@ -75,6 +76,7 @@ internal sealed class PreviewOSRuntime
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
+        SelectedTabIndex = 0;
         Revision++;
         LastLayout = null;
         TransitionTo(PreviewOSRuntimeState.Booting, "Scene loaded");
@@ -121,8 +123,22 @@ internal sealed class PreviewOSRuntime
     public PreviewOSLayoutSnapshot? RefreshLayout()
     {
         if (Root is null) return null;
-        LastLayout = _layoutEngine.Layout(Root, Device);
+        LastLayout = _layoutEngine.Layout(Root, Device, SelectedTabIndex);
         return LastLayout;
+    }
+
+    public bool SelectTab(int index)
+    {
+        if (State != PreviewOSRuntimeState.Running || Root?.Type != "TabView" ||
+            index < 0 || index >= Root.Children.Count || index == SelectedTabIndex)
+            return false;
+
+        SelectedTabIndex = index;
+        Revision++;
+        RefreshLayout();
+        AddEvent("tab.selected", $"Tab {index + 1} selected", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
     }
 
     public bool InvokeAction(UiNode node)
@@ -161,6 +177,7 @@ internal sealed class PreviewOSRuntime
 
     private void OnInputRouted(PreviewOSInputEvent input)
     {
+        if (State != PreviewOSRuntimeState.Running) return;
         var point = string.Create(CultureInfo.InvariantCulture,
             $"({input.NormalizedX:P0}, {input.NormalizedY:P0})");
         var message = input.Gesture == PreviewOSGesture.None
