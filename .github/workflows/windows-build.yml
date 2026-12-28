@@ -101,8 +101,10 @@ jobs:
         if: always()
         with:
           name: SwiftUI-Preview-Studio-Screenshot
-          path: artifacts/screenshots/swiftui-preview-studio.png
-          if-no-files-found: warn
+          path: |
+            artifacts/screenshots/*.png
+            artifacts/screenshots/previewos-screenshot-manifest.txt
+          if-no-files-found: error
           retention-days: 14
 
 
