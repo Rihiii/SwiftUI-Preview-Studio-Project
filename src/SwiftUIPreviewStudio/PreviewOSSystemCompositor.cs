@@ -126,8 +126,18 @@ internal sealed class PreviewOSSystemCompositor
         PreviewOSRuntime runtime)
     {
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
-        dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(166, 9, 15, 28)),
+        // Keep the Control Center readable over arbitrary app content. The earlier
+        // low-alpha scrim let underlying labels bleed through the tiles and sliders.
+        dc.DrawRectangle(
+            new LinearGradientBrush(
+                Color.FromArgb(246, 13, 20, 37),
+                Color.FromArgb(239, 31, 42, 65), 90),
             null, new Rect(0, 0, width, height));
+        dc.DrawEllipse(
+            new RadialGradientBrush(Color.FromArgb(42, 128, 174, 255),
+                Color.FromArgb(0, 128, 174, 255)),
+            null, new Point(width * 0.22, height * 0.22),
+            width * 0.72, height * 0.34);
 
         var panel = new Rect(12 * scale, 12 * scale,
             width - 24 * scale, height - 24 * scale);
