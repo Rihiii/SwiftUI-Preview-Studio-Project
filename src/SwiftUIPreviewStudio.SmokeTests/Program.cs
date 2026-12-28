@@ -1144,6 +1144,14 @@ Check(previewOSSystem.Input.PointerUp(40, 0.75 * 402, 0.355 * 874, systemInputTi
     "Control Center completes a Notifications quick-control tap");
 Check(previewOSSystem.NotificationsEnabled != notificationsBefore,
     "Notifications quick control updates its persisted PreviewOS state");
+Check(!previewOSSystem.ShowNotificationCenter(),
+    "Disabling notifications suppresses the simulated Notification Center surface");
+Check(previewOSSystem.Input.PointerDown(41, 0.75 * 402, 0.355 * 874, 402, 874, systemInputTime.AddSeconds(4.1)),
+    "Control Center accepts a Notifications re-enable tap");
+Check(previewOSSystem.Input.PointerUp(41, 0.75 * 402, 0.355 * 874, systemInputTime.AddMilliseconds(4210)),
+    "Control Center completes a Notifications re-enable tap");
+Check(previewOSSystem.NotificationsEnabled,
+    "Notifications can be re-enabled from Control Center");
 Check(previewOSSystem.Input.PointerDown(28, 0.25 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(3.8)),
     "PreviewOS accepts an Airplane Mode tile tap");
 Check(previewOSSystem.Input.PointerUp(28, 0.25 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(3910)),
