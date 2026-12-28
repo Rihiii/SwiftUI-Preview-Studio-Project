@@ -707,6 +707,25 @@ Check(sessionRuntime.ReturnHome() && sessionRuntime.ForegroundApp is null,
 Check(sessionRuntime.DisplayMode == PreviewOSDisplayMode.HomeScreen,
       "return home changes the visible surface to the home screen");
 
+// The HTML reference uses an upward card swipe as a real app-kill gesture.
+var swipeKillRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+swipeKillRuntime.LoadScene(previewOSRoot);
+swipeKillRuntime.Start();
+swipeKillRuntime.LaunchSystemApp("Settings");
+swipeKillRuntime.LaunchSystemApp("Clock");
+var swipeKillTarget = swipeKillRuntime.AppSessions
+    .OrderByDescending(x => x.LastActivatedAt).First();
+Check(swipeKillRuntime.ShowAppSwitcher(), "App Switcher opens before swipe-to-close test");
+var swipeStart = DateTimeOffset.UtcNow;
+Check(swipeKillRuntime.Input.PointerDown(301, 0.50 * 402, 0.18 * 874, 402, 874, swipeStart),
+    "App Switcher card swipe begins");
+Check(swipeKillRuntime.Input.PointerUp(301, 0.50 * 402, 0.07 * 874, swipeStart.AddMilliseconds(260)),
+    "App Switcher card swipe ends");
+Check(swipeKillRuntime.AppSessions.All(x => x.SessionId != swipeKillTarget.SessionId),
+    "swiping an App Switcher card upward closes that app session");
+Check(swipeKillRuntime.DisplayMode == PreviewOSDisplayMode.AppSwitcher,
+    "App Switcher remains open after dismissing an app card");
+
 // Stateful built-in PreviewOS app interactions.
 var appStateRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
 appStateRuntime.LoadScene(previewOSRoot);
