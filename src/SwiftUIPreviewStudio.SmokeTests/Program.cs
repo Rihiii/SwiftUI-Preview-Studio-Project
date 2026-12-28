@@ -1130,6 +1130,20 @@ Check(previewOSSystem.Input.PointerUp(27, 0.75 * 402, 0.145 * 874, systemInputTi
     "PreviewOS completes a Bluetooth tile tap");
 Check(!previewOSSystem.BluetoothEnabled,
     "Control Center toggles Bluetooth independently");
+var flashlightBefore = previewOSSystem.FlashlightEnabled;
+Check(previewOSSystem.Input.PointerDown(39, 0.25 * 402, 0.355 * 874, 402, 874, systemInputTime.AddSeconds(3.7)),
+    "Control Center accepts a Flashlight quick-control tap");
+Check(previewOSSystem.Input.PointerUp(39, 0.25 * 402, 0.355 * 874, systemInputTime.AddMilliseconds(3810)),
+    "Control Center completes a Flashlight quick-control tap");
+Check(previewOSSystem.FlashlightEnabled != flashlightBefore,
+    "Flashlight quick control updates its persisted PreviewOS state");
+var notificationsBefore = previewOSSystem.NotificationsEnabled;
+Check(previewOSSystem.Input.PointerDown(40, 0.75 * 402, 0.355 * 874, 402, 874, systemInputTime.AddSeconds(3.9)),
+    "Control Center accepts a Notifications quick-control tap");
+Check(previewOSSystem.Input.PointerUp(40, 0.75 * 402, 0.355 * 874, systemInputTime.AddMilliseconds(4010)),
+    "Control Center completes a Notifications quick-control tap");
+Check(previewOSSystem.NotificationsEnabled != notificationsBefore,
+    "Notifications quick control updates its persisted PreviewOS state");
 Check(previewOSSystem.Input.PointerDown(28, 0.25 * 402, 0.245 * 874, 402, 874, systemInputTime.AddSeconds(3.8)),
     "PreviewOS accepts an Airplane Mode tile tap");
 Check(previewOSSystem.Input.PointerUp(28, 0.25 * 402, 0.245 * 874, systemInputTime.AddMilliseconds(3910)),
