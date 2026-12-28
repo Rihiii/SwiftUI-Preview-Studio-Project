@@ -43,3 +43,13 @@ PreviewOSRuntime now owns this lifecycle and exposes active sessions to system U
 ## Scope
 
 This is a preview-only iOS-inspired environment. It does not boot Apple's iOS, reproduce SpringBoard, or guarantee full SwiftUI/UIKit compatibility.
+
+## Stateful built-in apps
+
+The runtime now keeps per-device state for its built-in apps:
+- Calculator evaluates basic arithmetic, decimal input, sign changes, percent, and clear.
+- Clock includes a stopwatch with start/stop and reset controls.
+- Notes supports creating a note and keyboard text editing, including Enter and Backspace.
+- Music has a play/pause state and clearly identifies itself as a local demo; it does not output audio.
+
+The four app surfaces have dedicated renderers and pointer input is routed to their controls. Smoke tests exercise the calculation, stopwatch, note editing, and playback state transitions. Photos, Safari, Camera, Calendar, and Files still use the generic preview surface and remain future work.
