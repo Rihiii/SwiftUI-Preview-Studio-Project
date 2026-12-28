@@ -299,7 +299,7 @@ public sealed class PreviewOSSurface : FrameworkElement
             VisualTreeHelper.GetDpi(this).PixelsPerDip)
         {
             MaxTextWidth = Math.Max(1, frame.Width),
-            MaxTextHeight = Math.Max(1, frame.Height),
+            MaxTextHeight = Math.Max(frame.Height, Math.Max(1, fontSize * _scaleY * 1.8)),
             Trimming = TextTrimming.CharacterEllipsis,
             TextAlignment = alignment switch
             {
