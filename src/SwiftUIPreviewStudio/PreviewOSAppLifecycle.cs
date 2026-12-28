@@ -34,7 +34,18 @@ internal sealed class PreviewOSAppLifecycle
             ?? throw new ArgumentException($"Unknown PreviewOS app: {appId}", nameof(appId));
 
         if (Foreground is not null)
-            Foreground = Foreground with { State = PreviewOSAppSessionState.Suspended };
+        {
+            var foregroundIndex = _sessions.FindIndex(x => x.SessionId == Foreground.SessionId);
+            if (foregroundIndex >= 0)
+            {
+                var suspended = _sessions[foregroundIndex] with
+                {
+                    State = PreviewOSAppSessionState.Suspended
+                };
+                _sessions[foregroundIndex] = suspended;
+                Foreground = suspended;
+            }
+        }
 
         var existing = _sessions.FirstOrDefault(x => x.Definition.Id == definition.Id);
         var session = existing is null
