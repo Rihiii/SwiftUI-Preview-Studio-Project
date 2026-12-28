@@ -61,3 +61,9 @@ The four app surfaces have dedicated renderers and pointer input is routed to th
 - Safari provides a local browser-style shell with tab count and a local PreviewOS page; it does not access external websites.
 - Camera provides a local viewfinder-style surface, capture counter, and composition-grid toggle; it does not access a physical camera.
 - These app controls are pointer-driven and covered by PreviewOS smoke tests.
+## Settings detail and shared system state
+- Settings now opens dedicated Display & Brightness and General detail surfaces, with a return path to the Settings root.
+- Brightness changes from Display & Brightness update the same runtime property rendered by Control Center.
+- Wi-Fi, Bluetooth, Airplane Mode, Focus, and notification values remain owned by the runtime and are shared by Settings and Control Center.
+- Control Center changes increment the runtime revision and emit synchronization events so the host surface can invalidate consistently.
+- General's update-check action is a local simulation; it does not contact an update service.
