@@ -892,6 +892,44 @@ Check(!previewOSInput.PointerDown(4, 0, 0, 0, 874, previewOSInputStart), "Previe
 Check(previewOSInput.PointerCancel(99, previewOSInputStart) == false, "PreviewOS ignores cancellation for an unknown pointer");
 
 
+// PreviewOS system shell: home navigation, app foregrounding and Control Center.
+var previewOSSystem = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+previewOSSystem.LoadScene(previewOSRoot);
+previewOSSystem.Start();
+var systemInputTime = DateTimeOffset.Parse("2026-12-28T09:10:00+09:00");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.App, "PreviewOS opens a loaded preview in the app foreground");
+Check(previewOSSystem.Input.PointerDown(20, 200, 0.95 * 874, 402, 874, systemInputTime),
+    "PreviewOS accepts a bottom-edge home gesture start");
+Check(previewOSSystem.Input.PointerUp(20, 200, 0.70 * 874, systemInputTime.AddMilliseconds(180)),
+    "PreviewOS completes the bottom-edge home gesture");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.HomeScreen,
+    "bottom-edge swipe returns to the independent PreviewOS home screen");
+Check(previewOSSystem.Input.PointerDown(21, 0.14 * 402, 0.36 * 874, 402, 874, systemInputTime.AddSeconds(1)),
+    "PreviewOS accepts a home-screen app icon tap");
+Check(previewOSSystem.Input.PointerUp(21, 0.14 * 402, 0.36 * 874, systemInputTime.AddMilliseconds(1100)),
+    "PreviewOS completes the home-screen app icon tap");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.App,
+    "tapping the Preview icon foregrounds the SwiftUI preview app");
+Check(previewOSSystem.Input.PointerDown(22, 0.9 * 402, 0.04 * 874, 402, 874, systemInputTime.AddSeconds(2)),
+    "PreviewOS accepts a top-right system gesture");
+Check(previewOSSystem.Input.PointerUp(22, 0.9 * 402, 0.23 * 874, systemInputTime.AddMilliseconds(2180)),
+    "PreviewOS completes the Control Center swipe");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.ControlCenter,
+    "top-right swipe opens PreviewOS Control Center");
+Check(previewOSSystem.WifiEnabled, "PreviewOS Wi-Fi starts enabled");
+Check(previewOSSystem.Input.PointerDown(23, 0.25 * 402, 0.20 * 874, 402, 874, systemInputTime.AddSeconds(3)),
+    "PreviewOS accepts a Control Center toggle tap");
+Check(previewOSSystem.Input.PointerUp(23, 0.25 * 402, 0.20 * 874, systemInputTime.AddMilliseconds(3100)),
+    "PreviewOS completes a Control Center toggle tap");
+Check(!previewOSSystem.WifiEnabled,
+    "Control Center tap toggles Wi-Fi state through the runtime");
+Check(previewOSSystem.Input.PointerDown(24, 0.5 * 402, 0.92 * 874, 402, 874, systemInputTime.AddSeconds(4)),
+    "PreviewOS accepts a swipe-up dismissal start");
+Check(previewOSSystem.Input.PointerUp(24, 0.5 * 402, 0.70 * 874, systemInputTime.AddMilliseconds(4180)),
+    "PreviewOS completes the Control Center dismissal swipe");
+Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.App,
+    "swipe-up dismisses Control Center and returns to the foreground app");
+
 var previewOSTabRoot = new UiNode { Type = "TabView" };
 var firstTab = new UiNode { Type = "VStack", TabTitle = "Home" };
 firstTab.Children.Add(new UiNode { Type = "Text", Text = "Home content" });
