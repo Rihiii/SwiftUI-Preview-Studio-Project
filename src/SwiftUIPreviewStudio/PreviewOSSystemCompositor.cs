@@ -339,49 +339,96 @@ internal sealed class PreviewOSSystemCompositor
             Color.FromRgb(211, 220, 235), 10 * scale, false, TextAlignment.Center);
     }
 
-    public void DrawAppSwitcher(DrawingContext dc, double width, double height)
+    public void DrawAppSwitcher(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
     {
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
         dc.DrawRectangle(new LinearGradientBrush(
             Color.FromRgb(10, 13, 22), Color.FromRgb(38, 46, 65), 45),
             null, new Rect(0, 0, width, height));
-        DrawText(dc, "App Switcher", new Rect(18 * scale, 78 * scale,
+        DrawText(dc, "App Switcher", new Rect(18 * scale, 65 * scale,
             width - 36 * scale, 28 * scale), Colors.White, 21 * scale, true, TextAlignment.Center);
+        DrawText(dc, $"{runtime.AppSessions.Count} 個のアプリ", new Rect(18 * scale, 96 * scale,
+            width - 36 * scale, 18 * scale), Color.FromRgb(185, 197, 216),
+            10 * scale, false, TextAlignment.Center);
 
-        // A horizontal stack of recent-app cards, with the foreground preview in front.
-        var sideCard = new Rect(-width * 0.34, 178 * scale, width - 62 * scale, 420 * scale);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(236, 239, 245)),
-            null, sideCard, 28 * scale, 28 * scale);
-        DrawText(dc, "Safari", new Rect(sideCard.X + 22 * scale, sideCard.Y + 30 * scale,
-            sideCard.Width - 44 * scale, 25 * scale), Color.FromRgb(28, 35, 48),
-            16 * scale, true, TextAlignment.Left);
-        var card = new Rect(31 * scale, 145 * scale, width - 62 * scale, 480 * scale);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(245, 247, 251)),
-            new Pen(new SolidColorBrush(Color.FromArgb(115, 255, 255, 255)), 1),
-            card, 30 * scale, 30 * scale);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(17, 26, 43)), null,
-            new Rect(card.X + 7 * scale, card.Y + 7 * scale,
-                card.Width - 14 * scale, 76 * scale), 24 * scale, 24 * scale);
-        DrawText(dc, "◈  Preview Studio", new Rect(card.X + 20 * scale,
-            card.Y + 28 * scale, card.Width - 40 * scale, 24 * scale),
-            Colors.White, 16 * scale, true, TextAlignment.Left);
-        dc.DrawRoundedRectangle(new LinearGradientBrush(
-            Color.FromRgb(226, 235, 249), Color.FromRgb(249, 250, 252), 90),
-            null, new Rect(card.X + 12 * scale, card.Y + 94 * scale,
-                card.Width - 24 * scale, card.Height - 106 * scale), 20 * scale, 20 * scale);
-        DrawText(dc, "SwiftUI App Preview", new Rect(card.X + 20 * scale,
-            card.Y + 230 * scale, card.Width - 40 * scale, 28 * scale),
-            Color.FromRgb(50, 61, 82), 17 * scale, true, TextAlignment.Center);
-        var rightCard = new Rect(width - 38 * scale, 178 * scale,
-            width - 62 * scale, 420 * scale);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(239, 242, 248)),
-            null, rightCard, 28 * scale, 28 * scale);
-        DrawText(dc, "Settings", new Rect(rightCard.X + 22 * scale, rightCard.Y + 30 * scale,
-            rightCard.Width - 44 * scale, 25 * scale), Color.FromRgb(28, 35, 48),
-            16 * scale, true, TextAlignment.Left);
-        DrawText(dc, "カードをタップしてアプリへ戻る",
-            new Rect(18 * scale, height - 104 * scale, width - 36 * scale, 24 * scale),
-            Color.FromRgb(225, 231, 242), 11 * scale, false, TextAlignment.Center);
+        var sessions = runtime.AppSessions.OrderByDescending(x => x.LastActivatedAt).Take(4).ToArray();
+        if (sessions.Length == 0)
+        {
+            DrawText(dc, "起動中のアプリはありません", new Rect(20 * scale, 360 * scale,
+                width - 40 * scale, 32 * scale), Colors.White, 14 * scale, false, TextAlignment.Center);
+        }
+        else
+        {
+            var cardX = 24 * scale;
+            var cardWidth = width - 48 * scale;
+            var cardHeight = Math.Min(142 * scale, (height - 235 * scale) / sessions.Length);
+            var gap = 9 * scale;
+            var firstY = 132 * scale;
+            for (var i = 0; i < sessions.Length; i++)
+            {
+                var session = sessions[i];
+                var y = firstY + i * (cardHeight + gap);
+                var card = new Rect(cardX, y, cardWidth, cardHeight);
+                var active = session.State == PreviewOSAppSessionState.Active;
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(245, 247, 251)),
+                    new Pen(new SolidColorBrush(active
+                        ? Color.FromRgb(76, 151, 255) : Color.FromRgb(215, 220, 230)), active ? 2 : 0.8),
+                    card, 22 * scale, 22 * scale);
+                var iconRect = new Rect(card.X + 13 * scale, card.Y + 13 * scale,
+                    36 * scale, 36 * scale);
+                var accent = (Color)ColorConverter.ConvertFromString(session.Definition.AccentColor);
+                dc.DrawRoundedRectangle(new SolidColorBrush(accent), null, iconRect, 10 * scale, 10 * scale);
+                DrawText(dc, session.Definition.Glyph, iconRect, Colors.White, 17 * scale,
+                    true, TextAlignment.Center);
+                DrawText(dc, session.Definition.DisplayName, new Rect(card.X + 60 * scale,
+                    card.Y + 16 * scale, card.Width - 110 * scale, 27 * scale),
+                    Color.FromRgb(25, 32, 45), 14 * scale, true, TextAlignment.Left);
+                DrawText(dc, active ? "使用中" : "一時停止中", new Rect(card.X + 60 * scale,
+                    card.Y + 43 * scale, card.Width - 110 * scale, 18 * scale),
+                    Color.FromRgb(105, 115, 132), 9 * scale, false, TextAlignment.Left);
+                var close = new Rect(card.Right - 43 * scale, card.Y + 12 * scale,
+                    30 * scale, 30 * scale);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(225, 229, 236)), null,
+                    new Point(close.X + close.Width / 2, close.Y + close.Height / 2),
+                    15 * scale, 15 * scale);
+                DrawText(dc, "×", close, Color.FromRgb(72, 79, 92), 17 * scale,
+                    false, TextAlignment.Center);
+                var preview = new Rect(card.X + 12 * scale, card.Y + 59 * scale,
+                    card.Width - 24 * scale, Math.Max(28 * scale, card.Height - 70 * scale));
+                dc.DrawRoundedRectangle(new LinearGradientBrush(
+                    Color.FromRgb(230, 236, 246), Color.FromRgb(249, 250, 252), 90),
+                    null, preview, 12 * scale, 12 * scale);
+                DrawText(dc, session.Definition.DisplayName == "Preview Studio"
+                    ? "SwiftUI App Preview" : $"{session.Definition.DisplayName} • PreviewOS",
+                    new Rect(preview.X + 10 * scale, preview.Y + 8 * scale,
+                        preview.Width - 20 * scale, Math.Max(18 * scale, preview.Height - 16 * scale)),
+                    Color.FromRgb(66, 76, 96), 10 * scale, false, TextAlignment.Center);
+            }
+        }
+        DrawText(dc, "カードをタップして切り替え、× で終了",
+            new Rect(18 * scale, height - 73 * scale, width - 36 * scale, 20 * scale),
+            Color.FromRgb(225, 231, 242), 10 * scale, false, TextAlignment.Center);
+    }
+
+    public static bool TryHitAppSwitcherTarget(
+        double normalizedX, double normalizedY, IReadOnlyList<PreviewOSAppSession> sessions,
+        out long sessionId, out bool closeSession)
+    {
+        sessionId = 0;
+        closeSession = false;
+        if (sessions.Count == 0 || normalizedY < 0.15 || normalizedY > 0.82)
+            return false;
+        var ordered = sessions.OrderByDescending(x => x.LastActivatedAt).Take(4).ToArray();
+        const double firstY = 132d / 874d;
+        const double cardHeight = 142d / 874d;
+        const double gap = 9d / 874d;
+        var row = (int)Math.Floor((normalizedY - firstY) / (cardHeight + gap));
+        if (row < 0 || row >= ordered.Length) return false;
+        var withinRow = (normalizedY - firstY) - row * (cardHeight + gap);
+        if (withinRow < 0 || withinRow > cardHeight) return false;
+        sessionId = ordered[row].SessionId;
+        closeSession = normalizedX >= 0.82;
+        return true;
     }
 
     public void DrawSystemApp(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
