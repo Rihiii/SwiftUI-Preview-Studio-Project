@@ -533,6 +533,38 @@ internal sealed class PreviewOSRuntime
         SceneInvalidated?.Invoke();
     }
 
+    private void HandleSettingsDetailTap(double x, double y)
+    {
+        if (y is >= 0.14 and <= 0.24)
+        {
+            ActiveSystemAppName = "Settings";
+            Revision++;
+            AddEvent("settings.navigation", "Returned to Settings", Revision);
+            SceneInvalidated?.Invoke();
+            return;
+        }
+        if (ActiveSystemAppName == "Display & Brightness" && y is >= 0.32 and <= 0.46)
+        {
+            Brightness = Math.Clamp((x - 0.18) / 0.64, 0.05, 1);
+            Revision++;
+            AddEvent("settings.changed", "Brightness changed from Settings", Revision);
+            AddEvent("system.setting.changed", "Brightness synchronized with Control Center", Revision);
+            SceneInvalidated?.Invoke();
+        }
+        else if (ActiveSystemAppName == "Display & Brightness" && y is >= 0.48 and <= 0.58)
+        {
+            FocusEnabled = !FocusEnabled;
+            Revision++;
+            AddEvent("settings.changed", "Display preview option toggled", Revision);
+            SceneInvalidated?.Invoke();
+        }
+        else if (ActiveSystemAppName == "General" && y is >= 0.28 and <= 0.42)
+        {
+            Revision++;
+            AddEvent("settings.info", "PreviewOS is up to date (simulated)", Revision);
+            SceneInvalidated?.Invoke();
+        }
+    }
     private void HandleSettingsRow(string setting)
     {
         switch (setting)
@@ -673,6 +705,8 @@ internal sealed class PreviewOSRuntime
         {
             if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
                 ReturnHome();
+            else if (isTap && (ActiveSystemAppName == "Display & Brightness" || ActiveSystemAppName == "General"))
+                HandleSettingsDetailTap(input.NormalizedX, input.NormalizedY);
             else if (isTap && ActiveSystemAppName != "Settings")
                 HandleSystemAppTap(input.NormalizedX, input.NormalizedY);
             else if (isTap && ActiveSystemAppName == "Settings" &&
