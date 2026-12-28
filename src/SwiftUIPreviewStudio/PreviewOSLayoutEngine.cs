@@ -85,10 +85,10 @@ internal sealed class PreviewOSLayoutEngine
         var measured = Measure(node, content.Width, content.Height);
         var width = node.Width is double fixedWidth
             ? Math.Max(0, fixedWidth)
-            : isRoot || IsContainer(node.Type) ? content.Width : Math.Min(content.Width, measured.Width);
+            : isRoot || node.IgnoresSafeArea || IsContainer(node.Type) ? content.Width : Math.Min(content.Width, measured.Width);
         var height = node.Height is double fixedHeight
             ? Math.Max(0, fixedHeight)
-            : isRoot ? content.Height : Math.Min(content.Height, measured.Height);
+            : isRoot || node.IgnoresSafeArea ? content.Height : Math.Min(content.Height, measured.Height);
 
         var frame = new PreviewOSRect(available.X, available.Y, width + padding * 2, height + padding * 2);
         var childArea = new PreviewOSRect(content.X, content.Y, width, height);
