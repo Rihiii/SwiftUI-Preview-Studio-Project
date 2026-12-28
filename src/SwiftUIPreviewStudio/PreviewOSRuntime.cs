@@ -672,15 +672,16 @@ internal sealed class PreviewOSRuntime
         return true;
     }
 
-    private static bool IsControlCenterSlider(double y)
-        => y is >= 0.35 and <= 0.43 or >= 0.44 and <= 0.52;
+    private static bool IsControlCenterSlider(double x, double y)
+        => x is >= 0.19 and <= 0.46 && y is >= 0.40 and <= 0.89
+            || x is >= 0.54 and <= 0.81 && y is >= 0.40 and <= 0.89;
 
     private void UpdateControlCenterSlider(double x, double y)
     {
-        if (y is >= 0.35 and <= 0.43)
-            Brightness = Math.Clamp((x - 0.19) / 0.62, 0.05, 1);
-        else if (y is >= 0.44 and <= 0.52)
-            Volume = Math.Clamp((x - 0.19) / 0.62, 0, 1);
+        if (x is >= 0.19 and <= 0.46 && y is >= 0.40 and <= 0.89)
+            Brightness = Math.Clamp((0.89 - y) / 0.49, 0.05, 1);
+        else if (x is >= 0.54 and <= 0.81 && y is >= 0.40 and <= 0.89)
+            Volume = Math.Clamp((0.89 - y) / 0.49, 0, 1);
         else
             return;
 
