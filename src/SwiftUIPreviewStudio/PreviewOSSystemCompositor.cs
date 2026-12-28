@@ -341,15 +341,13 @@ internal sealed class PreviewOSSystemCompositor
             width - 44 * scale, 42 * scale), Color.FromRgb(25, 31, 43),
             31 * scale, true, TextAlignment.Left);
 
-        var settings = runtime.ActiveSystemAppName.Equals("Settings", StringComparison.OrdinalIgnoreCase);
-        var rows = settings
-            ? new[] { ("PreviewOS", "プレビュー端末の設定", "⚙"),
-                      ("Lock Screen", "端末をロックする", "◉"),
-                      ("Home Screen", "ホーム画面へ戻る", "⌂"),
-                      ("Preview Studio", "アプリプレビューへ戻る", "◈") }
-            : new[] { (runtime.ActiveSystemAppName, "このシステムアプリはプレビュー表示です。", "◈"),
-                      ("Preview Studio", "アプリプレビューへ戻る", "◈"),
-                      ("Home Screen", "ホーム画面へ戻る", "⌂") };
+        var rows = new[]
+        {
+            ("Lock Screen", "端末をロックする", "◉"),
+            ("Home Screen", "ホーム画面へ戻る", "⌂"),
+            ("Preview Studio", "アプリプレビューへ戻る", "◈"),
+            (runtime.ActiveSystemAppName, "プレビュー専用のシステムアプリ画面です。", "⚙")
+        };
         var y = 142 * scale;
         foreach (var row in rows)
         {
