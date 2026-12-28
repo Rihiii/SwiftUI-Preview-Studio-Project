@@ -171,7 +171,6 @@ internal sealed class PreviewOSSystemAppState
     public void ToggleCameraGrid() => CameraGridEnabled = !CameraGridEnabled;
 
     private static decimal Calculate(decimal left, decimal right, string op) => op switch
-    private static decimal Calculate(decimal left, decimal right, string op) => op switch
     {
         "+" => left + right,
         "−" => left - right,
