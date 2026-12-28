@@ -718,6 +718,38 @@ Check(appStateRuntime.HandleSystemAppTap(0.5, 0.42) && appStateRuntime.SystemApp
 Check(appStateRuntime.HandleSystemAppTap(0.5, 0.42) && !appStateRuntime.SystemApps.MusicPlaying,
     "Music pause control stops playback state");
 
+Check(appStateRuntime.LaunchSystemApp("Photos"), "Photos opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.52, 0.42) && appStateRuntime.SystemApps.PhotoSelectedIndex == 4,
+    "Photos selects an item from its library grid");
+Check(appStateRuntime.LaunchSystemApp("Calendar"), "Calendar opens as a system app");
+var originalMonth = appStateRuntime.SystemApps.CalendarMonth;
+Check(appStateRuntime.HandleSystemAppTap(0.25, 0.22) &&
+      appStateRuntime.SystemApps.CalendarMonth == originalMonth.AddMonths(-1),
+    "Calendar navigates to the previous month");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.50),
+    "Calendar accepts a date selection");
+Check(appStateRuntime.LaunchSystemApp("Files"), "Files opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.28) &&
+      appStateRuntime.SystemApps.FilesCurrentFolder == "iCloud Drive",
+    "Files navigates into a folder");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.70) &&
+      appStateRuntime.SystemApps.FilesNavigationDepth == 0,
+    "Files navigates back to its root");
+Check(appStateRuntime.LaunchSystemApp("Safari"), "Safari opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.82, 0.76) &&
+      appStateRuntime.SystemApps.SafariTabCount == 2,
+    "Safari adds a tab");
+Check(appStateRuntime.HandleSystemAppTap(0.16, 0.76) &&
+      appStateRuntime.SystemApps.SafariTabCount == 1,
+    "Safari closes a tab without going below one");
+Check(appStateRuntime.LaunchSystemApp("Camera"), "Camera opens as a system app");
+Check(appStateRuntime.HandleSystemAppTap(0.5, 0.74) &&
+      appStateRuntime.SystemApps.CameraCaptureCount == 1,
+    "Camera increments its local capture count");
+Check(appStateRuntime.HandleSystemAppTap(0.82, 0.74) &&
+      appStateRuntime.SystemApps.CameraGridEnabled,
+    "Camera toggles its composition grid");
+
 var visualPrimitivesSample = """
 VStack {
     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
