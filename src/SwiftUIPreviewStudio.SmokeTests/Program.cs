@@ -924,16 +924,16 @@ Check(previewOSSystem.Input.PointerUp(23, 0.25 * 402, 0.145 * 874, systemInputTi
 Check(!previewOSSystem.WifiEnabled,
     "Control Center tap toggles Wi-Fi state through the runtime");
 var initialBrightness = previewOSSystem.Brightness;
-Check(previewOSSystem.Input.PointerDown(25, 0.8 * 402, 0.36 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
+Check(previewOSSystem.Input.PointerDown(25, 0.8 * 402, 0.39 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
     "PreviewOS accepts a brightness slider tap");
-Check(previewOSSystem.Input.PointerUp(25, 0.8 * 402, 0.36 * 874, systemInputTime.AddMilliseconds(3310)),
+Check(previewOSSystem.Input.PointerUp(25, 0.8 * 402, 0.39 * 874, systemInputTime.AddMilliseconds(3310)),
     "PreviewOS completes a brightness slider tap");
 Check(previewOSSystem.Brightness > initialBrightness,
     "Control Center brightness updates from the selected track position");
 var initialVolume = previewOSSystem.Volume;
-Check(previewOSSystem.Input.PointerDown(26, 0.75 * 402, 0.43 * 874, 402, 874, systemInputTime.AddSeconds(3.4)),
+Check(previewOSSystem.Input.PointerDown(26, 0.75 * 402, 0.46 * 874, 402, 874, systemInputTime.AddSeconds(3.4)),
     "PreviewOS accepts a volume slider tap");
-Check(previewOSSystem.Input.PointerUp(26, 0.75 * 402, 0.43 * 874, systemInputTime.AddMilliseconds(3510)),
+Check(previewOSSystem.Input.PointerUp(26, 0.75 * 402, 0.46 * 874, systemInputTime.AddMilliseconds(3510)),
     "PreviewOS completes a volume slider tap");
 Check(previewOSSystem.Volume > initialVolume,
     "Control Center volume updates from the selected track position");
@@ -973,8 +973,14 @@ var previewOSTabRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pr
 previewOSTabRuntime.LoadScene(previewOSTabRoot);
 previewOSTabRuntime.Start();
 Check(previewOSTabRuntime.LastLayout?.Root.Source == firstTab, "PreviewOS lays out the initially selected TabView screen");
-Check(previewOSTabRuntime.SelectTab(1), "PreviewOS changes the active tab");
-Check(previewOSTabRuntime.SelectedTabIndex == 1, "PreviewOS owns the selected tab index");
+Check(previewOSTabRuntime.LastLayout?.SafeAreaFrame.Height == 720,
+    "PreviewOS reserves the system tab bar height outside the TabView content area");
+var tabBarInputTime = DateTimeOffset.Parse("2026-12-28T09:20:00+09:00");
+Check(previewOSTabRuntime.Input.PointerDown(30, 0.75 * 402, 0.92 * 874, 402, 874, tabBarInputTime),
+    "PreviewOS receives a tab bar press on the full device surface");
+Check(previewOSTabRuntime.Input.PointerUp(30, 0.75 * 402, 0.92 * 874, tabBarInputTime.AddMilliseconds(120)),
+    "PreviewOS completes a system tab bar tap");
+Check(previewOSTabRuntime.SelectedTabIndex == 1, "PreviewOS selects a tab from the rendered system tab bar");
 Check(previewOSTabRuntime.LastLayout?.Root.Source == secondTab, "PreviewOS lays out only the selected TabView screen");
 
 var previewOSConditionalState = new PreviewStateStore();
