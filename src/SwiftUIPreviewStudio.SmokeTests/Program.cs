@@ -917,23 +917,23 @@ Check(previewOSSystem.Input.PointerUp(22, 0.9 * 402, 0.23 * 874, systemInputTime
 Check(previewOSSystem.DisplayMode == PreviewOSDisplayMode.ControlCenter,
     "top-right swipe opens PreviewOS Control Center");
 Check(previewOSSystem.WifiEnabled, "PreviewOS Wi-Fi starts enabled");
-Check(previewOSSystem.Input.PointerDown(23, 0.25 * 402, 0.20 * 874, 402, 874, systemInputTime.AddSeconds(3)),
+Check(previewOSSystem.Input.PointerDown(23, 0.25 * 402, 0.145 * 874, 402, 874, systemInputTime.AddSeconds(3)),
     "PreviewOS accepts a Control Center toggle tap");
-Check(previewOSSystem.Input.PointerUp(23, 0.25 * 402, 0.20 * 874, systemInputTime.AddMilliseconds(3100)),
+Check(previewOSSystem.Input.PointerUp(23, 0.25 * 402, 0.145 * 874, systemInputTime.AddMilliseconds(3100)),
     "PreviewOS completes a Control Center toggle tap");
 Check(!previewOSSystem.WifiEnabled,
     "Control Center tap toggles Wi-Fi state through the runtime");
 var initialBrightness = previewOSSystem.Brightness;
-Check(previewOSSystem.Input.PointerDown(25, 0.8 * 402, 0.415 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
+Check(previewOSSystem.Input.PointerDown(25, 0.8 * 402, 0.36 * 874, 402, 874, systemInputTime.AddSeconds(3.2)),
     "PreviewOS accepts a brightness slider tap");
-Check(previewOSSystem.Input.PointerUp(25, 0.8 * 402, 0.415 * 874, systemInputTime.AddMilliseconds(3310)),
+Check(previewOSSystem.Input.PointerUp(25, 0.8 * 402, 0.36 * 874, systemInputTime.AddMilliseconds(3310)),
     "PreviewOS completes a brightness slider tap");
 Check(previewOSSystem.Brightness > initialBrightness,
     "Control Center brightness updates from the selected track position");
 var initialVolume = previewOSSystem.Volume;
-Check(previewOSSystem.Input.PointerDown(26, 0.75 * 402, 0.49 * 874, 402, 874, systemInputTime.AddSeconds(3.4)),
+Check(previewOSSystem.Input.PointerDown(26, 0.75 * 402, 0.43 * 874, 402, 874, systemInputTime.AddSeconds(3.4)),
     "PreviewOS accepts a volume slider tap");
-Check(previewOSSystem.Input.PointerUp(26, 0.75 * 402, 0.49 * 874, systemInputTime.AddMilliseconds(3510)),
+Check(previewOSSystem.Input.PointerUp(26, 0.75 * 402, 0.43 * 874, systemInputTime.AddMilliseconds(3510)),
     "PreviewOS completes a volume slider tap");
 Check(previewOSSystem.Volume > initialVolume,
     "Control Center volume updates from the selected track position");
