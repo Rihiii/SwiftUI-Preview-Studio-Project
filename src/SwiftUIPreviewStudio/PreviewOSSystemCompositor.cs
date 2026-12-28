@@ -793,10 +793,13 @@ internal sealed class PreviewOSSystemCompositor
         DrawText(dc, "PreviewOS Camera", new Rect(view.X + 15 * scale, view.Y + 20 * scale,
             view.Width - 30 * scale, 26 * scale), Colors.White, 15 * scale, true, TextAlignment.Center);
         dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(245, 245, 245)), new Pen(Brushes.Gray, 2 * scale),
-            new Point(width / 2, 700 * scale), 28 * scale, 28 * scale);
+            new Point(width / 2, 610 * scale), 28 * scale, 28 * scale);        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(56, 65, 79)), null,
+            new Rect(width - 94 * scale, 590 * scale, 70 * scale, 38 * scale), 10 * scale, 10 * scale);
+        DrawText(dc, "格子", new Rect(width - 94 * scale, 590 * scale, 70 * scale, 38 * scale),
+            Colors.White, 11 * scale, true, TextAlignment.Center);
         DrawText(dc, "撮影 " + state.CameraCaptureCount + " 枚     " +
             (state.CameraGridEnabled ? "グリッド ON" : "グリッド OFF"),
-            new Rect(18 * scale, 744 * scale, width - 36 * scale, 22 * scale),
+            new Rect(18 * scale, 660 * scale, width - 36 * scale, 22 * scale),
             Colors.White, 10 * scale, false, TextAlignment.Center);
         DrawText(dc, "実カメラ映像は未接続", new Rect(20 * scale, 350 * scale, width - 40 * scale, 24 * scale),
             Color.FromRgb(225, 230, 237), 12 * scale, false, TextAlignment.Center);
