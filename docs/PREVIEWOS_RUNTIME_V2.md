@@ -24,13 +24,20 @@ PreviewOSAppLifecycle introduces a real application-session model:
 
 PreviewOSRuntime now owns this lifecycle and exposes active sessions to system UI. Launching Preview Studio or a system app creates or activates a session; returning home suspends the foreground session.
 
-## Next implementation layers
+## Runtime work in the follow-up batch
 
-1. Bind app-switcher cards to PreviewOSRuntime.AppSessions and implement per-card activation/close hit targets.
-2. Replace placeholder system-app panels with stateful Clock, Calculator, Notes, Photos, Music, and Settings scenes.
-3. Introduce a reusable gesture arena (edge swipes, long press, drag, cancellation) instead of screen-specific coordinate checks.
-4. Move system settings into a typed observable state store and persist preview-device preferences.
-5. Build a multi-state screenshot harness that captures lock screen, home screen, Control Center, Settings, and app switcher independently.
+- App Switcher cards are now generated from live app sessions rather than hard-coded Safari / Preview Studio / Settings placeholders.
+- Each card exposes activation and close hit targets; activating a card restores the matching Preview Studio or system-app surface.
+- Closing a background card removes its session. Returning Home now suspends the foreground session consistently.
+- Calendar and Files have explicit catalogue entries so the Home screen no longer routes those icons to Settings.
+- Smoke tests cover session creation, foreground/background transitions, App Switcher selection, closing a session, and Home navigation.
+
+## Remaining implementation layers
+
+1. Replace placeholder system-app panels with stateful Clock, Calculator, Notes, Photos, Music, and Settings scenes.
+2. Introduce a reusable gesture arena (edge swipes, long press, drag, cancellation) instead of screen-specific coordinate checks.
+3. Move system settings into a typed observable state store and persist preview-device preferences.
+4. Build a multi-state screenshot harness that captures lock screen, home screen, Control Center, Settings, and app switcher independently.
 
 ## Scope
 
