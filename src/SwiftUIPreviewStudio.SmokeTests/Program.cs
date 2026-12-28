@@ -890,3 +890,53 @@ Check(previewOSInput.PointerUp(3, 50, 50, previewOSInputStart.AddMilliseconds(70
 Check(previewOSInputEvents.Last().Gesture == PreviewOSGesture.LongPress, "PreviewOS recognizes a long press");
 Check(!previewOSInput.PointerDown(4, 0, 0, 0, 874, previewOSInputStart), "PreviewOS rejects invalid device dimensions");
 Check(previewOSInput.PointerCancel(99, previewOSInputStart) == false, "PreviewOS ignores cancellation for an unknown pointer");
+
+
+var previewOSTabRoot = new UiNode { Type = "TabView" };
+var firstTab = new UiNode { Type = "VStack", TabTitle = "Home" };
+firstTab.Children.Add(new UiNode { Type = "Text", Text = "Home content" });
+var secondTab = new UiNode { Type = "VStack", TabTitle = "Settings" };
+secondTab.Children.Add(new UiNode { Type = "Text", Text = "Settings content" });
+previewOSTabRoot.Children.Add(firstTab);
+previewOSTabRoot.Children.Add(secondTab);
+var previewOSTabRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+previewOSTabRuntime.LoadScene(previewOSTabRoot);
+previewOSTabRuntime.Start();
+Check(previewOSTabRuntime.LastLayout?.Root.Source == firstTab, "PreviewOS lays out the initially selected TabView screen");
+Check(previewOSTabRuntime.SelectTab(1), "PreviewOS changes the active tab");
+Check(previewOSTabRuntime.SelectedTabIndex == 1, "PreviewOS owns the selected tab index");
+Check(previewOSTabRuntime.LastLayout?.Root.Source == secondTab, "PreviewOS lays out only the selected TabView screen");
+
+var previewOSConditionalState = new PreviewStateStore();
+previewOSConditionalState.Set("isReady", true);
+var previewOSConditional = new UiNode
+{
+    Type = "Conditional",
+    ConditionExpression = "isReady",
+    StateStore = previewOSConditionalState
+};
+var previewOSReadyBranch = new UiNode { Type = "VStack" };
+previewOSReadyBranch.Children.Add(new UiNode { Type = "Text", Text = "Ready" });
+var previewOSLoadingBranch = new UiNode { Type = "VStack" };
+previewOSLoadingBranch.Children.Add(new UiNode { Type = "Text", Text = "Loading" });
+previewOSConditional.Children.Add(previewOSReadyBranch);
+previewOSConditional.Children.Add(previewOSLoadingBranch);
+var previewOSConditionSnapshot = new PreviewOSLayoutEngine().Layout(
+    previewOSConditional, PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOSConditionSnapshot.Root.Source == previewOSReadyBranch,
+    "PreviewOS resolves the active if/else branch before layout");
+
+var previewOSForEachStore = new PreviewStateStore();
+previewOSForEachStore.Set("items", new List<object?> { "A", "B", "C" });
+var previewOSForEach = new UiNode
+{
+    Type = "ForEach",
+    CollectionKey = "items",
+    ItemVariable = "item",
+    StateStore = previewOSForEachStore
+};
+previewOSForEach.Children.Add(new UiNode { Type = "Text", Text = "Item" });
+var previewOSForEachSnapshot = new PreviewOSLayoutEngine().Layout(
+    previewOSForEach, PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOSForEachSnapshot.Root.Children.Count == 3,
+    "PreviewOS expands static collection items into repeated layout nodes");
