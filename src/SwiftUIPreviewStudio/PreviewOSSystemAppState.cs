@@ -128,6 +128,49 @@ internal sealed class PreviewOSSystemAppState
         return true;
     }
 
+    public int PhotoSelectedIndex { get; private set; }
+    public int PhotoCount { get; } = 12;
+    public DateTime CalendarMonth { get; private set; } = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    public int CalendarSelectedDay { get; private set; } = DateTime.Today.Day;
+    public string FilesCurrentFolder { get; private set; } = "最近使った項目";
+    public int FilesNavigationDepth { get; private set; }
+    public string SafariAddress { get; private set; } = "previewos.local";
+    public int SafariTabCount { get; private set; } = 1;
+    public int SafariHistoryIndex { get; private set; }
+    public int CameraCaptureCount { get; private set; }
+    public bool CameraGridEnabled { get; private set; }
+
+    public void SelectPhoto(int index) => PhotoSelectedIndex = Math.Clamp(index, 0, PhotoCount - 1);
+    public void ChangeCalendarMonth(int delta)
+    {
+        CalendarMonth = CalendarMonth.AddMonths(delta);
+        CalendarSelectedDay = Math.Min(CalendarSelectedDay, DateTime.DaysInMonth(CalendarMonth.Year, CalendarMonth.Month));
+    }
+    public void SelectCalendarDay(int day)
+    {
+        if (day >= 1 && day <= DateTime.DaysInMonth(CalendarMonth.Year, CalendarMonth.Month)) CalendarSelectedDay = day;
+    }
+    public void OpenFilesFolder(string folder)
+    {
+        FilesCurrentFolder = folder;
+        FilesNavigationDepth = Math.Min(FilesNavigationDepth + 1, 12);
+    }
+    public void NavigateFilesBack()
+    {
+        if (FilesNavigationDepth > 0) FilesNavigationDepth--;
+        FilesCurrentFolder = FilesNavigationDepth == 0 ? "最近使った項目" : "iCloud Drive";
+    }
+    public void SetSafariAddress(string address)
+    {
+        if (!string.IsNullOrWhiteSpace(address)) SafariAddress = address.Trim();
+        SafariHistoryIndex++;
+    }
+    public void AddSafariTab() => SafariTabCount = Math.Min(SafariTabCount + 1, 99);
+    public void CloseSafariTab() => SafariTabCount = Math.Max(1, SafariTabCount - 1);
+    public void CapturePhoto() => CameraCaptureCount++;
+    public void ToggleCameraGrid() => CameraGridEnabled = !CameraGridEnabled;
+
+    private static decimal Calculate(decimal left, decimal right, string op) => op switch
     private static decimal Calculate(decimal left, decimal right, string op) => op switch
     {
         "+" => left + right,
