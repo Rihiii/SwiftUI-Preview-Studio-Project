@@ -124,7 +124,8 @@ internal sealed class PreviewOSRuntime
 
     private sealed record PersistedSystemSettings(
         bool WifiEnabled, bool BluetoothEnabled, bool AirplaneModeEnabled, bool FocusEnabled,
-        bool FlashlightEnabled, bool NotificationsEnabled, double Brightness, double Volume);
+        bool FlashlightEnabled, bool NotificationsEnabled, double Brightness, double Volume,
+        int HomeScreenPage = 0, string[][]? HomePages = null);
 
     private void LoadSystemSettings()
     {
@@ -143,6 +144,17 @@ internal sealed class PreviewOSRuntime
             Brightness = Math.Clamp(saved.Brightness, 0.05, 1);
             Volume = Math.Clamp(saved.Volume, 0, 1);
             if (AirplaneModeEnabled) WifiEnabled = false;
+
+            if (saved.HomePages is { Length: 2 } pages &&
+                pages.All(page => page is { Length: 8 }) &&
+                pages.SelectMany(page => page).All(name =>
+                    _homePages.SelectMany(defaultPage => defaultPage)
+                        .Contains(name, StringComparer.Ordinal)))
+            {
+                for (var page = 0; page < _homePages.Count; page++)
+                    Array.Copy(pages[page], _homePages[page], _homePages[page].Length);
+                HomeScreenPage = Math.Clamp(saved.HomeScreenPage, 0, _homePages.Count - 1);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -158,7 +170,8 @@ internal sealed class PreviewOSRuntime
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
             var saved = new PersistedSystemSettings(WifiEnabled, BluetoothEnabled,
                 AirplaneModeEnabled, FocusEnabled, FlashlightEnabled, NotificationsEnabled,
-                Brightness, Volume);
+                Brightness, Volume, HomeScreenPage,
+                _homePages.Select(page => page.ToArray()).ToArray());
             var temporary = _settingsPath + ".tmp";
             File.WriteAllText(temporary, JsonSerializer.Serialize(saved, SettingsJsonOptions));
             File.Move(temporary, _settingsPath, overwrite: true);
@@ -285,7 +298,6 @@ internal sealed class PreviewOSRuntime
             return false;
         _appLifecycle.ReturnHome();
         DisplayMode = PreviewOSDisplayMode.HomeScreen;
-        HomeScreenPage = 0;
         DynamicIslandExpanded = false;
         AddEvent("system.home", "Returned to the PreviewOS home screen", Revision);
         SceneInvalidated?.Invoke();
@@ -313,6 +325,7 @@ internal sealed class PreviewOSRuntime
         apps[toSlot] = item;
         HomeScreenSelectedSlot = toSlot;
         Revision++;
+        SaveSystemSettings();
         AddEvent("home.app.reordered", $"{item} moved from slot {fromSlot} to {toSlot}", Revision);
         SceneInvalidated?.Invoke();
         return true;
@@ -336,6 +349,7 @@ internal sealed class PreviewOSRuntime
         var next = Math.Clamp(HomeScreenPage + Math.Sign(delta), 0, 1);
         if (next == HomeScreenPage) return false;
         HomeScreenPage = next;
+        SaveSystemSettings();
         AddEvent("system.home.page.changed", $"Home screen page {next + 1}", Revision);
         SceneInvalidated?.Invoke();
         return true;
