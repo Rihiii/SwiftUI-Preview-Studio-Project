@@ -4,9 +4,9 @@
 
 - Windows 10/11向けのWPFデスクトップアプリ。
 - Swift全体の構文解析にはTree-sitter Swift grammarを利用する。
-- Viewプレビューは独自のSwiftUI互換サブセットを解釈し、WPFコントロールとして描画する。
-- PreviewOSは端末プロファイル、ランタイム状態、シーン、状態ブリッジ、論理ポイントのレイアウト、入力配送を独立した層として管理する。
-- WPFは現段階では移行期のホスト表示バックエンド。独自描画サーフェスへの置き換えは次段階。
+- Viewプレビューは独自のSwiftUI互換サブセットを解釈し、単一のWPF DrawingContextサーフェスへ描画する。
+- PreviewOSは端末プロファイル、ランタイム状態、シーン、状態ブリッジ、論理ポイントのレイアウト、入力配送、システム画面合成を独立した層として管理する。
+- WPFはWindowsホスト／IDE／DrawingContext描画バックエンド。アプリとOSの端末画面は単一の独立描画サーフェスで合成する。
 - 任意のSwiftコードを実行したり、AppleのSwiftUIランタイムやiOS Simulatorを再実装したりするものではない。
 - ZIPエクスポートは元のSwiftソースと対象アセットを保持し、XcodeGenプロジェクトとmacOSビルドworkflowを追加する。
 - Windows側のiOS署名・IPA生成は行わない。macOS workflowのIPAはunsigned。
@@ -22,9 +22,9 @@
 | PreviewOS lifecycle | Implemented foundation | Stopped / Booting / Running / Paused / Faulted、scene revision、runtime event history |
 | PreviewOS device profile | Implemented first profile | iPhone 17 Pro preview logical size / scale / safe area |
 | PreviewOS layout | Implemented foundation | Logical-point Measure / Arrange snapshot; VStack / HStack / ZStack and Spacer basics |
-| PreviewOS input | Implemented foundation | Host pointer normalization and tap / swipe / long-press recognition; single pointer stream |
+| PreviewOS input | Expanded first pass | Host pointer normalization; app/system edge gestures; Button / Toggle / Slider / Stepper / Picker hit-testing; text entry and backspace for TextField / SecureField / TextEditor; single pointer stream |
 | PreviewOS renderer | First independent surface | Single DrawingContext surface paints PreviewOS layout snapshots; app content no longer creates one WPF control per SwiftUI View |
-| PreviewOS system shell | First full-screen compositor | App / home / Control Center, status bar, Dynamic Island, tab bar, home indicator; gestures and local system settings state |
+| PreviewOS system shell | Expanded first compositor | App / Home / Lock / Notification Center / Control Center / App Switcher / lightweight Settings; status bar, Dynamic Island, tab bar, home indicator, edge gestures and local settings state |
 | Control flow | Restricted | bool/比較/論理式を使うif/else |
 | Collection view | Restricted | @Stateの静的配列、ForEach(collection)と0..<N |
 | Navigation | Basic | NavigationStack、NavigationLink closure destination、Back |
@@ -48,8 +48,9 @@
 5. **State Bridge** — 制限された状態ストアが基本state、条件式、Button action、ForEach変数を保持。
 6. **Layout Engine** — 論理ポイント単位でMeasure / Arrangeを行い、Safe Areaとレイアウト矩形を計算。
 7. **Input Router** — マウス／タッチ座標を端末座標へ正規化し、基本ジェスチャーを認識。
-8. **Renderer** — 単一DrawingContextサーフェスへPreviewOS Viewを直接描画。WPFはホストとIDE/System Chromeに残る。独立System Compositorは次段階。
-9. **Project loading / Exporter** — Swiftファイル群を読み込み、元のソースとアセットをZIPに保持し、XcodeGen定義とmacOS build workflowを追加。
+8. **System Compositor** — App / Home / Lock / Notification Center / Control Center / App Switcher / System Appを同じ端末画面内で管理し、端末端ジェスチャーとシステム設定を処理。
+9. **Renderer / Host Adapter** — 単一DrawingContextサーフェスへPreviewOS ViewとSystem surfaceを描画。WPFはWindowsホストとIDEを担当。
+10. **Project loading / Exporter** — Swiftファイル群を読み込み、元のソースとアセットをZIPに保持し、XcodeGen定義とmacOS build workflowを追加。
 
 ## Supported preview subset
 
@@ -74,6 +75,7 @@ The automated CI workflow is expected to perform:
 - [x] Launch the app and capture a screenshot on the latest main commit.
 - [x] Create and upload the Windows package ZIP on the latest main commit.
 - [x] Open the exported project ZIP in a macOS runner and complete XcodeGen / xcodebuild integration build (unsigned).
+- [ ] Re-run the Windows Build workflow for the expanded PreviewOS System surfaces and collect a fresh screenshot / package.
 - [ ] Perform manual acceptance on Windows with representative user projects (the planned next debugging stage).
 - [x] Move status bar / Dynamic Island / home indicator and TabView tab bar into the full-screen PreviewOS compositor.
 

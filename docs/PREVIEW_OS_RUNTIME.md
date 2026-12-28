@@ -38,6 +38,9 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 - TabViewのタブバーを独立描画し、入力ルーターから選択状態を更新
 - 下端スワイプによるホーム画面への復帰、Previewアイコンからのアプリ再表示
 - 右上スワイプによるControl Center表示と、Wi-Fi / Bluetooth / 機内モード / 集中モードの状態切り替え
+- 上端左側スワイプによるNotification Center表示、上スワイプまたはタップによる閉じる操作
+- Settings簡易System App、Homeアイコン起動、Lock Screen表示とタップ／上スワイプによるロック解除
+- 下端の短いスワイプによるHome、長いスワイプによるApp Switcher、カードタップによるPreview復帰
 - Control Centerからのスワイプによる前面アプリへの復帰
 - 明るさ・音量のプレビュー用システム状態
 - IDEのCanvasヘッダーにRuntime状態を表示
@@ -45,7 +48,7 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 
 ## まだ実装していない範囲
 
-- 通知センター、アプリスイッチャー、画面回転、マルチウィンドウなど未実装のシステム画面
+- 実際のアプリ履歴を持つ複数カードApp Switcher、通知データソース、通知アクション、画面回転、マルチウィンドウ
 - 実機と同一の時計・通信・バッテリー状態や、Dynamic IslandのLive Activity連携
 - 完全なテキストレイアウト、複雑なGrid / Layout priority / GeometryEffect
 - 完全なSwift言語VM、任意のSwift関数実行、Swift ABI互換
@@ -65,7 +68,7 @@ Lifecycle、Device Profile、Layout Engine、Input Router、State Bridge、テ�
 UiNode / Layout Snapshotを入力として、SwiftUI Viewを単一DrawingContextサーフェスへ直接描く初版を追加。Text / Button / Shape / Color / Gradient / Image Placeholder / 基本コントロール表示を実装。今後は正確なSwiftUIレイアウト、スクロール、入力欄編集、アクセシビリティを拡張する。
 
 ### Stage 3 — System Shell & Compositor（初版実装済み・継続中）
-全画面の独立描画面にアプリ、ホーム画面、Dock、Control Center、ステータス表示、Dynamic Island、TabViewタブバー、ホームインジケーターを合成します。下端・上端のシステムジェスチャーとControl Centerの設定状態を実装済みです。次は通知センター、アプリスイッチャー、シート、アニメーション付きのシステム遷移を追加します。
+全画面の独立描画面にアプリ、ホーム画面、Dock、Control Center、ステータス表示、Dynamic Island、TabViewタブバー、ホームインジケーターを合成します。下端・上端のシステムジェスチャーとControl Centerの設定状態を実装済みです。通知センター、App Switcher、Lock Screen、System Appの初版を追加しました。次は実データを扱う通知モデル、複数アプリ／ウィンドウのライフサイクル、シート、遷移アニメーションを拡張します。
 
 ### Stage 4 — Interaction & Animation
 イベント配送、ヒットテスト、スクロール、マルチタッチ、ジェスチャー、状態更新、トランジションとアニメーションのスケジューリングを追加する。

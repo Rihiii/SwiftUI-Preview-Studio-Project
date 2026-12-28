@@ -230,6 +230,192 @@ internal sealed class PreviewOSSystemCompositor
         }
     }
 
+    public void DrawLockScreen(DrawingContext dc, double width, double height)
+    {
+        var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
+        var wallpaper = new LinearGradientBrush(
+            Color.FromRgb(20, 42, 82), Color.FromRgb(88, 73, 145), 78);
+        dc.DrawRectangle(wallpaper, null, new Rect(0, 0, width, height));
+
+        var glow = new RadialGradientBrush
+        {
+            Center = new Point(0.72, 0.24),
+            GradientOrigin = new Point(0.72, 0.24),
+            RadiusX = 0.8,
+            RadiusY = 0.55,
+            MappingMode = BrushMappingMode.RelativeToBoundingBox
+        };
+        glow.GradientStops.Add(new GradientStop(Color.FromArgb(135, 111, 173, 255), 0));
+        glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 111, 173, 255), 1));
+        dc.DrawRectangle(glow, null, new Rect(0, 0, width, height));
+
+        DrawText(dc, "PreviewOS", new Rect(18 * scale, 92 * scale,
+            width - 36 * scale, 20 * scale), Color.FromArgb(224, 255, 255, 255),
+            12 * scale, true, TextAlignment.Center);
+        DrawText(dc, DateTime.Now.ToString("H:mm", CultureInfo.CurrentCulture),
+            new Rect(12 * scale, 126 * scale, width - 24 * scale, 86 * scale),
+            Colors.White, 76 * scale, false, TextAlignment.Center);
+        DrawText(dc, DateTime.Now.ToString("M月d日 dddd", CultureInfo.CurrentCulture),
+            new Rect(20 * scale, 212 * scale, width - 40 * scale, 27 * scale),
+            Colors.White, 15 * scale, true, TextAlignment.Center);
+
+        var notification = new Rect(16 * scale, 326 * scale, width - 32 * scale, 95 * scale);
+        dc.DrawRoundedRectangle(
+            new SolidColorBrush(Color.FromArgb(78, 255, 255, 255)),
+            new Pen(new SolidColorBrush(Color.FromArgb(82, 255, 255, 255)), 1),
+            notification, 20 * scale, 20 * scale);
+        DrawText(dc, "◈  PreviewOS", new Rect(notification.X + 15 * scale,
+            notification.Y + 10 * scale, notification.Width - 30 * scale, 18 * scale),
+            Colors.White, 11 * scale, true, TextAlignment.Left);
+        DrawText(dc, "プレビュー端末はロック中です。", new Rect(notification.X + 15 * scale,
+            notification.Y + 38 * scale, notification.Width - 30 * scale, 24 * scale),
+            Colors.White, 13 * scale, false, TextAlignment.Left);
+        DrawText(dc, "タップ、または上にスワイプしてロック解除",
+            new Rect(20 * scale, height - 92 * scale, width - 40 * scale, 22 * scale),
+            Color.FromArgb(235, 255, 255, 255), 10 * scale, true, TextAlignment.Center);
+    }
+
+    public void DrawNotificationCenter(DrawingContext dc, double width, double height)
+    {
+        var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
+        dc.DrawRectangle(new LinearGradientBrush(
+            Color.FromArgb(246, 18, 25, 40), Color.FromArgb(238, 42, 50, 70), 90),
+            null, new Rect(0, 0, width, height));
+        DrawText(dc, DateTime.Now.ToString("H:mm", CultureInfo.CurrentCulture),
+            new Rect(20 * scale, 76 * scale, width - 40 * scale, 58 * scale),
+            Colors.White, 48 * scale, false, TextAlignment.Left);
+        DrawText(dc, DateTime.Now.ToString("M月d日 dddd", CultureInfo.CurrentCulture),
+            new Rect(22 * scale, 136 * scale, width - 44 * scale, 22 * scale),
+            Color.FromRgb(198, 207, 223), 13 * scale, true, TextAlignment.Left);
+        DrawText(dc, "通知センター", new Rect(18 * scale, 208 * scale,
+            width - 36 * scale, 28 * scale), Colors.White, 19 * scale, true, TextAlignment.Left);
+
+        DrawNotificationCard(dc, new Rect(14 * scale, 250 * scale,
+            width - 28 * scale, 104 * scale), "Preview Studio", "プレビューランタイムは正常に動作しています。",
+            "今");
+        DrawNotificationCard(dc, new Rect(14 * scale, 366 * scale,
+            width - 28 * scale, 104 * scale), "PreviewOS", "新しいシステム通知はここに表示されます。",
+            "たった今");
+        DrawText(dc, "上にスワイプ、またはタップして戻る",
+            new Rect(15 * scale, height - 90 * scale, width - 30 * scale, 24 * scale),
+            Color.FromRgb(211, 220, 235), 10 * scale, false, TextAlignment.Center);
+    }
+
+    public void DrawAppSwitcher(DrawingContext dc, double width, double height)
+    {
+        var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
+        dc.DrawRectangle(new LinearGradientBrush(
+            Color.FromRgb(10, 13, 22), Color.FromRgb(38, 46, 65), 45),
+            null, new Rect(0, 0, width, height));
+        DrawText(dc, "App Switcher", new Rect(18 * scale, 78 * scale,
+            width - 36 * scale, 28 * scale), Colors.White, 21 * scale, true, TextAlignment.Center);
+
+        var card = new Rect(31 * scale, 145 * scale, width - 62 * scale, 480 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(245, 247, 251)),
+            new Pen(new SolidColorBrush(Color.FromArgb(115, 255, 255, 255)), 1),
+            card, 30 * scale, 30 * scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(17, 26, 43)), null,
+            new Rect(card.X + 7 * scale, card.Y + 7 * scale,
+                card.Width - 14 * scale, 76 * scale), 24 * scale, 24 * scale);
+        DrawText(dc, "◈  Preview Studio", new Rect(card.X + 20 * scale,
+            card.Y + 28 * scale, card.Width - 40 * scale, 24 * scale),
+            Colors.White, 16 * scale, true, TextAlignment.Left);
+        dc.DrawRoundedRectangle(new LinearGradientBrush(
+            Color.FromRgb(226, 235, 249), Color.FromRgb(249, 250, 252), 90),
+            null, new Rect(card.X + 12 * scale, card.Y + 94 * scale,
+                card.Width - 24 * scale, card.Height - 106 * scale), 20 * scale, 20 * scale);
+        DrawText(dc, "SwiftUI App Preview", new Rect(card.X + 20 * scale,
+            card.Y + 230 * scale, card.Width - 40 * scale, 28 * scale),
+            Color.FromRgb(50, 61, 82), 17 * scale, true, TextAlignment.Center);
+        DrawText(dc, "カードをタップしてアプリへ戻る",
+            new Rect(18 * scale, height - 104 * scale, width - 36 * scale, 24 * scale),
+            Color.FromRgb(225, 231, 242), 11 * scale, false, TextAlignment.Center);
+    }
+
+    public void DrawSystemApp(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
+    {
+        var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
+        dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(244, 246, 250)),
+            null, new Rect(0, 0, width, height));
+        DrawText(dc, runtime.ActiveSystemAppName, new Rect(22 * scale, 76 * scale,
+            width - 44 * scale, 42 * scale), Color.FromRgb(25, 31, 43),
+            31 * scale, true, TextAlignment.Left);
+
+        var rows = new[]
+        {
+            ("Lock Screen", "端末をロックする", "◉"),
+            ("Home Screen", "ホーム画面へ戻る", "⌂"),
+            ("Preview Studio", "アプリプレビューへ戻る", "◈"),
+            (runtime.ActiveSystemAppName, "プレビュー専用のシステムアプリ画面です。", "⚙")
+        };
+        var y = 142 * scale;
+        foreach (var row in rows)
+        {
+            var rect = new Rect(14 * scale, y, width - 28 * scale, 76 * scale);
+            dc.DrawRoundedRectangle(Brushes.White,
+                new Pen(new SolidColorBrush(Color.FromRgb(224, 228, 236)), 1),
+                rect, 15 * scale, 15 * scale);
+            DrawText(dc, row.Item3, new Rect(rect.X + 13 * scale, rect.Y + 14 * scale,
+                38 * scale, 42 * scale), Color.FromRgb(36, 119, 221),
+                22 * scale, true, TextAlignment.Center);
+            DrawText(dc, row.Item1, new Rect(rect.X + 61 * scale, rect.Y + 12 * scale,
+                rect.Width - 75 * scale, 22 * scale), Color.FromRgb(35, 42, 55),
+                13 * scale, true, TextAlignment.Left);
+            DrawText(dc, row.Item2, new Rect(rect.X + 61 * scale, rect.Y + 38 * scale,
+                rect.Width - 75 * scale, 19 * scale), Color.FromRgb(111, 119, 133),
+                10 * scale, false, TextAlignment.Left);
+            y += 88 * scale;
+        }
+        DrawText(dc, "行をタップして操作します。", new Rect(20 * scale,
+            height - 74 * scale, width - 40 * scale, 18 * scale),
+            Color.FromRgb(110, 119, 136), 10 * scale, false, TextAlignment.Center);
+    }
+
+    public static bool TryHitSystemAppAction(double normalizedY, out string action)
+    {
+        action = string.Empty;
+        if (normalizedY is >= 0.16 and <= 0.25) action = "lock";
+        else if (normalizedY is > 0.25 and <= 0.35) action = "home";
+        else if (normalizedY is > 0.35 and <= 0.48) action = "preview";
+        else return false;
+        return true;
+    }
+
+    public static bool TryHitHomeSystemApp(double normalizedX, double normalizedY, out string appName)
+    {
+        appName = string.Empty;
+        if (normalizedY is >= 0.30 and <= 0.42)
+        {
+            if (normalizedX is >= 0.24 and < 0.49) appName = "Calendar";
+            else if (normalizedX is >= 0.49 and < 0.74) appName = "Photos";
+            else if (normalizedX >= 0.74) appName = "Settings";
+        }
+        else if (normalizedY is > 0.42 and <= 0.57)
+        {
+            if (normalizedX is < 0.24) appName = "Safari";
+            else if (normalizedX is >= 0.24 and < 0.49) appName = "Files";
+            else if (normalizedX is >= 0.49 and < 0.74) appName = "Music";
+            else appName = "Camera";
+        }
+        return appName.Length > 0;
+    }
+
+    private static void DrawNotificationCard(
+        DrawingContext dc, Rect rect, string title, string body, string time)
+    {
+        dc.DrawRoundedRectangle(
+            new SolidColorBrush(Color.FromArgb(44, 255, 255, 255)),
+            new Pen(new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)), 1),
+            rect, 18, 18);
+        DrawText(dc, title, new Rect(rect.X + 14, rect.Y + 12,
+            rect.Width - 70, 20), Colors.White, 12, true, TextAlignment.Left);
+        DrawText(dc, time, new Rect(rect.Right - 62, rect.Y + 12,
+            48, 18), Color.FromRgb(195, 204, 221), 9, false, TextAlignment.Right);
+        DrawText(dc, body, new Rect(rect.X + 14, rect.Y + 40,
+            rect.Width - 28, rect.Height - 48), Color.FromRgb(231, 235, 244),
+            11, false, TextAlignment.Left);
+    }
+
     public static bool IsPreviewLaunchTarget(double normalizedX, double normalizedY)
     {
         var topGridIcon = normalizedX is >= 0.045 and <= 0.235 &&

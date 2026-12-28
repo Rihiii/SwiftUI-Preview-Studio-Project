@@ -17,6 +17,7 @@ public sealed class PreviewOSSurface : FrameworkElement
     private readonly PreviewOSSystemCompositor _systemCompositor = new();
     private Action<UiNode>? _actionInvoked;
     private UiNode? _pressedTarget;
+    private UiNode? _focusedInput;
     private double _scaleX = 1;
     private double _scaleY = 1;
     public bool PrefersLightContent { get; set; }
@@ -68,16 +69,46 @@ public sealed class PreviewOSSurface : FrameworkElement
         _scaleY = ActualHeight / Math.Max(1, logicalHeight);
         drawingContext.PushClip(new RectangleGeometry(bounds));
 
-        if (_runtime?.DisplayMode == PreviewOSDisplayMode.HomeScreen)
+        switch (_runtime?.DisplayMode ?? PreviewOSDisplayMode.App)
         {
-            _systemCompositor.DrawHomeScreen(drawingContext, ActualWidth, ActualHeight);
-        }
-        else
-        {
-            if (_snapshot is not null)
-                RenderNode(drawingContext, _snapshot.Root, null);
-            if (_runtime?.DisplayMode == PreviewOSDisplayMode.ControlCenter && _runtime is not null)
-                _systemCompositor.DrawControlCenter(drawingContext, ActualWidth, ActualHeight, _runtime);
+            case PreviewOSDisplayMode.HomeScreen:
+                _systemCompositor.DrawHomeScreen(drawingContext, ActualWidth, ActualHeight);
+                break;
+
+            case PreviewOSDisplayMode.ControlCenter:
+                if (_runtime is not null)
+                {
+                    if (_snapshot is not null)
+                        RenderNode(drawingContext, _snapshot.Root, null);
+                    _systemCompositor.DrawControlCenter(
+                        drawingContext, ActualWidth, ActualHeight, _runtime);
+                }
+                break;
+
+            case PreviewOSDisplayMode.LockScreen:
+                _systemCompositor.DrawLockScreen(drawingContext, ActualWidth, ActualHeight);
+                break;
+
+            case PreviewOSDisplayMode.NotificationCenter:
+                _systemCompositor.DrawNotificationCenter(
+                    drawingContext, ActualWidth, ActualHeight);
+                break;
+
+            case PreviewOSDisplayMode.AppSwitcher:
+                _systemCompositor.DrawAppSwitcher(
+                    drawingContext, ActualWidth, ActualHeight);
+                break;
+
+            case PreviewOSDisplayMode.SystemApp:
+                if (_runtime is not null)
+                    _systemCompositor.DrawSystemApp(
+                        drawingContext, ActualWidth, ActualHeight, _runtime);
+                break;
+
+            default:
+                if (_snapshot is not null)
+                    RenderNode(drawingContext, _snapshot.Root, null);
+                break;
         }
 
         if (_runtime is not null)
@@ -92,11 +123,20 @@ public sealed class PreviewOSSurface : FrameworkElement
         base.OnMouseLeftButtonDown(e);
         Focus();
         _pressedTarget = _runtime?.DisplayMode == PreviewOSDisplayMode.App
-            ? FindActionTarget(_snapshot?.Root, e.GetPosition(this))
+            ? FindInteractiveTarget(_snapshot?.Root, e.GetPosition(this))
             : null;
+
+        if (_pressedTarget?.Type is "TextField" or "SecureField" or "TextEditor")
+            _focusedInput = _pressedTarget;
+        else if (_pressedTarget is not null)
+            _focusedInput = null;
+        else
+            _focusedInput = null;
+
         if (_pressedTarget is not null)
         {
-            Cursor = Cursors.Hand;
+            Cursor = _pressedTarget.Type is "Button" or "Toggle" or "Slider" or "Stepper" or "Picker"
+                ? Cursors.Hand : Cursors.IBeam;
             e.Handled = true;
         }
     }
@@ -108,12 +148,73 @@ public sealed class PreviewOSSurface : FrameworkElement
         _pressedTarget = null;
         Cursor = Cursors.Arrow;
 
-        if (pressed is null || _actionInvoked is null ||
-            _runtime?.DisplayMode != PreviewOSDisplayMode.App) return;
-        var released = FindActionTarget(_snapshot?.Root, e.GetPosition(this));
+        if (pressed is null || _runtime?.DisplayMode != PreviewOSDisplayMode.App)
+            return;
+        var point = e.GetPosition(this);
+        var released = FindInteractiveTarget(_snapshot?.Root, point);
         if (!ReferenceEquals(pressed, released)) return;
 
-        _actionInvoked(pressed);
+        switch (pressed.Type)
+        {
+            case "Button":
+                _actionInvoked?.Invoke(pressed);
+                break;
+
+            case "Toggle":
+                if (pressed.BindingKey is not null)
+                {
+                    var isOn = pressed.StateStore?.TryGet(pressed.BindingKey, out var value) == true &&
+                        value is bool enabled && enabled;
+                    _runtime.SetBinding(pressed.StateStore, pressed.BindingKey, !isOn);
+                }
+                break;
+
+            case "Slider":
+                if (pressed.BindingKey is not null)
+                {
+                    var frame = ToViewRect(FindLayoutNode(_snapshot?.Root, pressed)?.Frame ??
+                        default);
+                    if (frame.Width > 0)
+                    {
+                        var ratio = Math.Clamp((point.X - frame.Left) / frame.Width, 0, 1);
+                        var minimum = pressed.MinimumValue ?? 0;
+                        var maximum = pressed.MaximumValue ?? 1;
+                        var selected = minimum + (maximum - minimum) * ratio;
+                        _runtime.SetBinding(pressed.StateStore, pressed.BindingKey, selected);
+                    }
+                }
+                break;
+
+            case "Stepper":
+                if (pressed.BindingKey is not null &&
+                    TryGetNumericBinding(pressed, out var current))
+                {
+                    var stepperFrame = ToViewRect(FindLayoutNode(_snapshot?.Root, pressed)?.Frame ??
+                        default);
+                    var direction = point.X < stepperFrame.Left + stepperFrame.Width / 2 ? -1 : 1;
+                    var next = current + direction;
+                    if (pressed.MinimumValue is double min) next = Math.Max(min, next);
+                    if (pressed.MaximumValue is double max) next = Math.Min(max, next);
+                    object stored = Math.Abs(next % 1) < 0.000001 ? (object)(int)next : next;
+                    _runtime.SetBinding(pressed.StateStore, pressed.BindingKey, stored);
+                }
+                break;
+
+            case "Picker":
+                if (pressed.BindingKey is not null && pressed.Children.Count > 0)
+                {
+                    var currentValue = pressed.StateStore?.TryGet(pressed.BindingKey, out var selected) == true
+                        ? Convert.ToString(selected) : null;
+                    var values = pressed.Children.Select((child, index) =>
+                        child.TagValue ?? child.Text ?? index.ToString(CultureInfo.InvariantCulture)).ToArray();
+                    var currentIndex = Array.IndexOf(values, currentValue);
+                    var nextIndex = (currentIndex + 1) % values.Length;
+                    _runtime.SetBinding(pressed.StateStore, pressed.BindingKey,
+                        pressed.Children[nextIndex].TagValue ?? values[nextIndex]);
+                }
+                break;
+        }
+
         e.Handled = true;
     }
 
@@ -123,7 +224,50 @@ public sealed class PreviewOSSurface : FrameworkElement
         if (e.LeftButton != MouseButtonState.Pressed)
         {
             _pressedTarget = null;
+            Cursor = _focusedInput is null ? Cursors.Arrow : Cursors.IBeam;
+        }
+    }
+
+    protected override void OnTextInput(TextCompositionEventArgs e)
+    {
+        base.OnTextInput(e);
+        if (_runtime?.DisplayMode != PreviewOSDisplayMode.App ||
+            _focusedInput?.BindingKey is not string key ||
+            _focusedInput.Type is not ("TextField" or "SecureField" or "TextEditor") ||
+            string.IsNullOrEmpty(e.Text))
+            return;
+
+        var current = _focusedInput.StateStore?.TryGet(key, out var value) == true
+            ? Convert.ToString(value) ?? string.Empty : string.Empty;
+        _runtime.SetBinding(_focusedInput.StateStore, key, current + e.Text);
+        e.Handled = true;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (_runtime?.DisplayMode != PreviewOSDisplayMode.App ||
+            _focusedInput?.BindingKey is not string key ||
+            _focusedInput.Type is not ("TextField" or "SecureField" or "TextEditor"))
+            return;
+
+        var current = _focusedInput.StateStore?.TryGet(key, out var value) == true
+            ? Convert.ToString(value) ?? string.Empty : string.Empty;
+        if (e.Key == Key.Back && current.Length > 0)
+        {
+            _runtime.SetBinding(_focusedInput.StateStore, key, current[..^1]);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && _focusedInput.Type == "TextEditor")
+        {
+            _runtime.SetBinding(_focusedInput.StateStore, key, current + Environment.NewLine);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _focusedInput = null;
             Cursor = Cursors.Arrow;
+            e.Handled = true;
         }
     }
 
@@ -460,23 +604,57 @@ public sealed class PreviewOSSurface : FrameworkElement
             node.StateStore?.TryGet(node.BindingKey, out var stored) == true
             ? Convert.ToString(stored) ?? node.Text
             : node.Text;
+        if (node.Type == "SecureField" && value.Length > 0)
+            value = new string('•', value.Length);
         if (string.IsNullOrWhiteSpace(value)) value = isText ? "Enter text…" : node.Type;
         DrawText(dc, value, new Rect(frame.Left + 10 * _scaleX, frame.Top + 4 * _scaleY,
                 Math.Max(0, frame.Width - 20 * _scaleX), Math.Max(0, frame.Height - 8 * _scaleY)),
             "#667085", 13, false, false, "leading");
+        if (ReferenceEquals(node, _focusedInput))
+        {
+            var caretX = frame.Left + Math.Min(frame.Width - 10 * _scaleX,
+                16 * _scaleX + value.Length * 7 * _scaleX);
+            dc.DrawLine(new Pen(ParseBrush("#087AFF"), Math.Max(1, _scaleX)),
+                new Point(caretX, frame.Top + 9 * _scaleY),
+                new Point(caretX, frame.Bottom - 9 * _scaleY));
+        }
     }
 
-    private UiNode? FindActionTarget(PreviewOSLayoutNode? node, Point point)
+    private UiNode? FindInteractiveTarget(PreviewOSLayoutNode? node, Point point)
     {
         if (node is null) return null;
         for (var index = node.Children.Count - 1; index >= 0; index--)
         {
-            var nested = FindActionTarget(node.Children[index], point);
+            var nested = FindInteractiveTarget(node.Children[index], point);
             if (nested is not null) return nested;
         }
 
-        if (node.Source.Type != "Button") return null;
+        if (node.Source.Type is not ("Button" or "Toggle" or "Slider" or "Stepper" or
+            "Picker" or "TextField" or "SecureField" or "TextEditor"))
+            return null;
         return ToViewRect(node.Frame).Contains(point) ? node.Source : null;
+    }
+
+    private static PreviewOSLayoutNode? FindLayoutNode(PreviewOSLayoutNode? node, UiNode source)
+    {
+        if (node is null) return null;
+        if (ReferenceEquals(node.Source, source)) return node;
+        foreach (var child in node.Children)
+        {
+            var found = FindLayoutNode(child, source);
+            if (found is not null) return found;
+        }
+        return null;
+    }
+
+    private static bool TryGetNumericBinding(UiNode node, out double value)
+    {
+        value = 0;
+        if (node.BindingKey is null ||
+            node.StateStore?.TryGet(node.BindingKey, out var stored) != true)
+            return false;
+        return double.TryParse(Convert.ToString(stored, CultureInfo.InvariantCulture),
+            NumberStyles.Any, CultureInfo.InvariantCulture, out value);
     }
 
     private static string Symbol(string name) => name switch

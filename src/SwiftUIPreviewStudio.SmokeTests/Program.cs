@@ -955,6 +955,91 @@ Check(previewOSSystem.Input.PointerUp(29, 0.75 * 402, 0.245 * 874, systemInputTi
     "PreviewOS completes a Focus tile tap");
 Check(previewOSSystem.FocusEnabled,
     "Control Center toggles Focus mode state");
+
+// Advanced PreviewOS system surfaces: notification flow, app switcher,
+// home-screen app launch, system Settings and lock/unlock lifecycle.
+var advancedSystemRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+advancedSystemRuntime.LoadScene(previewOSRoot);
+advancedSystemRuntime.Start();
+var advancedSystemTime = DateTimeOffset.Parse("2026-12-28T10:00:00+09:00");
+
+Check(advancedSystemRuntime.Input.PointerDown(40, 0.25 * 402, 0.04 * 874,
+        402, 874, advancedSystemTime),
+    "PreviewOS accepts an upper-left notification gesture start");
+Check(advancedSystemRuntime.Input.PointerUp(40, 0.25 * 402, 0.24 * 874,
+        advancedSystemTime.AddMilliseconds(180)),
+    "PreviewOS completes the upper-left notification gesture");
+Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.NotificationCenter,
+    "upper-left edge swipe opens the Notification Center surface");
+
+Check(advancedSystemRuntime.Input.PointerDown(41, 0.5 * 402, 0.48 * 874,
+        402, 874, advancedSystemTime.AddSeconds(1)),
+    "PreviewOS accepts a Notification Center dismissal gesture");
+Check(advancedSystemRuntime.Input.PointerUp(41, 0.5 * 402, 0.20 * 874,
+        advancedSystemTime.AddMilliseconds(1180)),
+    "PreviewOS completes the Notification Center dismissal gesture");
+Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.App,
+    "upward swipe dismisses Notification Center and restores the foreground app");
+
+Check(advancedSystemRuntime.Input.PointerDown(42, 0.5 * 402, 0.95 * 874,
+        402, 874, advancedSystemTime.AddSeconds(2)),
+    "PreviewOS accepts a long bottom-edge App Switcher gesture");
+Check(advancedSystemRuntime.Input.PointerUp(42, 0.5 * 402, 0.56 * 874,
+        advancedSystemTime.AddMilliseconds(2700)),
+    "PreviewOS completes the long bottom-edge App Switcher gesture");
+Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.AppSwitcher,
+    "long bottom-edge swipe opens the App Switcher surface");
+
+Check(advancedSystemRuntime.Input.PointerDown(43, 0.5 * 402, 0.48 * 874,
+        402, 874, advancedSystemTime.AddSeconds(3)),
+    "PreviewOS accepts a tap on the App Switcher app card");
+Check(advancedSystemRuntime.Input.PointerUp(43, 0.5 * 402, 0.48 * 874,
+        advancedSystemTime.AddMilliseconds(3110)),
+    "PreviewOS completes a tap on the App Switcher app card");
+Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.App,
+    "tapping the App Switcher card reopens the SwiftUI preview app");
+
+Check(advancedSystemRuntime.ShowHomeScreen(),
+    "PreviewOS can return to Home from the active app");
+Check(PreviewOSSystemCompositor.TryHitHomeSystemApp(0.88, 0.36, out var homeApp) &&
+      homeApp == "Settings",
+    "PreviewOS home-screen hit testing identifies the Settings icon");
+Check(advancedSystemRuntime.Input.PointerDown(44, 0.88 * 402, 0.36 * 874,
+        402, 874, advancedSystemTime.AddSeconds(4)),
+    "PreviewOS accepts a Home-screen Settings icon tap");
+Check(advancedSystemRuntime.Input.PointerUp(44, 0.88 * 402, 0.36 * 874,
+        advancedSystemTime.AddMilliseconds(4110)),
+    "PreviewOS completes the Home-screen Settings icon tap");
+Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.SystemApp &&
+      advancedSystemRuntime.ActiveSystemAppName == "Settings",
+    "tapping Settings opens the PreviewOS system-app surface");
+
+Check(PreviewOSSystemCompositor.TryHitSystemAppAction(0.20, out var lockAction) &&
+      lockAction == "lock",
+    "PreviewOS Settings hit testing exposes the Lock Device action");
+Check(advancedSystemRuntime.Input.PointerDown(45, 0.50 * 402, 0.20 * 874,
+        402, 874, advancedSystemTime.AddSeconds(5)),
+    "PreviewOS accepts a Settings Lock Device action tap");
+Check(advancedSystemRuntime.Input.PointerUp(45, 0.50 * 402, 0.20 * 874,
+        advancedSystemTime.AddMilliseconds(5110)),
+    "PreviewOS completes the Settings Lock Device action tap");
+Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.LockScreen,
+    "Settings can move PreviewOS into the Lock Screen surface");
+
+Check(advancedSystemRuntime.Input.PointerDown(46, 0.50 * 402, 0.50 * 874,
+        402, 874, advancedSystemTime.AddSeconds(6)),
+    "PreviewOS accepts a Lock Screen unlock tap");
+Check(advancedSystemRuntime.Input.PointerUp(46, 0.50 * 402, 0.50 * 874,
+        advancedSystemTime.AddMilliseconds(6110)),
+    "PreviewOS completes the Lock Screen unlock tap");
+Check(advancedSystemRuntime.DisplayMode == PreviewOSDisplayMode.App,
+    "tapping the Lock Screen unlocks and restores the preview app");
+Check(advancedSystemRuntime.Events.Any(item => item.Kind == "system.notifications.opened") &&
+      advancedSystemRuntime.Events.Any(item => item.Kind == "system.app_switcher.opened") &&
+      advancedSystemRuntime.Events.Any(item => item.Kind == "system.locked") &&
+      advancedSystemRuntime.Events.Any(item => item.Kind == "system.unlocked"),
+    "PreviewOS event history records advanced system-surface transitions");
+
 Check(previewOSSystem.Input.PointerDown(24, 0.5 * 402, 0.92 * 874, 402, 874, systemInputTime.AddSeconds(5)),
     "PreviewOS accepts a swipe-up dismissal start");
 Check(previewOSSystem.Input.PointerUp(24, 0.5 * 402, 0.70 * 874, systemInputTime.AddMilliseconds(5180)),
