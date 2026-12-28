@@ -26,6 +26,7 @@ PreviewOSRuntime now owns this lifecycle and exposes active sessions to system U
 
 ## Runtime work in the follow-up batch
 
+- Starting the runtime registers Preview Studio as the initial foreground app session.
 - App Switcher cards are now generated from live app sessions rather than hard-coded Safari / Preview Studio / Settings placeholders.
 - Each card exposes activation and close hit targets; activating a card restores the matching Preview Studio or system-app surface.
 - Closing a background card removes its session. Returning Home now suspends the foreground session consistently.
