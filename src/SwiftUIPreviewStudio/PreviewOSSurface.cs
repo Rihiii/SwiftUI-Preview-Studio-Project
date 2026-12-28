@@ -125,7 +125,7 @@ public sealed class PreviewOSSurface : FrameworkElement
 
             case PreviewOSDisplayMode.AppSwitcher:
                 _systemCompositor.DrawAppSwitcher(
-                    drawingContext, ActualWidth, ActualHeight);
+                    drawingContext, ActualWidth, ActualHeight, _runtime!);
                 break;
 
             case PreviewOSDisplayMode.SystemApp:
