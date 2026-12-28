@@ -18,7 +18,7 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 4. **Runtime Lifecycle** — Stopped / Booting / Running / Paused / Faulted の状態と、シーンのロード・停止・再開を管理します。
 5. **State Bridge** — 対応している@State / Binding / Buttonアクションだけを安全なルールで評価します。Swift VMや任意コード実行機能ではありません。
 6. **Layout Engine** — 論理ポイント単位でシーンをMeasure / Arrangeし、各Viewの矩形とSafe Areaを計算します。
-7. **Renderer** — PreviewOSのレイアウト結果を入力として、単一のWPF DrawingContextサーフェスへViewを直接描画します。SwiftUI ViewごとのWPF Button / TextBlock生成はアプリ内容の表示経路から外しました。WPFはホストウィンドウ、IDE、端末外枠、タブバー等の基盤として残ります。
+7. **Renderer / System Compositor** — PreviewOSのレイアウト結果とシステム画面を単一のWPF DrawingContextサーフェスへ描画します。アプリ内容、ホーム画面、Control Centerを独立レイヤーとして描き分けます。WPFは現状、ホストウィンドウ、IDE、端末外枠、ステータス領域、タブバー等の一部基盤として残ります。
 8. **Input Router** — ホスト座標を0〜1の端末相対座標へ正規化し、タップ・スワイプ・長押しを認識します。
 
 ## 現在実装した範囲
@@ -33,12 +33,17 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 - Buttonアクションと対応Binding更新をランタイム経由に接続
 - SwiftUI Viewを単一DrawingContextサーフェスへ描く独自レンダラーの初版（Text / Button / Label / Image placeholder / Shape / Color / Gradient / Material風ガラス / 基本入力表示）
 - PreviewOS Canvas上のButtonヒットテストとアクション配送
+- 独立したホーム画面（壁紙、日付・時刻、Widget風カード、アプリアイコン、Dock）
+- 下端スワイプによるホーム画面への復帰、Previewアイコンからのアプリ再表示
+- 右上スワイプによるControl Center表示と、Wi-Fi / Bluetooth / 機内モード / 集中モードの状態切り替え
+- Control Centerからのスワイプによる前面アプリへの復帰
+- 明るさ・音量のプレビュー用システム状態
 - IDEのCanvasヘッダーにRuntime状態を表示
-- Lifecycle / Layout / Input / State Bridgeの自動スモークテスト
+- Lifecycle / Layout / Input / State Bridge / System Shellの自動スモークテスト
 
 ## まだ実装していない範囲
 
-- システムステータスバー、Dynamic Island、ホームインジケーター、アプリ描画面を統括する独立System Compositor
+- ステータスバー、Dynamic Island、ホームインジケーターを含む端末全体の完全なSystem Compositor統合（現状は既存のホストレイアウトに残る部分があります）
 - 完全なテキストレイアウト、複雑なGrid / Layout priority / GeometryEffect
 - 完全なSwift言語VM、任意のSwift関数実行、Swift ABI互換
 - Apple SwiftUI / UIKit / CoreAnimationの完全互換
@@ -55,8 +60,8 @@ Lifecycle、Device Profile、Layout Engine、Input Router、State Bridge、テ�
 ### Stage 2 — Independent Renderer（初版実装済み）
 UiNode / Layout Snapshotを入力として、SwiftUI Viewを単一DrawingContextサーフェスへ直接描く初版を追加。Text / Button / Shape / Color / Gradient / Image Placeholder / 基本コントロール表示を実装。今後は正確なSwiftUIレイアウト、スクロール、入力欄編集、アクセシビリティを拡張する。
 
-### Stage 3 — System Compositor（次段階）
-ステータスバー、Dynamic Island、Safe Area、ホームインジケーター、ウィンドウ／シート、タブバー、ナビゲーション遷移をアプリ描画レイヤーから独立させる。
+### Stage 3 — System Shell & Compositor（初版実装済み・継続中）
+独立描画面にホーム画面、Dock、アプリアイコン、Control Centerを追加し、アプリ前面表示との切り替えをPreviewOSランタイムが管理します。下端・上端のシステムジェスチャーとControl Center内の設定状態を実装しました。次はステータスバー、Dynamic Island、ホームインジケーター、通知センター、アプリスイッチャー、シート、システム全体のレイヤー合成をホストUIから移します。
 
 ### Stage 4 — Interaction & Animation
 イベント配送、ヒットテスト、スクロール、マルチタッチ、ジェスチャー、状態更新、トランジションとアニメーションのスケジューリングを追加する。
