@@ -666,7 +666,7 @@ Check(sessionRuntime.LaunchSystemApp("Settings"), "PreviewOS launches a Settings
 var settingsSession = sessionRuntime.ForegroundApp!;
 Check(settingsSession.Definition.Id == "settings", "Settings session has a stable app identifier");
 Check(sessionRuntime.LaunchSystemApp("Clock"), "PreviewOS launches a second system app session");
-Check(sessionRuntime.AppSessions.Count == 2, "launching a second app preserves the first app session");
+Check(sessionRuntime.AppSessions.Count == 3, "launching system apps preserves the initial Preview Studio and earlier app sessions");
 Check(sessionRuntime.AppSessions.Single(x => x.Definition.Id == "settings").State ==
       PreviewOSAppSessionState.Suspended, "previous app session is suspended in background");
 var clockSession = sessionRuntime.ForegroundApp!;
