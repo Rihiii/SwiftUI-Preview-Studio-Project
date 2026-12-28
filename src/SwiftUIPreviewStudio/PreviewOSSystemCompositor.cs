@@ -408,12 +408,33 @@ internal sealed class PreviewOSSystemCompositor
             {
                 var session = sessions[i];
                 var y = firstY + i * (cardHeight + gap);
-                var card = new Rect(cardX, y, cardWidth, cardHeight);
+                // Layered translucent backing plates create the depth of the iOS
+                // app-card stack without changing the established touch target rows.
+                var depth = sessions.Length - i - 1;
+                var stackOffset = depth * 2.2 * scale;
+                var card = new Rect(cardX + depth * 1.1 * scale, y,
+                    cardWidth - depth * 2.2 * scale, cardHeight);
+                for (var layer = 3; layer >= 1; layer--)
+                {
+                    var plate = new Rect(card.X + layer * 1.4 * scale,
+                        card.Y + layer * 2.1 * scale,
+                        card.Width - layer * 2.8 * scale, card.Height);
+                    dc.DrawRoundedRectangle(
+                        new SolidColorBrush(Color.FromArgb((byte)(24 + layer * 8), 185, 199, 222)),
+                        new Pen(new SolidColorBrush(Color.FromArgb(35, 235, 241, 250)), 0.7 * scale),
+                        plate, 22 * scale, 22 * scale);
+                }
                 var active = session.State == PreviewOSAppSessionState.Active;
                 dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(245, 247, 251)),
                     new Pen(new SolidColorBrush(active
                         ? Color.FromRgb(76, 151, 255) : Color.FromRgb(215, 220, 230)), active ? 2 : 0.8),
                     card, 22 * scale, 22 * scale);
+                // A restrained top highlight gives the card its glass-like edge.
+                dc.DrawRoundedRectangle(null,
+                    new Pen(new SolidColorBrush(Color.FromArgb(105, 255, 255, 255)), 1.1 * scale),
+                    new Rect(card.X + 1 * scale, card.Y + 1 * scale,
+                        card.Width - 2 * scale, card.Height - 2 * scale),
+                    21 * scale, 21 * scale);
                 var iconRect = new Rect(card.X + 13 * scale, card.Y + 13 * scale,
                     36 * scale, 36 * scale);
                 var accent = (Color)ColorConverter.ConvertFromString(session.Definition.AccentColor);
