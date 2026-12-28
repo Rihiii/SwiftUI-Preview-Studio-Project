@@ -164,7 +164,7 @@ internal sealed class PreviewOSSystemCompositor
     public static bool IsPreviewLaunchTarget(double normalizedX, double normalizedY)
     {
         var topGridIcon = normalizedX is >= 0.045 and <= 0.235 &&
-                          normalizedY is >= 0.145 and <= 0.255;
+                          normalizedY is >= 0.31 and <= 0.42;
         var dockPreviewIcon = normalizedX is >= 0.075 and <= 0.27 &&
                              normalizedY >= 0.84;
         return topGridIcon || dockPreviewIcon;
@@ -190,8 +190,8 @@ internal sealed class PreviewOSSystemCompositor
     {
         var stops = new GradientStopCollection
         {
-            new(Color.FromArgb(255, Math.Min(255, color.R + 36),
-                Math.Min(255, color.G + 36), Math.Min(255, color.B + 36)), 0),
+            new(Color.FromArgb(255, (byte)Math.Min(255, color.R + 36),
+                (byte)Math.Min(255, color.G + 36), (byte)Math.Min(255, color.B + 36)), 0),
             new(color, 1)
         };
         var brush = new LinearGradientBrush(stops, 35);
