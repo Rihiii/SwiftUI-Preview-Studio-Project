@@ -676,6 +676,7 @@ struct ContentView: View {
 }
 """;
 var previewOSRoot = new SwiftParser(previewOSSource).Parse();
+var previewOSStack = previewOSRoot.Children[0];
 
 var sessionRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
 sessionRuntime.LoadScene(previewOSRoot);
