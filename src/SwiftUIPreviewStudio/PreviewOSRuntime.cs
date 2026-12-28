@@ -738,7 +738,7 @@ internal sealed class PreviewOSRuntime
 
     private void HandleControlCenterDetailTap(double x, double y)
     {
-        if (y is >= 0.10 and <= 0.23)
+        if (y is >= 0.04 and <= 0.09)
         {
             ControlCenterDetail = null;
             AddEvent("system.control_center.detail.closed", "Closed connectivity details", Revision);
