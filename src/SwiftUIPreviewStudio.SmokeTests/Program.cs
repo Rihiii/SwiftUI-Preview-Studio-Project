@@ -940,3 +940,31 @@ var previewOSForEachSnapshot = new PreviewOSLayoutEngine().Layout(
     previewOSForEach, PreviewOSDeviceProfile.IPhone17Pro);
 Check(previewOSForEachSnapshot.Root.Children.Count == 3,
     "PreviewOS expands static collection items into repeated layout nodes");
+
+
+var previewOSFullBleedRoot = new UiNode
+{
+    Type = "Color",
+    IgnoresSafeArea = true,
+    ForegroundColor = "#121212"
+};
+var previewOSFullBleed = new PreviewOSLayoutEngine().Layout(
+    previewOSFullBleedRoot, PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOSFullBleed.SafeAreaFrame.Y == 0 && previewOSFullBleed.SafeAreaFrame.Height == 874,
+    "PreviewOS removes safe-area insets for a root ignoresSafeArea view");
+
+var previewOSNavigation = new UiNode
+{
+    Type = "NavigationStack",
+    NavigationContext = new PreviewNavigationContext()
+};
+var previewOSNavigationInitial = new UiNode { Type = "VStack" };
+previewOSNavigationInitial.Children.Add(new UiNode { Type = "Text", Text = "Initial" });
+var previewOSNavigationDestination = new UiNode { Type = "VStack" };
+previewOSNavigationDestination.Children.Add(new UiNode { Type = "Text", Text = "Destination" });
+previewOSNavigation.Children.Add(previewOSNavigationInitial);
+previewOSNavigation.NavigationContext.Navigate(previewOSNavigationDestination);
+var previewOSNavigationLayout = new PreviewOSLayoutEngine().Layout(
+    previewOSNavigation, PreviewOSDeviceProfile.IPhone17Pro);
+Check(previewOSNavigationLayout.Root.Children[0].Source == previewOSNavigationDestination,
+    "PreviewOS lays out the active navigation destination");
