@@ -7,6 +7,7 @@ on:
       - feature/xcode-layout-ios-material
       - feature/swift-language-editor-foundation
       - feature/windows-app-screenshot-artifact
+      - feature/ios26-liquid-glass-previewos
   pull_request:
     branches:
       - main
