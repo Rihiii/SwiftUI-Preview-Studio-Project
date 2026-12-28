@@ -18,8 +18,9 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 4. **Runtime Lifecycle** — Stopped / Booting / Running / Paused / Faulted の状態と、シーンのロード・停止・再開を管理します。
 5. **State Bridge** — 対応している@State / Binding / Buttonアクションだけを安全なルールで評価します。Swift VMや任意コード実行機能ではありません。
 6. **Layout Engine** — 論理ポイント単位でシーンをMeasure / Arrangeし、各Viewの矩形とSafe Areaを計算します。
-7. **Renderer** — PreviewOSのレイアウト結果を入力として、単一のWPF DrawingContextサーフェスへViewを直接描画します。SwiftUI ViewごとのWPF Button / TextBlock生成はアプリ内容の表示経路から外しました。WPFはホストウィンドウ、IDE、端末外枠、タブバー等の基盤として残ります。
-8. **Input Router** — ホスト座標を0〜1の端末相対座標へ正規化し、タップ・スワイプ・長押しを認識します。
+7. **System Compositor** — アプリ表示面とOSシステム面を分離し、ホーム／ロック／通知センター／コントロールセンター／App Switcher／簡易システムアプリの状態、端末クロームの論理矩形、システム設定値、画面遷移を管理します。
+8. **Renderer / Host Adapter** — PreviewOSのレイアウト結果を単一のWPF DrawingContextサーフェスへViewとして描画します。WPFはウィンドウ、IDE、ステータス表示、端末外枠、OSパネルのホスト基盤として残ります。
+9. **Input Router** — ホスト座標を0〜1の端末相対座標へ正規化し、タップ・スワイプ・長押しを認識します。端末上端／下端のスワイプはOS側のジェスチャーとして先に評価します。
 
 ## 現在実装した範囲
 
@@ -34,11 +35,17 @@ PreviewOSでは、その「責務を分離する」という考え方を参考�
 - SwiftUI Viewを単一DrawingContextサーフェスへ描く独自レンダラーの初版（Text / Button / Label / Image placeholder / Shape / Color / Gradient / Material風ガラス / 基本入力表示）
 - PreviewOS Canvas上のButtonヒットテストとアクション配送
 - IDEのCanvasヘッダーにRuntime状態を表示
-- Lifecycle / Layout / Input / State Bridgeの自動スモークテスト
+- System Compositor初版：App Preview / Home / Lock / Notification Center / Control Center / App Switcher / 簡易System App
+- 上端スワイプによる通知センター／右上スワイプによるコントロールセンター
+- 下端スワイプによるHome／長い下端スワイプによるApp Switcher
+- Control CenterのWi-Fi／Bluetooth／機内モード／集中モード／フラッシュライト／明るさ／音量／バッテリー状態
+- Dynamic Island / Status Bar / App Safe Area / Home Indicatorの論理フレーム計算
+- System surface遷移と最大96件のOSイベント履歴
+- Lifecycle / Layout / Input / State Bridge / System Compositorの自動スモークテスト
 
 ## まだ実装していない範囲
 
-- システムステータスバー、Dynamic Island、ホームインジケーター、アプリ描画面を統括する独立System Compositor
+- Status Bar / Dynamic Island / Home Indicator / Tab Bar / App Viewを単一の完全独立描画パスへ統合すること（現在は座標モデルとOSオーバーレイ初版。既存WPFクローム要素が一部残る）
 - 完全なテキストレイアウト、複雑なGrid / Layout priority / GeometryEffect
 - 完全なSwift言語VM、任意のSwift関数実行、Swift ABI互換
 - Apple SwiftUI / UIKit / CoreAnimationの完全互換
@@ -55,11 +62,11 @@ Lifecycle、Device Profile、Layout Engine、Input Router、State Bridge、テ�
 ### Stage 2 — Independent Renderer（初版実装済み）
 UiNode / Layout Snapshotを入力として、SwiftUI Viewを単一DrawingContextサーフェスへ直接描く初版を追加。Text / Button / Shape / Color / Gradient / Image Placeholder / 基本コントロール表示を実装。今後は正確なSwiftUIレイアウト、スクロール、入力欄編集、アクセシビリティを拡張する。
 
-### Stage 3 — System Compositor（次段階）
-ステータスバー、Dynamic Island、Safe Area、ホームインジケーター、ウィンドウ／シート、タブバー、ナビゲーション遷移をアプリ描画レイヤーから独立させる。
+### Stage 3 — System Compositor（初版実装済み）
+OS surface state、Home / Lock / Notification Center / Control Center / App Switcher、端末クロームの論理矩形、端末端からのジェスチャー、基本システム設定を追加。次はステータスバー／Dynamic Island／ホームインジケーター／Tab Barを完全に独立した描画レイヤーへ移し、実際の遷移アニメーションを描画へ接続する。
 
-### Stage 4 — Interaction & Animation
-イベント配送、ヒットテスト、スクロール、マルチタッチ、ジェスチャー、状態更新、トランジションとアニメーションのスケジューリングを追加する。
+### Stage 4 — Interaction & Animation（進行中）
+端末端ジェスチャーとOS操作を接続。次はScrollViewオフセット、TextField編集フォーカス、複数ポインター、スクロール慣性、ピンチ、アニメーションスケジューリングを追加する。
 
 ### Stage 5 — SwiftUI Compatibility Expansion
 Swift構文の意味解析とView / Modifier / Binding / Environmentの互換サブセットを広げ、再現テストを増やす。
