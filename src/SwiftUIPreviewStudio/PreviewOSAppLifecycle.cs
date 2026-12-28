@@ -22,7 +22,9 @@ internal sealed class PreviewOSAppLifecycle
         new("photos", "Photos", "✿", "#E8EAF0", true),
         new("music", "Music", "♫", "#E84B72", true),
         new("safari", "Safari", "◉", "#258DE8", true),
-        new("camera", "Camera", "◉", "#30343B", true)
+        new("camera", "Camera", "◉", "#30343B", true),
+        new("calendar", "Calendar", "28", "#FFFFFF", true),
+        new("files", "Files", "▤", "#4AA5F5", true)
     ];
 
     public PreviewOSAppSession Launch(string appId)
@@ -65,6 +67,12 @@ internal sealed class PreviewOSAppLifecycle
         if (wasForeground) Foreground = null;
         return true;
     }
+
+    public PreviewOSAppSession? Find(long sessionId) =>
+        _sessions.FirstOrDefault(x => x.SessionId == sessionId);
+
+    public PreviewOSAppSession? MostRecentlyActivated() =>
+        _sessions.OrderByDescending(x => x.LastActivatedAt).FirstOrDefault();
 
     public bool Activate(long sessionId)
     {
