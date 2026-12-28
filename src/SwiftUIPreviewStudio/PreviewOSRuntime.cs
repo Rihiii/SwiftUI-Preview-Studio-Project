@@ -398,6 +398,63 @@ internal sealed class PreviewOSRuntime
             case "Music":
                 if (normalizedY is >= 0.34 and <= 0.55) { _systemApps.ToggleMusic(); changed = true; }
                 break;
+            case "Photos":
+                if (normalizedY is >= 0.24 and <= 0.76)
+                {
+                    var col = Math.Clamp((int)(normalizedX * 3), 0, 2);
+                    var row = Math.Clamp((int)((normalizedY - 0.24) / 0.18), 0, 2);
+                    _systemApps.SelectPhoto(row * 3 + col);
+                    changed = true;
+                }
+                break;
+            case "Calendar":
+                if (normalizedY is >= 0.19 and <= 0.29)
+                {
+                    _systemApps.ChangeCalendarMonth(normalizedX < 0.5 ? -1 : 1);
+                    changed = true;
+                }
+                else if (normalizedY is >= 0.34 and <= 0.68)
+                {
+                    var day = Math.Clamp((int)((normalizedY - 0.34) / 0.34 * 31) + 1, 1, 31);
+                    _systemApps.SelectCalendarDay(day);
+                    changed = true;
+                }
+                break;
+            case "Files":
+                if (normalizedY is >= 0.23 and <= 0.62)
+                {
+                    var row = Math.Clamp((int)((normalizedY - 0.23) / 0.13), 0, 3);
+                    _systemApps.OpenFilesFolder(new[] { "iCloud Drive", "ダウンロード", "書類", "最近削除した項目" }[row]);
+                    changed = true;
+                }
+                else if (normalizedY is >= 0.65 and <= 0.75)
+                {
+                    _systemApps.NavigateFilesBack();
+                    changed = true;
+                }
+                break;
+            case "Safari":
+                if (normalizedY is >= 0.17 and <= 0.27)
+                {
+                    _systemApps.SetSafariAddress("previewos.local");
+                    changed = true;
+                }
+                else if (normalizedY is >= 0.70 and <= 0.82)
+                {
+                    if (normalizedX >= 0.72) _systemApps.AddSafariTab();
+                    else if (normalizedX <= 0.28) _systemApps.CloseSafariTab();
+                    else _systemApps.SetSafariAddress("previewos.local");
+                    changed = true;
+                }
+                break;
+            case "Camera":
+                if (normalizedY is >= 0.68 and <= 0.83)
+                {
+                    if (normalizedX >= 0.72) _systemApps.ToggleCameraGrid();
+                    else _systemApps.CapturePhoto();
+                    changed = true;
+                }
+                break;
         }
         if (changed)
         {
