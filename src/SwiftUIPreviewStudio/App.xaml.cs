@@ -23,7 +23,8 @@ public partial class App : Application
 
         try
         {
-            var window = new MainWindow();
+            var captureMode = e.Args.FirstOrDefault(argument => argument.StartsWith("--previewos-capture=", StringComparison.OrdinalIgnoreCase))?.Split('=', 2)[1];
+            var window = new MainWindow(captureMode);
             MainWindow = window;
             window.Show();
             WriteLog("Startup completed successfully.", null);
