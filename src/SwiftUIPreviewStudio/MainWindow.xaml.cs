@@ -701,50 +701,25 @@ struct ContentView: View {
 
     private void RenderNode(UiNode root)
     {
+        // System UI is drawn by PreviewOS over the full logical device surface.
+        // The legacy WPF status bar, tab bar and home indicator stay hidden.
         PreviewTabBar.Children.Clear();
+        PreviewTabBarRow.Height = new GridLength(0);
+        PreviewTabBarContainer.Visibility = Visibility.Collapsed;
 
         if (_previewRuntime.DisplayMode != PreviewOSDisplayMode.App)
         {
-            PreviewTabBarRow.Height = new GridLength(0);
-            PreviewTabBarContainer.Visibility = Visibility.Collapsed;
             ConfigureDefaultPhoneAppearance();
-            RenderChildren(root);
-            return;
         }
-
-        if (!root.IsTabView)
+        else
         {
-            PreviewTabBarRow.Height = new GridLength(0);
-            PreviewTabBarContainer.Visibility = Visibility.Collapsed;
-            ConfigureSafeAreaBackground(root);
-            RenderChildren(root);
-            return;
+            var selectedContent = root.IsTabView && root.Children.Count > 0
+                ? root.Children[Math.Clamp(_previewRuntime.SelectedTabIndex, 0, root.Children.Count - 1)]
+                : root;
+            ConfigureSafeAreaBackground(selectedContent);
         }
 
-        PreviewTabBarRow.Height = new GridLength(58);
-        PreviewTabBarContainer.Visibility = Visibility.Visible;
-        if (root.Children.Count == 0) return;
-
-        for (int i = 0; i < root.Children.Count; i++)
-        {
-            int index = i;
-            var tab = root.Children[i];
-            PreviewTabBar.Children.Add(CreateTabButton(
-                Glyph(tab.IconName),
-                string.IsNullOrWhiteSpace(tab.TabTitle) ? $"Tab {i + 1}" : tab.TabTitle,
-                i == _selectedTab,
-                () =>
-                {
-                    _selectedTab = index;
-                    _previewRuntime.SelectTab(index);
-                    PreviewContent.Children.Clear();
-                    RenderNode(root);
-                }));
-        }
-
-        var selectedContent = root.Children[Math.Clamp(_selectedTab, 0, root.Children.Count - 1)];
-        ConfigureSafeAreaBackground(selectedContent);
-        RenderChildren(selectedContent);
+        RenderChildren(root);
     }
 
     private static Button CreateTabButton(string icon, string title, bool selected, Action onClick)
