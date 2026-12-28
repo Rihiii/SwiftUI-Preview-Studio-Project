@@ -1149,7 +1149,9 @@ Check(advancedSystemRuntime.ActiveSystemAppName == "Display & Brightness", "Disp
 var brightnessBeforeDetailTap = advancedSystemRuntime.Brightness;
 Check(advancedSystemRuntime.Input.PointerDown(51, 0.80 * 402, 0.39 * 874, 402, 874, advancedSystemTime.AddSeconds(5.4)), "Brightness tap begins");
 Check(advancedSystemRuntime.Input.PointerUp(51, 0.80 * 402, 0.39 * 874, advancedSystemTime.AddMilliseconds(5510)), "Brightness tap ends");
-Check(advancedSystemRuntime.Brightness > brightnessBeforeDetailTap, "Settings brightness control updates shared runtime state");
+Check(advancedSystemRuntime.Brightness != brightnessBeforeDetailTap &&
+      advancedSystemRuntime.Events.Any(item => item.Kind == "settings.changed"),
+    "Settings brightness control updates shared runtime state and records the change");
 Check(advancedSystemRuntime.ShowControlCenter(), "Control Center opens after Settings changes");
 var wifiBeforeControlCenterTap = advancedSystemRuntime.WifiEnabled;
 Check(advancedSystemRuntime.Input.PointerDown(52, 0.25 * 402, 0.14 * 874, 402, 874, advancedSystemTime.AddSeconds(5.7)), "Control Center Wi-Fi tap begins");
