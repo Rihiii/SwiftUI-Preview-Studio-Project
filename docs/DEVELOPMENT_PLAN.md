@@ -23,7 +23,7 @@
 | PreviewOS device profile | Implemented first profile | iPhone 17 Pro preview logical size / scale / safe area |
 | PreviewOS layout | Implemented foundation | Logical-point Measure / Arrange snapshot; VStack / HStack / ZStack and Spacer basics |
 | PreviewOS input | Implemented foundation | Host pointer normalization and tap / swipe / long-press recognition; single pointer stream |
-| PreviewOS renderer | Transitional | Existing WPF renderer still paints the canvas; independent compositor is the next stage |
+| PreviewOS renderer | First independent surface | Single DrawingContext surface paints PreviewOS layout snapshots; app content no longer creates one WPF control per SwiftUI View |
 | Control flow | Restricted | bool/比較/論理式を使うif/else |
 | Collection view | Restricted | @Stateの静的配列、ForEach(collection)と0..<N |
 | Navigation | Basic | NavigationStack、NavigationLink closure destination、Back |
@@ -47,7 +47,7 @@
 5. **State Bridge** — 制限された状態ストアが基本state、条件式、Button action、ForEach変数を保持。
 6. **Layout Engine** — 論理ポイント単位でMeasure / Arrangeを行い、Safe Areaとレイアウト矩形を計算。
 7. **Input Router** — マウス／タッチ座標を端末座標へ正規化し、基本ジェスチャーを認識。
-8. **Renderer** — 現在はWPFコントロールが描画。独自描画サーフェスとSystem Compositorに段階的に置き換える。
+8. **Renderer** — 単一DrawingContextサーフェスへPreviewOS Viewを直接描画。WPFはホストとIDE/System Chromeに残る。独立System Compositorは次段階。
 9. **Project loading / Exporter** — Swiftファイル群を読み込み、元のソースとアセットをZIPに保持し、XcodeGen定義とmacOS build workflowを追加。
 
 ## Supported preview subset
