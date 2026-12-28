@@ -454,6 +454,7 @@ internal sealed class PreviewOSRuntime
 
     public bool CloseAppSession(long sessionId)
     {
+        var keepSwitcherOpen = DisplayMode == PreviewOSDisplayMode.AppSwitcher;
         if (State != PreviewOSRuntimeState.Running || !_appLifecycle.Close(sessionId))
             return false;
         if (_appLifecycle.Foreground is null)
@@ -470,6 +471,9 @@ internal sealed class PreviewOSRuntime
             DisplayMode = foreground.Definition.Id == "preview-studio"
                 ? PreviewOSDisplayMode.App : PreviewOSDisplayMode.SystemApp;
         }
+        // Closing a card from the App Switcher must leave the switcher visible,
+        // just like swiping an app away on the reference iPhone UI.
+        if (keepSwitcherOpen) DisplayMode = PreviewOSDisplayMode.AppSwitcher;
         AddEvent("app.closed", $"Closed session {sessionId}", Revision);
         SceneInvalidated?.Invoke();
         return true;
@@ -849,7 +853,13 @@ internal sealed class PreviewOSRuntime
         }
         else if (DisplayMode == PreviewOSDisplayMode.AppSwitcher)
         {
-            if (isTap && PreviewOSSystemCompositor.TryHitAppSwitcherTarget(
+            if (isSwipe && input.DeltaY <= -0.08 &&
+                PreviewOSSystemCompositor.TryHitAppSwitcherTarget(
+                    startX, startY, AppSessions, out var swipedSessionId, out _))
+            {
+                CloseAppSession(swipedSessionId);
+            }
+            else if (isTap && PreviewOSSystemCompositor.TryHitAppSwitcherTarget(
                     input.NormalizedX, input.NormalizedY, AppSessions,
                     out var sessionId, out var closeSession))
             {
