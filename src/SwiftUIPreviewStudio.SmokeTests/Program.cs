@@ -1017,3 +1017,20 @@ Check(previewOSTextViews.All(item => item.Frame.Width > 0 && item.Frame.Height >
     "PreviewOS gives all visible text nodes non-zero layout frames");
 Check(previewOSTextViews.All(item => item.Frame.Y >= 0 && item.Frame.Y < 874),
     "PreviewOS places text nodes inside the device logical screen");
+
+
+var previewOSFullBleedStack = new UiNode { Type = "ZStack" };
+var previewOSFullBleedGradient = new UiNode { Type = "LinearGradient", IgnoresSafeArea = true };
+var previewOSSafeContent = new UiNode { Type = "Text", Text = "Safe content" };
+previewOSFullBleedStack.Children.Add(previewOSFullBleedGradient);
+previewOSFullBleedStack.Children.Add(previewOSSafeContent);
+var previewOSFullBleedLayout = new PreviewOSLayoutEngine().Layout(
+    previewOSFullBleedStack, PreviewOSDeviceProfile.IPhone17Pro);
+var previewOSGradientLayout = previewOSFullBleedLayout.Root.Children[0];
+Check(previewOSFullBleedLayout.SafeAreaFrame.Y == 62,
+    "PreviewOS preserves the app's safe-area proposal while laying out full-bleed children");
+Check(previewOSGradientLayout.Frame.X == 0 && previewOSGradientLayout.Frame.Y == 0 &&
+      previewOSGradientLayout.Frame.Width == 402 && previewOSGradientLayout.Frame.Height == 874,
+    "A nested ignoresSafeArea gradient expands to the full iPhone screen");
+Check(previewOSFullBleedLayout.Root.Children[1].Frame.Y == 62,
+    "Ordinary ZStack content remains inside the safe area");
