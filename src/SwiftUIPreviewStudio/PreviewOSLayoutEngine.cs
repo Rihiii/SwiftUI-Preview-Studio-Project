@@ -57,7 +57,8 @@ internal sealed class PreviewOSLayoutEngine
             Math.Max(0, device.WidthPoints - insets.Left - insets.Right),
             Math.Max(0, device.HeightPoints - insets.Top - insets.Bottom));
 
-        var rootLayout = Arrange(effectiveRoot, safeFrame, isRoot: true);
+        var fullScreenFrame = new PreviewOSRect(0, 0, device.WidthPoints, device.HeightPoints);
+        var rootLayout = Arrange(effectiveRoot, safeFrame, fullScreenFrame, isRoot: true);
         var count = CountNodes(rootLayout);
 
         return new PreviewOSLayoutSnapshot(
@@ -68,7 +69,11 @@ internal sealed class PreviewOSLayoutEngine
             count);
     }
 
-    private static PreviewOSLayoutNode Arrange(UiNode node, PreviewOSRect available, bool isRoot = false)
+    private static PreviewOSLayoutNode Arrange(
+        UiNode node,
+        PreviewOSRect available,
+        PreviewOSRect fullScreen,
+        bool isRoot = false)
     {
         var padding = Math.Max(0, node.Padding ?? 0);
         var content = new PreviewOSRect(
@@ -87,12 +92,15 @@ internal sealed class PreviewOSLayoutEngine
 
         var frame = new PreviewOSRect(available.X, available.Y, width + padding * 2, height + padding * 2);
         var childArea = new PreviewOSRect(content.X, content.Y, width, height);
-        var children = ArrangeChildren(node, childArea);
+        var children = ArrangeChildren(node, childArea, fullScreen);
 
         return new PreviewOSLayoutNode(node, frame, children);
     }
 
-    private static IReadOnlyList<PreviewOSLayoutNode> ArrangeChildren(UiNode node, PreviewOSRect area)
+    private static IReadOnlyList<PreviewOSLayoutNode> ArrangeChildren(
+        UiNode node,
+        PreviewOSRect area,
+        PreviewOSRect fullScreen)
     {
         var activeChildren = GetActiveChildren(node).ToArray();
         if (activeChildren.Length == 0) return Array.Empty<PreviewOSLayoutNode>();
@@ -100,7 +108,7 @@ internal sealed class PreviewOSLayoutEngine
         if (node.Type == "ZStack")
         {
             return activeChildren
-                .Select(child => Arrange(child, area))
+                .Select(child => Arrange(child, child.IgnoresSafeArea ? fullScreen : area, fullScreen))
                 .ToArray();
         }
 
@@ -122,7 +130,10 @@ internal sealed class PreviewOSLayoutEngine
                 var child = activeChildren[index];
                 var childWidth = child.Type == "Spacer" ? spacerWidth : Math.Min(area.Width, measured[index].Width);
                 var childHeight = Math.Min(area.Height, measured[index].Height);
-                results.Add(Arrange(child, new PreviewOSRect(x, area.Y, childWidth, childHeight)));
+                var childArea = child.IgnoresSafeArea
+                    ? fullScreen
+                    : new PreviewOSRect(x, area.Y, childWidth, childHeight);
+                results.Add(Arrange(child, childArea, fullScreen));
                 x += childWidth + spacing;
             }
             return results;
@@ -139,7 +150,10 @@ internal sealed class PreviewOSLayoutEngine
                 var child = activeChildren[index];
                 var childHeight = child.Type == "Spacer" ? spacerHeight : Math.Min(area.Height, measured[index].Height);
                 var childWidth = IsContainer(child.Type) ? area.Width : Math.Min(area.Width, measured[index].Width);
-                results.Add(Arrange(child, new PreviewOSRect(area.X, y, childWidth, childHeight)));
+                var childArea = child.IgnoresSafeArea
+                    ? fullScreen
+                    : new PreviewOSRect(area.X, y, childWidth, childHeight);
+                results.Add(Arrange(child, childArea, fullScreen));
                 y += childHeight + spacing;
             }
             return results;
