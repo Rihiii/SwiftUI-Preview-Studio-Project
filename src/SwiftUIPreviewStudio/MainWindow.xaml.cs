@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using System.Windows.Input;
 
 namespace SwiftUIPreviewStudio;
 
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     private readonly List<UiNode> _safeAreaBackgroundNodes = new();
     private bool _phoneBackgroundIsDark;
     private bool _previewUsesDarkCanvas;
+    private readonly PreviewOSRuntime _previewRuntime = new(PreviewOSDeviceProfile.IPhone17Pro);
 
     private const string SampleCode = """
 import SwiftUI
@@ -69,6 +71,39 @@ struct ContentView: View {
     {
         InitializeComponent();
 
+        _previewRuntime.StatusChanged += status =>
+        {
+            void UpdateStatus()
+            {
+                RuntimeStatusText.Text = status.State switch
+                {
+                    PreviewOSRuntimeState.Running => "RUNNING",
+                    PreviewOSRuntimeState.Booting => "BOOTING",
+                    PreviewOSRuntimeState.Paused => "PAUSED",
+                    PreviewOSRuntimeState.Faulted => "FAULTED",
+                    _ => "STOPPED"
+                };
+            }
+
+            if (Dispatcher.CheckAccess()) UpdateStatus();
+            else Dispatcher.BeginInvoke(new Action(UpdateStatus));
+        };
+        _previewRuntime.Input.Routed += input =>
+        {
+            if (input.Phase != PreviewOSPointerPhase.Ended || input.Gesture == PreviewOSGesture.None)
+                return;
+
+            var message = input.Gesture switch
+            {
+                PreviewOSGesture.Tap => "PreviewOS touch: tap",
+                PreviewOSGesture.Swipe => "PreviewOS touch: swipe",
+                PreviewOSGesture.LongPress => "PreviewOS touch: long press",
+                _ => "PreviewOS touch"
+            };
+            Dispatcher.BeginInvoke(new Action(() => StatusText.Text = message));
+        };
+        AttachPreviewRuntimeInput();
+
         try
         {
             SwiftLanguageHighlighting.Apply(CodeEditor);
@@ -90,6 +125,37 @@ struct ContentView: View {
 
         CodeEditor.Text = SampleCode;
         RefreshPreview();
+    }
+
+    private string DeviceLabel()
+        => $"{_previewRuntime.Device.WidthPoints:0} × {_previewRuntime.Device.HeightPoints:0} pt";
+
+    private void AttachPreviewRuntimeInput()
+    {
+        PhoneScreenClip.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            var point = e.GetPosition(PhoneScreenClip);
+            _previewRuntime.Input.PointerDown(
+                1, point.X, point.Y,
+                PhoneScreenClip.ActualWidth, PhoneScreenClip.ActualHeight,
+                DateTimeOffset.UtcNow);
+        };
+
+        PhoneScreenClip.PreviewMouseMove += (_, e) =>
+        {
+            if (e.LeftButton != MouseButtonState.Pressed) return;
+            var point = e.GetPosition(PhoneScreenClip);
+            _previewRuntime.Input.PointerMove(1, point.X, point.Y, DateTimeOffset.UtcNow);
+        };
+
+        PhoneScreenClip.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            var point = e.GetPosition(PhoneScreenClip);
+            _previewRuntime.Input.PointerUp(1, point.X, point.Y, DateTimeOffset.UtcNow);
+        };
+
+        PhoneScreenClip.LostMouseCapture += (_, _) =>
+            _previewRuntime.Input.PointerCancel(1, DateTimeOffset.UtcNow);
     }
 
     private void CodeEditor_TextChanged(object? sender, EventArgs e)
@@ -244,6 +310,7 @@ struct ContentView: View {
 
         if (!analysis.IsAvailable)
         {
+            _previewRuntime.Stop();
             AddText("Swift parserを起動できません", 17, FontWeights.Bold, "#B42318");
             AddText(analysis.EngineError ?? "Tree-sitter Swift grammar is unavailable.", 11, FontWeights.Normal, "#626873");
             return;
@@ -251,6 +318,7 @@ struct ContentView: View {
 
         if (!analysis.IsValid)
         {
+            _previewRuntime.Stop();
             AddText("Swift syntax error", 17, FontWeights.Bold, "#B42318");
             foreach (var diagnostic in analysis.Diagnostics.Take(8))
                 AddText($"Line {diagnostic.Line}, Column {diagnostic.Column}: {diagnostic.Message}",
@@ -263,14 +331,18 @@ struct ContentView: View {
             _currentRoot = new SwiftParser(_lastAnalyzedSource ?? CodeEditor.Text).Parse();
             _previewUsesDarkCanvas = ContainsDarkGradient(_currentRoot);
             _selectedTab = 0;
+            _previewRuntime.LoadScene(_currentRoot);
+            _previewRuntime.Start();
+            var layout = _previewRuntime.RefreshLayout();
             RenderNode(_currentRoot);
-            StatusText.Text = $"Preview updated · {_previewSourceFileCount} Swift files · {analysis.SyntaxNodeCount:N0} syntax nodes";
+            StatusText.Text = $"PreviewOS running · {layout?.NodeCount ?? 0} layout nodes · {DeviceLabel()} · {_previewSourceFileCount} Swift files";
         }
         catch (FormatException)
         {
             // Full Swift syntax is valid. Only the current visual translator has
             // a narrower SwiftUI View subset; do not reject or mislabel the source.
             _currentRoot = null;
+            _previewRuntime.Stop();
             AddText("Swiftコードを正常に読み取りました", 17, FontWeights.Bold, "#16865A");
             AddText("このコードの構文解析は成功しました。現在のプレビュー変換エンジンでは、このViewまたはSwiftコードの画面描画にまだ対応していません。",
                 11, FontWeights.Normal, "#626873");
@@ -279,6 +351,7 @@ struct ContentView: View {
         catch (InvalidOperationException ex)
         {
             _currentRoot = null;
+            _previewRuntime.Stop();
             AddText("Swift構文の解析は成功しました", 17, FontWeights.Bold, "#16865A");
             AddText("プレビュー変換エラー: " + ex.Message, 11, FontWeights.Normal, "#626873");
             StatusText.Text = "Swift syntax OK · Preview conversion error";
@@ -612,6 +685,7 @@ struct ContentView: View {
     private void RebuildPreviewFromCurrentRoot()
     {
         if (_currentRoot is null) return;
+        _previewRuntime.RefreshLayout();
         PreviewContent.Children.Clear();
         PreviewTabBar.Children.Clear();
         RenderNode(_currentRoot);
@@ -955,7 +1029,7 @@ struct ContentView: View {
                 };
                 button.Click += (_, _) =>
                 {
-                    var changed = node.StateStore?.Execute(node.ActionStatements) == true;
+                    var changed = _previewRuntime.InvokeAction(node);
                     StatusText.Text = $"「{node.Text}」がタップされました";
                     if (changed && _currentRoot is not null) RebuildPreviewFromCurrentRoot();
                 };
@@ -1091,7 +1165,7 @@ struct ContentView: View {
                 {
                     if (node.BindingKey is not null && picker.SelectedItem is PreviewPickerOption selectedOption)
                     {
-                        node.StateStore?.Set(node.BindingKey, selectedOption.Value);
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey, selectedOption.Value);
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                     }
                 };
@@ -1118,7 +1192,7 @@ struct ContentView: View {
                 {
                     if (node.BindingKey is not null && colorPicker.SelectedItem is string choice)
                     {
-                        node.StateStore?.Set(node.BindingKey, colorChoices[choice]);
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey, colorChoices[choice]);
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                     }
                 };
@@ -1137,7 +1211,7 @@ struct ContentView: View {
                 {
                     if (node.BindingKey is not null && datePicker.SelectedDate is DateTime selectedDate)
                     {
-                        node.StateStore?.Set(node.BindingKey, selectedDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey, selectedDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
                     }
                 };
                 parent.Children.Add(datePicker);
@@ -1172,7 +1246,7 @@ struct ContentView: View {
                     if (node.MinimumValue is double minimum) next = Math.Max(next, minimum);
                     if (node.MaximumValue is double maximum) next = Math.Min(next, maximum);
                     if (node.BindingKey is not null)
-                        node.StateStore?.Set(node.BindingKey,
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey,
                             Math.Abs(next % 1) < 0.000001 ? (object)(int)next : next);
                     if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                 }
@@ -1201,7 +1275,7 @@ struct ContentView: View {
                 };
                 if (node.BindingKey is not null)
                 {
-                    textEditor.TextChanged += (_, _) => node.StateStore?.Set(node.BindingKey, textEditor.Text);
+                    textEditor.TextChanged += (_, _) => _previewRuntime.SetBinding(node.StateStore, node.BindingKey, textEditor.Text);
                     textEditor.LostFocus += (_, _) =>
                     {
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
@@ -1321,7 +1395,7 @@ struct ContentView: View {
                 {
                     boundSlider.ValueChanged += (_, args) =>
                     {
-                        node.StateStore?.Set(node.BindingKey, args.NewValue);
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey, args.NewValue);
                     };
                     boundSlider.PreviewMouseLeftButtonUp += (_, _) =>
                     {
@@ -1329,7 +1403,7 @@ struct ContentView: View {
                     };
                     boundSlider.KeyUp += (_, _) =>
                     {
-                        node.StateStore?.Set(node.BindingKey, boundSlider.Value);
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey, boundSlider.Value);
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                     };
                 }
@@ -1337,19 +1411,19 @@ struct ContentView: View {
                 {
                     toggleControl.Checked += (_, _) =>
                     {
-                        node.StateStore?.Set(node.BindingKey, true);
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey, true);
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                     };
                     toggleControl.Unchecked += (_, _) =>
                     {
-                        node.StateStore?.Set(node.BindingKey, false);
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey, false);
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                     };
                 }
                 if (control is PasswordBox boundPasswordBox && node.BindingKey is not null)
                 {
                     boundPasswordBox.PasswordChanged += (_, _) =>
-                        node.StateStore?.Set(node.BindingKey, boundPasswordBox.Password);
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey, boundPasswordBox.Password);
                     boundPasswordBox.LostFocus += (_, _) =>
                     {
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
@@ -1361,7 +1435,7 @@ struct ContentView: View {
                         ? Convert.ToString(textValue) ?? "" : "";
                     boundTextBox.LostFocus += (_, _) =>
                     {
-                        node.StateStore?.Set(node.BindingKey, boundTextBox.Text);
+                        _previewRuntime.SetBinding(node.StateStore, node.BindingKey, boundTextBox.Text);
                         if (_currentRoot is not null) RebuildPreviewFromCurrentRoot();
                     };
                 }
