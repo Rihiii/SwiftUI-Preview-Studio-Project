@@ -107,6 +107,8 @@ internal sealed class PreviewOSRuntime
     public UiNode? Root { get; private set; }
     public long Revision { get; private set; }
     public int SelectedTabIndex { get; private set; }
+    public bool TabBarLensActive { get; private set; }
+    public double TabBarLensX { get; private set; } = 0.5;
     public PreviewOSLayoutSnapshot? LastLayout { get; private set; }
     public PreviewOSInputRouter Input { get; }
     public IReadOnlyList<PreviewOSAppSession> AppSessions => _appLifecycle.Sessions;
@@ -759,6 +761,40 @@ internal sealed class PreviewOSRuntime
             ? $"{input.Phase}: {point}"
             : $"{input.Gesture}: {point}";
         AddEvent("input." + input.Phase.ToString().ToLowerInvariant(), message, Revision);
+
+        var tabBarTopForPointer = (Device.HeightPoints - Device.SafeArea.Bottom -
+            PreviewOSSystemCompositor.TabBarHeight) / Device.HeightPoints;
+        if (DisplayMode == PreviewOSDisplayMode.App && Root?.Type == "TabView")
+        {
+            if (input.Phase == PreviewOSPointerPhase.Began &&
+                input.NormalizedY >= tabBarTopForPointer)
+            {
+                TabBarLensActive = true;
+                TabBarLensX = input.NormalizedX;
+                SceneInvalidated?.Invoke();
+            }
+            else if (input.Phase == PreviewOSPointerPhase.Moved && TabBarLensActive)
+            {
+                TabBarLensX = input.NormalizedX;
+                var liveTab = Math.Clamp((int)(input.NormalizedX * Root.Children.Count), 0,
+                    Root.Children.Count - 1);
+                SelectTab(liveTab);
+                SceneInvalidated?.Invoke();
+            }
+            else if (input.Phase is PreviewOSPointerPhase.Ended or PreviewOSPointerPhase.Cancelled &&
+                     TabBarLensActive)
+            {
+                if (input.Phase == PreviewOSPointerPhase.Ended)
+                {
+                    TabBarLensX = input.NormalizedX;
+                    var finalTab = Math.Clamp((int)(input.NormalizedX * Root.Children.Count), 0,
+                        Root.Children.Count - 1);
+                    SelectTab(finalTab);
+                }
+                TabBarLensActive = false;
+                SceneInvalidated?.Invoke();
+            }
+        }
 
         if (input.Phase != PreviewOSPointerPhase.Ended || input.Gesture == PreviewOSGesture.None)
             return;
