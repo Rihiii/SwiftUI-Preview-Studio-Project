@@ -5,6 +5,8 @@
 - Windows 10/11向けのWPFデスクトップアプリ。
 - Swift全体の構文解析にはTree-sitter Swift grammarを利用する。
 - Viewプレビューは独自のSwiftUI互換サブセットを解釈し、WPFコントロールとして描画する。
+- PreviewOSは端末プロファイル、ランタイム状態、シーン、状態ブリッジ、論理ポイントのレイアウト、入力配送を独立した層として管理する。
+- WPFは現段階では移行期のホスト表示バックエンド。独自描画サーフェスへの置き換えは次段階。
 - 任意のSwiftコードを実行したり、AppleのSwiftUIランタイムやiOS Simulatorを再実装したりするものではない。
 - ZIPエクスポートは元のSwiftソースと対象アセットを保持し、XcodeGenプロジェクトとmacOSビルドworkflowを追加する。
 - Windows側のiOS署名・IPA生成は行わない。macOS workflowのIPAはunsigned。
@@ -17,6 +19,11 @@
 | Swift syntax | Implemented | Tree-sitterでSwiftファイル全体の構文解析と位置付きdiagnostic |
 | Preview lexer/parser | Expanded subset | SwiftUI ViewBuilder用lexer、ContentView.body選択、カスタムView展開 |
 | State preview | Restricted | 基本@State、$Binding、限定的Button action、基本的な式展開 |
+| PreviewOS lifecycle | Implemented foundation | Stopped / Booting / Running / Paused / Faulted、scene revision、runtime event history |
+| PreviewOS device profile | Implemented first profile | iPhone 17 Pro preview logical size / scale / safe area |
+| PreviewOS layout | Implemented foundation | Logical-point Measure / Arrange snapshot; VStack / HStack / ZStack and Spacer basics |
+| PreviewOS input | Implemented foundation | Host pointer normalization and tap / swipe / long-press recognition; single pointer stream |
+| PreviewOS renderer | Transitional | Existing WPF renderer still paints the canvas; independent compositor is the next stage |
 | Control flow | Restricted | bool/比較/論理式を使うif/else |
 | Collection view | Restricted | @Stateの静的配列、ForEach(collection)と0..<N |
 | Navigation | Basic | NavigationStack、NavigationLink closure destination、Back |
@@ -33,13 +40,15 @@
 
 ## Architecture
 
-1. **Editor** — AvalonEditを利用したSwiftコードエディター。
+1. **Editor / Host Adapter** — AvalonEditとWPFの入力・表示境界。
 2. **Syntax analysis** — Tree-sitterでファイル全体を解析し、構文エラーをline/column付きで表示。
-3. **Preview parser** — Preview用Swift lexerがViewBuilder内の対応する構文をUiNode treeに変換。
-4. **Preview state** — 制限された状態ストアが基本state、条件式、Button action、ForEach変数を保持。
-5. **Renderer** — UiNode treeをWPF control / panel / animationに変換。
-6. **Project loading** — 複数Swiftファイルを読み込み、ContentView.bodyとカスタムView bodyを解決。
-7. **Exporter** — 元のSwiftソースと画像アセットをZIPに保持し、XcodeGen定義とmacOS build workflowを追加。
+3. **Preview parser** — Preview用Swift lexerがViewBuilder内の対応する構文をUiNode sceneに変換。
+4. **PreviewOS Runtime** — Device Profile / Lifecycle / Revision / Event Historyを管理。
+5. **State Bridge** — 制限された状態ストアが基本state、条件式、Button action、ForEach変数を保持。
+6. **Layout Engine** — 論理ポイント単位でMeasure / Arrangeを行い、Safe Areaとレイアウト矩形を計算。
+7. **Input Router** — マウス／タッチ座標を端末座標へ正規化し、基本ジェスチャーを認識。
+8. **Renderer** — 現在はWPFコントロールが描画。独自描画サーフェスとSystem Compositorに段階的に置き換える。
+9. **Project loading / Exporter** — Swiftファイル群を読み込み、元のソースとアセットをZIPに保持し、XcodeGen定義とmacOS build workflowを追加。
 
 ## Supported preview subset
 
