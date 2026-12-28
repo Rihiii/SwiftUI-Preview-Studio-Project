@@ -763,6 +763,7 @@ struct ContentView: View {
     {
         // The Canvas is now painted by the independent PreviewOS drawing
         // surface. WPF controls are retained only for IDE chrome and tab bar.
+        PreviewOSCanvas.PrefersLightContent = _phoneBackgroundIsDark;
         PreviewOSCanvas.SetScene(_previewRuntime.LastLayout, HandlePreviewOSAction);
     }
 
