@@ -4,11 +4,13 @@ Windows 10/11向けのSwiftソースエディター、iPhone風プレビュー�
 
 > **重要:** Apple公式のSwiftUIランタイム、Xcode、iOS Simulator、Swiftコンパイラーではありません。Tree-sitterでSwiftファイル全体の構文を解析し、プレビュー対象のViewサブセットを独自のパーサーとWPFで描画します。任意のSwiftコードをコンパイル・実行するものではありません。
 
-## PreviewOSランタイム（開発開始）
+## PreviewOSランタイム（独自プレビューOS）
 
-アプリ内に、SwiftUIプレビュー専用の独自ランタイム **PreviewOS** の基盤を追加しています。端末プロファイル、シーンの起動・停止、状態更新、レイアウト計算、タップ／スワイプ／長押し入力を独立して扱います。
+アプリ内に、SwiftUIプレビュー専用の独自ランタイム **PreviewOS** を構築しています。端末プロファイル、シーンの起動・停止、状態更新、論理ポイントのレイアウト、入力配送を独立して扱います。アプリ内容は単一DrawingContextサーフェスへ直接描画し、ViewごとにWPF ButtonやTextBlockを生成する方式ではありません。
 
-アプリ内容はPreviewOSのレイアウト結果を単一DrawingContextサーフェスへ直接描画します。SwiftUI ViewごとにWPF ButtonやTextBlockを生成する方式から切り替えました。WPFはWindows上のホストウィンドウやIDE、端末外枠・タブバーなどに残しています。次はシステムコンポジター、スクロール、タッチ入力、アニメーションを拡張します。これはApple製iOSそのものを起動する仮想マシンではなく、iOS風のアプリプレビュー環境です。
+OSシステム面にはSystem Compositorの初版を追加しました。ホーム画面、ロック画面、通知センター、コントロールセンター、App Switcher、簡易設定アプリ、端末上端／下端スワイプ、Wi-Fi／Bluetooth等のシステム状態を独立して管理します。現段階ではStatus Bar／Dynamic Island／Home Indicatorの一部は従来のWPFホストUIに残り、完全独立描画への移行を続けます。
+
+これはApple製iOSを起動する仮想マシンではなく、AppleのSwiftUIフレームワークに依存しないアプリプレビュー用OSです。Swiftソース全体の構文解析は行いますが、任意のSwiftプログラムや全SwiftUI APIを実行するものではありません。
 
 詳細: [PreviewOS Runtime設計書](docs/PREVIEW_OS_RUNTIME.md)
 
