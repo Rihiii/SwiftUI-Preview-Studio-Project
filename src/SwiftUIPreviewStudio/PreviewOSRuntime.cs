@@ -434,10 +434,16 @@ internal sealed class PreviewOSRuntime
         {
             if (isSwipe && startY >= 0.88 && input.DeltaY <= -0.10)
                 ReturnHome();
-            else if (isTap && input.NormalizedY is >= 0.16 and <= 0.42)
-                ShowLockScreen();
-            else if (isTap && input.NormalizedY > 0.55)
-                LaunchPreview();
+            else if (isTap && PreviewOSSystemCompositor.TryHitSystemAppAction(
+                         input.NormalizedY, out var action))
+            {
+                switch (action)
+                {
+                    case "lock": ShowLockScreen(); break;
+                    case "home": ReturnHome(); break;
+                    case "preview": LaunchPreview(); break;
+                }
+            }
         }
     }
 
