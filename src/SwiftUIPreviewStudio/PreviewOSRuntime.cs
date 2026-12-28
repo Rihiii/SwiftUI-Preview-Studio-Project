@@ -723,7 +723,7 @@ internal sealed class PreviewOSRuntime
             return;
         }
 
-        if (IsControlCenterSlider(y))
+        if (IsControlCenterSlider(x, y))
             UpdateControlCenterSlider(x, y);
     }
 
@@ -821,7 +821,7 @@ internal sealed class PreviewOSRuntime
         if (DisplayMode == PreviewOSDisplayMode.ControlCenter)
         {
             if (input.Phase == PreviewOSPointerPhase.Began &&
-                IsControlCenterSlider(input.NormalizedY))
+                IsControlCenterSlider(input.NormalizedX, input.NormalizedY))
             {
                 ControlCenterSliderActive = true;
                 UpdateControlCenterSlider(input.NormalizedX, input.NormalizedY);
