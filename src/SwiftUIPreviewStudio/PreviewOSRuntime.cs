@@ -92,6 +92,14 @@ internal sealed class PreviewOSRuntime
     public bool NotificationsEnabled { get; private set; } = true;
     public int BatteryPercent { get; private set; } = 86;
     public int HomeScreenPage { get; private set; }
+    public bool HomeScreenEditing { get; private set; }
+    public int HomeScreenSelectedSlot { get; private set; } = -1;
+    private readonly List<string[]> _homePages =
+    [
+        ["Preview", "Calendar", "Photos", "Settings", "Safari", "Files", "Music", "Camera"],
+        ["Clock", "Calculator", "Notes", "Music", "Safari", "Files", "Photos", "Settings"]
+    ];
+    public IReadOnlyList<string> CurrentHomeScreenApps => _homePages[HomeScreenPage];
     public bool DynamicIslandExpanded { get; private set; }
     public string ActiveSystemAppName { get; private set; } = "Settings";
     public double Brightness { get; private set; } = 0.82;
@@ -276,10 +284,47 @@ internal sealed class PreviewOSRuntime
         return true;
     }
 
+    public bool BeginHomeScreenEditing(int slot)
+    {
+        if (State != PreviewOSRuntimeState.Running || DisplayMode != PreviewOSDisplayMode.HomeScreen ||
+            slot < 0 || slot >= _homePages[HomeScreenPage].Length) return false;
+        HomeScreenEditing = true;
+        HomeScreenSelectedSlot = slot;
+        AddEvent("home.edit.started", $"Editing Home Screen slot {slot}", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool MoveHomeScreenApp(int fromSlot, int toSlot)
+    {
+        var apps = _homePages[HomeScreenPage];
+        if (!HomeScreenEditing || fromSlot < 0 || toSlot < 0 ||
+            fromSlot >= apps.Length || toSlot >= apps.Length || fromSlot == toSlot) return false;
+        var item = apps[fromSlot];
+        apps[fromSlot] = apps[toSlot];
+        apps[toSlot] = item;
+        HomeScreenSelectedSlot = toSlot;
+        Revision++;
+        AddEvent("home.app.reordered", $"{item} moved from slot {fromSlot} to {toSlot}", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
+    public bool EndHomeScreenEditing()
+    {
+        if (!HomeScreenEditing) return false;
+        HomeScreenEditing = false;
+        HomeScreenSelectedSlot = -1;
+        AddEvent("home.edit.ended", "Home Screen editing finished", Revision);
+        SceneInvalidated?.Invoke();
+        return true;
+    }
+
     public bool ChangeHomeScreenPage(int delta)
     {
         if (State != PreviewOSRuntimeState.Running || DisplayMode != PreviewOSDisplayMode.HomeScreen)
             return false;
+        if (HomeScreenEditing) EndHomeScreenEditing();
         var next = Math.Clamp(HomeScreenPage + Math.Sign(delta), 0, 1);
         if (next == HomeScreenPage) return false;
         HomeScreenPage = next;
@@ -753,6 +798,13 @@ internal sealed class PreviewOSRuntime
             if (isTap && input.NormalizedY <= 0.06 &&
                 input.NormalizedX is >= 0.34 and <= 0.66)
                 ToggleDynamicIsland();
+            else if (HomeScreenEditing && isSwipe && input.NormalizedY is >= 0.30 and <= 0.57)
+            {
+                var from = HomeScreenSelectedSlot;
+                var column = Math.Clamp((int)(input.NormalizedX * 4), 0, 3);
+                var row = input.NormalizedY < 0.445 ? 0 : 1;
+                MoveHomeScreenApp(from, row * 4 + column);
+            }
             else if (isSwipe && Math.Abs(input.DeltaX) >= 0.12)
                 ChangeHomeScreenPage(input.DeltaX < 0 ? 1 : -1);
             else if (isSwipe && startY <= 0.10 && input.DeltaY >= 0.10)
@@ -760,6 +812,11 @@ internal sealed class PreviewOSRuntime
                 if (startX >= 0.72) ShowControlCenter();
                 else ShowNotificationCenter();
             }
+            else if (input.Gesture == PreviewOSGesture.LongPress &&
+                     PreviewOSSystemCompositor.TryHitHomeScreenSlot(input.NormalizedX, input.NormalizedY, out var editSlot))
+                BeginHomeScreenEditing(editSlot);
+            else if (isTap && HomeScreenEditing)
+                EndHomeScreenEditing();
             else if (isTap &&
                      PreviewOSSystemCompositor.IsPreviewLaunchTarget(
                          input.NormalizedX, input.NormalizedY))
