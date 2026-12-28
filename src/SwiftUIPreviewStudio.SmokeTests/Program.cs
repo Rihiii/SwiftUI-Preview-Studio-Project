@@ -658,6 +658,36 @@ finally
 }
 
 
+// App-session lifecycle and live App Switcher hit targets.
+var sessionRuntime = new PreviewOSRuntime(PreviewOSDeviceProfile.IPhone17Pro);
+sessionRuntime.LoadScene(previewOSRoot);
+sessionRuntime.Start();
+Check(sessionRuntime.LaunchSystemApp("Settings"), "PreviewOS launches a Settings app session");
+var settingsSession = sessionRuntime.ForegroundApp!;
+Check(settingsSession.Definition.Id == "settings", "Settings session has a stable app identifier");
+Check(sessionRuntime.LaunchSystemApp("Clock"), "PreviewOS launches a second system app session");
+Check(sessionRuntime.AppSessions.Count == 2, "launching a second app preserves the first app session");
+Check(sessionRuntime.AppSessions.Single(x => x.Definition.Id == "settings").State ==
+      PreviewOSAppSessionState.Suspended, "previous app session is suspended in background");
+var clockSession = sessionRuntime.ForegroundApp!;
+Check(PreviewOSSystemCompositor.TryHitAppSwitcherTarget(0.5, 132d / 874d + 0.02,
+      sessionRuntime.AppSessions, out var selectedSession, out var closeSelected) &&
+      selectedSession == clockSession.SessionId && !closeSelected,
+      "App Switcher hit testing selects the most recently activated app card");
+Check(sessionRuntime.ActivateAppSession(settingsSession.SessionId),
+      "App Switcher can reactivate a suspended app session");
+Check(sessionRuntime.ForegroundApp?.Definition.Id == "settings" &&
+      sessionRuntime.DisplayMode == PreviewOSDisplayMode.SystemApp,
+      "reactivated system app becomes the foreground surface");
+Check(sessionRuntime.CloseAppSession(clockSession.SessionId),
+      "App Switcher can close a background app session");
+Check(sessionRuntime.AppSessions.All(x => x.SessionId != clockSession.SessionId),
+      "closed app session is removed from the running-app list");
+Check(sessionRuntime.ReturnHome() && sessionRuntime.ForegroundApp is null,
+      "returning home suspends and clears the foreground app");
+Check(sessionRuntime.DisplayMode == PreviewOSDisplayMode.HomeScreen,
+      "return home changes the visible surface to the home screen");
+
 var visualPrimitivesSample = """
 VStack {
     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
