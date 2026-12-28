@@ -291,7 +291,7 @@
           <RowDefinition x:Name="PreviewTabBarRow" Height="58"/>
           <RowDefinition Height="24"/>
          </Grid.RowDefinitions>
-         <Grid Grid.Row="0" Panel.ZIndex="5">
+         <Grid Grid.Row="0" Panel.ZIndex="5" Visibility="Collapsed">
           <Border x:Name="StatusBarBackground" Background="#F5F5F7"/>
           <TextBlock x:Name="StatusClock" Text="9:41" FontSize="12" FontWeight="SemiBold" Foreground="#17191D"
            VerticalAlignment="Center" HorizontalAlignment="Left" Margin="25,0,0,0"/>
@@ -307,13 +307,14 @@
             <Canvas x:Name="PreviewOverlay" IsHitTestVisible="False"/>
            </Grid>
           </ScrollViewer>
-          <local:PreviewOSSurface x:Name="PreviewOSCanvas" Background="#F5F5F7"/>
          </Grid>
-         <Border x:Name="PreviewTabBarContainer" Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4E6EB" BorderThickness="0,1,0,0">
+         <Border x:Name="PreviewTabBarContainer" Grid.Row="2" Visibility="Collapsed" Background="#FFFFFF" BorderBrush="#E4E6EB" BorderThickness="0,1,0,0">
           <UniformGrid x:Name="PreviewTabBar" Rows="1"/>
          </Border>
-         <Border x:Name="HomeIndicatorContainer" Grid.Row="3" Background="#FFFFFF" HorizontalAlignment="Center"
+         <Border x:Name="HomeIndicatorContainer" Grid.Row="3" Visibility="Collapsed" Background="#FFFFFF" HorizontalAlignment="Center"
           VerticalAlignment="Center" Width="108" Height="4" CornerRadius="3" Margin="0,0,0,5"/>
+         <local:PreviewOSSurface x:Name="PreviewOSCanvas" Grid.Row="0" Grid.RowSpan="4"
+          Panel.ZIndex="20" Background="#F5F5F7" IsHitTestVisible="True"/>
         </Grid>
        </Border>
       </Border>
