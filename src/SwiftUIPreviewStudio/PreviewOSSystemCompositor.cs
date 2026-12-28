@@ -257,7 +257,7 @@ internal sealed class PreviewOSSystemCompositor
         }
     }
 
-    public void DrawLockScreen(DrawingContext dc, double width, double height)
+    public void DrawLockScreen(DrawingContext dc, double width, double height, PreviewOSRuntime runtime)
     {
         var scale = Math.Max(0.72, Math.Min(width / 402d, height / 874d));
         var wallpaper = new LinearGradientBrush(
