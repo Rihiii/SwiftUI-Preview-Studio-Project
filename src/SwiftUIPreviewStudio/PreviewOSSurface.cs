@@ -267,7 +267,7 @@ public sealed class PreviewOSSurface : FrameworkElement
             }
             else
             {
-                foreach (var child in layoutNode.Children) RenderNode(dc, child, inheritedForeground);
+                foreach (var child in layoutNode.Children) RenderNode(dc, child, childForeground);
             }
         }
     }
@@ -316,7 +316,7 @@ public sealed class PreviewOSSurface : FrameworkElement
         if (!PrefersLightContent) return color;
         return color.ToUpperInvariant() switch
         {
-            "#17191D" or "#252A32" or "#26364A" => "#F8FAFC",
+            "#17191D" or "#252A32" => "#F8FAFC",
             "#6B7280" or "#667085" => "#D0D5DD",
             _ => color
         };
