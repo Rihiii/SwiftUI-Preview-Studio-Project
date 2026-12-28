@@ -437,7 +437,11 @@ internal sealed class PreviewOSSystemCompositor
         var background = Color.FromRgb(242, 243, 248);
         dc.DrawRectangle(new SolidColorBrush(background), null, new Rect(0, 0, width, height));
 
-        if (runtime.ActiveSystemAppName == "Settings")
+        if (runtime.ActiveSystemAppName == "Display & Brightness" || runtime.ActiveSystemAppName == "General")
+        {
+            DrawSettingsDetail(dc, width, runtime, scale);
+        }
+        else if (runtime.ActiveSystemAppName == "Settings")
         {
             DrawText(dc, "設定", new Rect(20 * scale, 66 * scale,
                 width - 40 * scale, 42 * scale), Color.FromRgb(18, 19, 23),
@@ -491,6 +495,37 @@ internal sealed class PreviewOSSystemCompositor
             Color.FromRgb(110, 119, 136), 9.5 * scale, false, TextAlignment.Center);
     }
 
+    private static void DrawSettingsDetail(DrawingContext dc, double width, PreviewOSRuntime runtime, double scale)
+    {
+        DrawText(dc, "‹  設定", new Rect(18 * scale, 72 * scale, width - 36 * scale, 30 * scale),
+            Color.FromRgb(40, 125, 226), 15 * scale, true, TextAlignment.Left);
+        DrawText(dc, runtime.ActiveSystemAppName, new Rect(20 * scale, 122 * scale, width - 40 * scale, 38 * scale),
+            Color.FromRgb(25, 31, 43), 26 * scale, true, TextAlignment.Left);
+        if (runtime.ActiveSystemAppName == "Display & Brightness")
+        {
+            DrawSettingsGroup(dc, new Rect(16 * scale, 190 * scale, width - 32 * scale, 110 * scale), scale,
+                new[] { ("☼", "明るさ", $"{runtime.Brightness:P0}"), ("◐", "外観", "ライト") });
+            var slider = new Rect(34 * scale, 345 * scale, width - 68 * scale, 18 * scale);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(205, 210, 218)), null, slider, 9 * scale, 9 * scale);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(42, 126, 235)), null,
+                new Rect(slider.X, slider.Y, slider.Width * runtime.Brightness, slider.Height), 9 * scale, 9 * scale);
+            dc.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(125, 132, 143)), 1),
+                new Point(slider.X + slider.Width * runtime.Brightness, slider.Y + slider.Height / 2), 10 * scale, 10 * scale);
+            DrawText(dc, "画面の明るさをタップして変更", new Rect(24 * scale, 375 * scale, width - 48 * scale, 24 * scale),
+                Color.FromRgb(105, 111, 122), 11 * scale, false, TextAlignment.Center);
+            DrawSettingsGroup(dc, new Rect(16 * scale, 430 * scale, width - 32 * scale, 72 * scale), scale,
+                new[] { ("☾", "集中モード", runtime.FocusEnabled ? "オン" : "オフ") });
+        }
+        else
+        {
+            DrawSettingsGroup(dc, new Rect(16 * scale, 190 * scale, width - 32 * scale, 150 * scale), scale,
+                new[] { ("ℹ", "ソフトウェアアップデート", "PreviewOS 26.12"), ("▣", "情報", "PreviewOS Runtime") });
+            DrawText(dc, "アップデートを確認", new Rect(22 * scale, 380 * scale, width - 44 * scale, 48 * scale),
+                Color.FromRgb(42, 126, 235), 14 * scale, true, TextAlignment.Center);
+            DrawText(dc, "この画面はPreviewOSの設定デモです。", new Rect(22 * scale, 445 * scale, width - 44 * scale, 30 * scale),
+                Color.FromRgb(112, 118, 130), 11 * scale, false, TextAlignment.Center);
+        }
+    }
     private static void DrawSettingsSearch(DrawingContext dc, Rect rect, double scale)
     {
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(226, 227, 233)),
