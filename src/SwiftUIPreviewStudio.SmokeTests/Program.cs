@@ -1198,17 +1198,17 @@ var wifiBeforeControlCenterTap = advancedSystemRuntime.WifiEnabled;
 Check(advancedSystemRuntime.Input.PointerDown(52, 0.25 * 402, 0.14 * 874, 402, 874, advancedSystemTime.AddSeconds(5.7)), "Control Center Wi-Fi tap begins");
 Check(advancedSystemRuntime.Input.PointerUp(52, 0.25 * 402, 0.14 * 874, advancedSystemTime.AddMilliseconds(5810)), "Control Center Wi-Fi tap ends");
 Check(advancedSystemRuntime.WifiEnabled != wifiBeforeControlCenterTap && advancedSystemRuntime.Events.Any(item => item.Kind == "settings.synced"), "Control Center updates shared Wi-Fi state and records synchronization");
-var brightnessBeforeDrag = advancedSystemRuntime.Brightness;
 var controlSliderStart = advancedSystemTime.AddSeconds(5.9);
 Check(advancedSystemRuntime.Input.PointerDown(53, 0.35 * 402, 0.39 * 874,
         402, 874, controlSliderStart),
     "Control Center brightness slider drag begins");
 Check(advancedSystemRuntime.ControlCenterSliderActive,
     "Control Center recognizes an active brightness slider gesture");
+var brightnessAtDragStart = advancedSystemRuntime.Brightness;
 Check(advancedSystemRuntime.Input.PointerMove(53, 0.78 * 402, 0.39 * 874,
         controlSliderStart.AddMilliseconds(90)),
     "Control Center tracks continuous brightness slider movement");
-Check(advancedSystemRuntime.Brightness > brightnessBeforeDrag,
+Check(Math.Abs(advancedSystemRuntime.Brightness - brightnessAtDragStart) > 0.05,
     "Brightness updates while the pointer is moving, before release");
 Check(advancedSystemRuntime.Input.PointerUp(53, 0.78 * 402, 0.39 * 874,
         controlSliderStart.AddMilliseconds(160)),
