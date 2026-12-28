@@ -1248,6 +1248,19 @@ Check(previewOSTabRuntime.Input.PointerUp(30, 0.75 * 402, 0.92 * 874, tabBarInpu
     "PreviewOS completes a system tab bar tap");
 Check(previewOSTabRuntime.SelectedTabIndex == 1, "PreviewOS selects a tab from the rendered system tab bar");
 Check(previewOSTabRuntime.LastLayout?.Root.Source == secondTab, "PreviewOS lays out only the selected TabView screen");
+var tabDragStart = tabBarInputTime.AddSeconds(1);
+Check(previewOSTabRuntime.Input.PointerDown(31, 0.20 * 402, 0.92 * 874, 402, 874, tabDragStart),
+    "PreviewOS begins a tab bar lens drag");
+Check(previewOSTabRuntime.TabBarLensActive,
+    "PreviewOS activates the Liquid Glass tab magnification lens while pressed");
+Check(previewOSTabRuntime.Input.PointerMove(31, 0.80 * 402, 0.92 * 874, tabDragStart.AddMilliseconds(90)),
+    "PreviewOS tracks finger movement across the tab bar");
+Check(previewOSTabRuntime.TabBarLensX > 0.79 && previewOSTabRuntime.SelectedTabIndex == 1,
+    "PreviewOS moves the lens and updates the selected tab under the finger");
+Check(previewOSTabRuntime.Input.PointerUp(31, 0.80 * 402, 0.92 * 874, tabDragStart.AddMilliseconds(140)),
+    "PreviewOS ends the tab bar lens drag");
+Check(!previewOSTabRuntime.TabBarLensActive,
+    "PreviewOS dismisses the magnification lens after release");
 
 var previewOSConditionalState = new PreviewStateStore();
 previewOSConditionalState.Set("isReady", true);
