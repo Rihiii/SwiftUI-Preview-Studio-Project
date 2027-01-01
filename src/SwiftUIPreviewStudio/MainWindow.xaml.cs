@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using Microsoft.Web.WebView2.Core;
 using ICSharpCode.AvalonEdit;
 using System.IO;
 using System.Windows;
@@ -19,6 +20,7 @@ internal sealed record PreviewPickerOption(string Label, object? Value)
 
 public partial class MainWindow : Window
 {
+    private bool _liquidGlassPreviewInitialized;
     private bool _isUpdating;
     private UiNode? _currentRoot;
     private string? _currentFile;
@@ -285,6 +287,97 @@ struct ContentView: View {
         }
 
         return result;
+    }
+
+    private void SwiftPreviewMode_Click(object sender, RoutedEventArgs e)
+    {
+        LiquidGlassWebView.Visibility = Visibility.Collapsed;
+        StatusText.Text = "SwiftUI PreviewOS canvas";
+    }
+
+    private async void LiquidGlassMode_Click(object sender, RoutedEventArgs e)
+    {
+        var htmlPath = Path.Combine(
+            AppContext.BaseDirectory, "Assets", "LiquidGlassOptical.html");
+
+        if (!File.Exists(htmlPath))
+        {
+            MessageBox.Show(
+                $"Liquid Glass asset was not found:\n{htmlPath}\n\nRebuild or reinstall SwiftUI Preview Studio.",
+                "Liquid Glass Preview",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        LiquidGlassWebView.Visibility = Visibility.Visible;
+        StatusText.Text = "Starting Liquid Glass renderer…";
+
+        try
+        {
+            // Fail early with a clear message when the Evergreen WebView2 Runtime
+            // is not installed on this Windows machine.
+            _ = CoreWebView2Environment.GetAvailableBrowserVersionString();
+
+            if (!_liquidGlassPreviewInitialized)
+            {
+                var userDataFolder = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "SwiftUI Preview Studio",
+                    "WebView2");
+                Directory.CreateDirectory(userDataFolder);
+
+                var environment = await CoreWebView2Environment.CreateAsync(
+                    userDataFolder: userDataFolder);
+                await LiquidGlassWebView.EnsureCoreWebView2Async(environment);
+
+                LiquidGlassWebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+                LiquidGlassWebView.CoreWebView2.Settings.IsStatusBarEnabled = false;
+                LiquidGlassWebView.CoreWebView2.Settings.IsZoomControlEnabled = false;
+
+                LiquidGlassWebView.NavigationCompleted += (_, args) =>
+                {
+                    if (LiquidGlassWebView.Visibility != Visibility.Visible) return;
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        StatusText.Text = args.IsSuccess
+                            ? "Liquid Glass Optical Engine · Ready"
+                            : $"Liquid Glass load failed · {args.WebErrorStatus}";
+                    }));
+                };
+
+                LiquidGlassWebView.Source = new Uri(Path.GetFullPath(htmlPath));
+                _liquidGlassPreviewInitialized = true;
+            }
+            else
+            {
+                LiquidGlassWebView.CoreWebView2.Reload();
+            }
+
+            StatusText.Text = "Liquid Glass Optical Engine · WebView2";
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            LiquidGlassWebView.Visibility = Visibility.Collapsed;
+            MessageBox.Show(
+                "Liquid Glass Preview requires the Microsoft Edge WebView2 Runtime.\n\n" +
+                "Install the Evergreen WebView2 Runtime, then restart SwiftUI Preview Studio.\n\n" +
+                "https://developer.microsoft.com/microsoft-edge/webview2/",
+                "WebView2 Runtime Required",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            StatusText.Text = "WebView2 Runtime not installed";
+        }
+        catch (Exception ex)
+        {
+            LiquidGlassWebView.Visibility = Visibility.Collapsed;
+            StatusText.Text = "Liquid Glass preview could not start";
+            MessageBox.Show(
+                ex.Message,
+                "Liquid Glass Preview Error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
     }
 
     private void RefreshButton_Click(object sender, RoutedEventArgs e) => RefreshPreview();
