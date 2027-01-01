@@ -30,11 +30,11 @@
 | Navigation | Basic | NavigationStack、NavigationLink closure destination、Back |
 | Layout / style | Approximation | Stack spacing、padding/frame/background/color/text style、shape/gradient |
 | Animation | Approximation | transition/animation durationの基本フェード |
-| Liquid Glass | Approximation | WPF gradient/highlight/shadow; true backdrop blur/refractionではない |
+| Liquid Glass | Two renderers | SwiftUIの`.ultraThinMaterial`はWPF近似。CanvasのLiquid Glass Opticalモードはv4 HTMLをWebView2で独立実行し、CSS backdrop-filter / SVG屈折 / ポインター追従反射を使用。SwiftUIコードをHTMLへ変換する機能ではない |
 | Project loading | Implemented first pass | フォルダツリー、複数Swiftファイルの統合解析、ContentView.swiftを優先 |
 | Live preview | Implemented | 入力停止後のdebounce refresh |
 | ZIP exporter | Expanded | 元のSwiftファイル、Assets.xcassets/Resources、XcodeGenとmacOS workflow |
-| Windows artifact | CI pipeline | self-contained x64、Swift grammar DLL、screenshot、ZIP artifact |
+| Windows artifact | CI pipeline | self-contained x64、Swift grammar DLL、LiquidGlassOptical.html、screenshot、ZIP artifact |
 | Windows interactive acceptance | Pending | 実機Windowsで編集・タブ・入力・遷移・保存・ZIPを確認する |
 | Generated iOS build | Pending | 実際に出力されたZIPをmacOS runnerでビルドして確認する |
 | Apple signing | Out of scope | 有効なApple証明書とProvisioning Profileが必要 |

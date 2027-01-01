@@ -69,7 +69,8 @@ jobs:
         run: |
           $required = @(
             "artifacts/publish/SwiftUI Preview Studio.exe",
-            "artifacts/publish/swift-tree-sitter-preview.dll"
+            "artifacts/publish/swift-tree-sitter-preview.dll",
+            "artifacts/publish/Assets/LiquidGlassOptical.html"
           )
           foreach ($path in $required) {
             if (!(Test-Path -LiteralPath $path -PathType Leaf)) {

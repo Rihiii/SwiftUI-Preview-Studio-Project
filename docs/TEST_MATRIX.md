@@ -42,6 +42,10 @@ This document separates automated smoke coverage from manual acceptance. Expecte
 | W-12 | Swipe up slowly from bottom edge | App Switcher appears; tap the preview card to return |
 | W-13 | Open Settings from Home | Settings surface appears; Lock Device shows Lock Screen; tap unlocks |
 | W-14 | Use system surfaces | No detached WPF overlay or separate window is created; all surfaces remain inside device clipping bounds |
+| W-15 | Select Liquid Glass in Canvas | The bundled v4 optical HTML opens inside the Canvas area; the Swift editor and project navigator remain available |
+| W-16 | Select SwiftUI after Liquid Glass | The WebView2 surface hides and the normal PreviewOS SwiftUI canvas returns |
+| W-17 | Launch without WebView2 Runtime | A clear installation message appears; the app and native SwiftUI preview remain usable |
+| W-18 | Publish the Windows package | `Assets/LiquidGlassOptical.html` is present under the published `Assets` folder |
 
 ## Exported iOS project acceptance
 
@@ -54,4 +58,4 @@ This document separates automated smoke coverage from manual acceptance. Expecte
 
 ## Known limits
 
-The app does not run arbitrary Swift or provide Apple's SwiftUI runtime. Complex generic builders, advanced Binding / Observation, dynamic async data, custom property wrappers, all modifiers, exact UIKit coordinate layout, and true Liquid Glass backdrop refraction remain out of scope for this preview-engine stage.
+The app does not run arbitrary Swift or provide Apple's SwiftUI runtime. Complex generic builders, advanced Binding / Observation, dynamic async data, custom property wrappers, all modifiers, and exact UIKit coordinate layout remain out of scope. The native SwiftUI `.ultraThinMaterial` renderer is still a WPF approximation; true optical backdrop refraction is available in the separate WebView2 Liquid Glass Optical preview mode, not as a SwiftUI modifier translation.

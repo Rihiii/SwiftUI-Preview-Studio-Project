@@ -3,6 +3,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:avalonedit="http://icsharpcode.net/sharpdevelop/avalonedit"
  xmlns:local="clr-namespace:SwiftUIPreviewStudio"
+ xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
  Title="SwiftUI Preview Studio" Width="1680" Height="1000" MinWidth="1280" MinHeight="760"
  WindowStartupLocation="CenterScreen" Background="#17191F" Foreground="#E6E8ED">
  <Window.Resources>
@@ -253,12 +254,24 @@
     </Grid.RowDefinitions>
     <Border Grid.Row="0" Background="#202329" BorderBrush="#343943" BorderThickness="0,0,0,1">
      <Grid Margin="14,0">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="*"/>
+       <ColumnDefinition Width="Auto"/>
+       <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
        <TextBlock Text="▣" Foreground="#9AA4B3" FontSize="13" Margin="0,0,8,0"/>
        <TextBlock Text="CANVAS" Style="{StaticResource PaneLabel}"/>
       </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+       <Button Content="SwiftUI" Click="SwiftPreviewMode_Click"
+        Style="{StaticResource ToolbarButton}" Padding="9,4" Margin="0,0,5,0"
+        ToolTip="PreviewOSのネイティブSwiftUIサブセット表示"/>
+       <Button Content="Liquid Glass" Click="LiquidGlassMode_Click"
+        Style="{StaticResource ToolbarButton}" Padding="9,4"
+        ToolTip="光学Liquid Glass HTMLプレビューを表示"/>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
        <TextBlock Text="Preview" FontSize="10" Foreground="#8C94A1" VerticalAlignment="Center" Margin="0,0,12,0"/>
        <Ellipse Width="7" Height="7" Fill="#36C98F" Margin="0,0,6,0"/>
        <TextBlock x:Name="RuntimeStatusText" Text="STOPPED" FontSize="9" FontWeight="Bold" Foreground="#73D8B1" VerticalAlignment="Center"/>
@@ -319,6 +332,11 @@
        </Border>
       </Border>
      </Viewbox>
+     <wv2:WebView2 x:Name="LiquidGlassWebView"
+      Visibility="Collapsed"
+      HorizontalAlignment="Stretch"
+      VerticalAlignment="Stretch"
+      Panel.ZIndex="30"/>
     </Grid>
     <Border Grid.Row="3" Background="#202329" BorderBrush="#343943" BorderThickness="0,1,0,0">
      <DockPanel Margin="12,0">
