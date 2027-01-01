@@ -25,6 +25,8 @@ Windows 10/11向けのSwiftソースエディター、iPhone風プレビュー�
 - VStack / HStack / ZStack / ScrollView / NavigationStack / List / Form / Section / Lazy Stack / Grid系コンテナのプレビュー
 - Text / Button / Label / Image(SF Symbols) / Spacer / Divider / Shapes / Gradients / Form controls
 - .ultraThinMaterial等を使ったLiquid Glass風のWPFレイヤー表現
+- Canvasの表示モード切替（SwiftUI / Liquid Glass Optical）
+- WebView2を利用した屈折・反射・透明度・ぼかしを含むLiquid Glass HTMLプレビュー
 - @Stateの基本値（文字列・数値・真偽値・静的配列）のプレビュー保持
 - $stateを使ったToggle / TextField / SecureField / TextEditor / Slider / Stepper / DatePicker / Pickerの基本Binding
 - Button("タイトル") { ... } と Button { ... } label: { ... } の2形式、およびクロージャー内の限定的な代入・加算・減算・.toggle()・配列append/remove
@@ -61,6 +63,15 @@ GitHubの [Actions](https://github.com/Rihiii/SwiftUI-Preview-Studio-Project/act
 - SwiftUI-Preview-Studio-Screenshot
 
 ZIPを展開し、SwiftUI Preview Studio.exeを起動してください。アプリとswift-tree-sitter-preview.dllは同じフォルダーに配置されます。
+
+
+## Liquid Glass Optical プレビュー
+
+Canvas右上の **Liquid Glass** を選ぶと、同梱の `Assets/LiquidGlassOptical.html` をWebView2で表示します。v4の光学HTMLをStudio内でそのまま実行するため、SVGフィルター、CSS backdrop-filter、ポインター追従の反射、タブバー操作を保持できます。
+
+**SwiftUI** に戻すと、従来どおりPreviewOSのWPF描画エンジンでSwiftソースをプレビューします。この2つは別のレンダラーです。Liquid GlassモードはSwiftUIコードをHTMLに変換する機能ではなく、光学表現を試すための統合プレビュー画面です。
+
+WebView2 Runtimeが見つからない場合は、アプリ内に案内を表示します。WindowsにMicrosoft Edge WebView2 Runtimeをインストールしてください。壁紙写真は元HTMLのUnsplash URLを使用するため、写真の取得にはインターネット接続が必要です（接続できない場合もグラデーション背景で起動します）。
 
 ## 開発環境から起動
 
